@@ -49,6 +49,10 @@ docker compose up -d --build
 L’UI et l’API sont alors sur `http://<hôte>:4000` (variable `ORION_PORT` pour
 changer le port publié). Santé : `GET /api/health`.
 
+Pour un serveur **Oracle Cloud / VPS distant**, avec Tailscale pour joindre les
+appareils LAN et Caddy/Tailscale Serve pour l’accès sécurisé, voir
+[`deploy/oracle/README.md`](deploy/oracle/README.md).
+
 Pour la découverte LAN (Hue / Kasa / Yeelight), si le mode bridge ne suffit pas,
 décommentez `network_mode: host` dans `compose.yaml` (Linux uniquement).
 

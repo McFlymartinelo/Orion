@@ -4,17 +4,24 @@ services:
     container_name: orion
     restart: unless-stopped
     ports:
-      - "${ORION_PORT:-4000}:4000"
+      # ORION_BIND=127.0.0.1 pour un accès uniquement via Tailscale/Caddy sur l'hôte.
+      - "${ORION_BIND:-0.0.0.0}:${ORION_PORT:-4000}:4000"
     env_file:
       - .env
     environment:
       PORT: "4000"
       NETATMO_PROXY_PORT: "4000"
       ORION_DATA_DIR: /app/data
+      TZ: ${TZ:-Europe/Paris}
       # NODE_ENV est déjà fixé dans l'image
     volumes:
       # Persiste les tokens OAuth Netatmo + cookie Alexa (filesystem éphémère sinon)
       - orion-data:/app/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Décommentez si la découverte LAN (Hue/Kasa/Yeelight UDP) échoue en bridge :
     # network_mode: host
     # (sous Linux uniquement ; retirez alors le mapping ports: ci-dessus)

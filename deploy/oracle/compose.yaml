@@ -1,0 +1,65 @@
+# Déploiement Oracle Cloud / VPS Linux avec Caddy (HTTPS + mot de passe).
+#
+# Utilisation :
+#   cp .env.example .env          # à la racine du dépôt, puis renseigner les secrets
+#   docker compose -f deploy/oracle/compose.yaml up -d --build
+#
+# L'API Orion n'est PAS publiée sur Internet : seul Caddy expose 80/443.
+# Si le serveur Oracle est distant, les appareils LAN (Midea, Kasa, Yeelight, Hue)
+# nécessitent un tunnel Tailscale/WireGuard vers la maison. Voir README.md.
+
+name: orion-oracle
+
+services:
+  orion:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: orion
+    restart: unless-stopped
+    env_file:
+      - ../../.env
+    environment:
+      PORT: "4000"
+      NETATMO_PROXY_PORT: "4000"
+      ORION_DATA_DIR: /app/data
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - orion-data:/app/data
+    expose:
+      - "4000"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Si le conteneur ne joint pas les IP 192.168.1.x via Tailscale/WireGuard,
+    # décommentez network_mode: host et retirez expose: ci-dessus. Dans ce cas,
+    # utilisez plutôt Tailscale Serve (voir README) ou Caddy sur l'hôte.
+    # network_mode: host
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: orion-caddy
+    restart: unless-stopped
+    depends_on:
+      - orion
+    env_file:
+      - ../../.env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  orion-data:
+  caddy-data:
+  caddy-config:

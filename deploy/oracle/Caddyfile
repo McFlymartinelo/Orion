@@ -1,0 +1,14 @@
+# Domaine public + basic auth.
+# Variables dans .env :
+#   ORION_DOMAIN=orion.example.com
+#   ORION_AUTH_USER=orion
+#   ORION_AUTH_HASH='$2a$14$...'   (généré avec `caddy hash-password`)
+{$ORION_DOMAIN:orion.localhost} {
+	encode zstd gzip
+
+	basic_auth {
+		{$ORION_AUTH_USER:orion} {$ORION_AUTH_HASH}
+	}
+
+	reverse_proxy orion:4000
+}
