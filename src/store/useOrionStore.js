@@ -10,6 +10,7 @@ import {
 import { fetchNetatmoData, NetatmoUnavailableError } from '../services/netatmoApi';
 import { setHueLightState, buildHueState, fetchHueLights, fetchHueScenes, recallHueScene, hueLightToPatch } from '../services/hueApi';
 import { fetchTuyaStatus, sendTuyaControl, buildTuyaPatch } from '../services/tuyaApi';
+import { fetchMideaStatus, sendMideaControl, buildMideaPatch } from '../services/mideaApi';
 import { fetchKasaStatuses, syncKasa } from '../services/kasaApi';
 import { fetchYeelightStatuses, syncYeelight } from '../services/yeelightApi';
 import { fetchAlexaDevices, syncAlexa } from '../services/alexaApi';
@@ -40,27 +41,68 @@ function applyAlexaResult(id, patch) {
   });
 }
 
-// Envoie un patch clim vers Tuya Cloud si le device est marqué tuyaId.
-function syncTuya(device, patch) {
-  if (!device?.tuyaId) return;
-  const tuyaPatch = buildTuyaPatch(patch);
-  if (tuyaPatch) sendTuyaControl(tuyaPatch).catch(console.warn);
+// Le slider de température appelle setTargetTemp à chaque déplacement : on
+// regroupe les valeurs Midea pour n'envoyer que la dernière (LAN = 1 requête
+// TCP par commande, inutile de saturer la clim).
+let mideaTempTimer = null;
+let pendingMideaTemp = null;
+
+function sendMideaTempDebounced(value) {
+  pendingMideaTemp = value;
+  if (mideaTempTimer) clearTimeout(mideaTempTimer);
+  mideaTempTimer = setTimeout(() => {
+    const next = pendingMideaTemp;
+    mideaTempTimer = null;
+    pendingMideaTemp = null;
+    if (next != null) sendMideaControl({ targetTemp: next }).catch(console.warn);
+  }, 350);
+}
+
+function clearPendingMideaTemp() {
+  if (mideaTempTimer) clearTimeout(mideaTempTimer);
+  mideaTempTimer = null;
+  pendingMideaTemp = null;
+}
+
+// Envoie un patch clim vers le bon backend : Midea LAN en priorité (PortaSplit),
+// sinon Tuya Cloud (DrPrepare, conservé en secours).
+function syncClimate(device, patch) {
+  if (device?.mideaId) {
+    const mideaPatch = buildMideaPatch(patch);
+    if (!mideaPatch) return;
+    const keys = Object.keys(mideaPatch);
+    if (keys.length === 1 && keys[0] === 'targetTemp') {
+      sendMideaTempDebounced(mideaPatch.targetTemp);
+      return;
+    }
+    clearPendingMideaTemp();
+    sendMideaControl(mideaPatch).catch(console.warn);
+    return;
+  }
+  if (device?.tuyaId) {
+    const tuyaPatch = buildTuyaPatch(patch);
+    if (tuyaPatch) sendTuyaControl(tuyaPatch).catch(console.warn);
+  }
 }
 
 function applyHueLightsToDevices(devices, lights) {
-  if (!lights || typeof lights !== 'object' || Array.isArray(lights)) return devices;
+  const valid = Boolean(lights) && typeof lights === 'object' && !Array.isArray(lights);
   let next = devices;
   let changed = false;
   for (const device of Object.values(devices)) {
     if (!device.hueId) continue;
-    const light = lights[String(device.hueId)];
-    const patch = hueLightToPatch(light);
-    if (!patch) continue;
+    const light = valid ? lights[String(device.hueId)] : null;
+    const patch = hueLightToPatch(light) ?? {};
     if (!changed) {
       next = { ...devices };
       changed = true;
     }
-    next[device.id] = { ...next[device.id], ...patch };
+    next[device.id] = {
+      ...next[device.id],
+      ...patch,
+      pending: false,
+      offline: Object.keys(patch).length === 0,
+    };
   }
   return next;
 }
@@ -74,6 +116,32 @@ function applyKasaResult(id, patch) {
 }
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+const INTEGRATION_KEYS = ['kasaId', 'mideaId', 'hueId', 'yeelightId', 'alexaId'];
+const hasIntegration = (device) => INTEGRATION_KEYS.some((key) => Boolean(device[key]));
+
+/** Au chargement, un équipement intégré n'est pas encore connu : on le grise. */
+const initialHydratedDevices = Object.fromEntries(
+  Object.entries(initialDevices).map(([id, device]) => [
+    id,
+    { ...device, pending: hasIntegration(device), offline: false },
+  ])
+);
+
+/** Applique un patch aux équipements qui correspondent au prédicat. */
+function markDevices(devices, predicate, patch) {
+  let next = devices;
+  let changed = false;
+  for (const device of Object.values(devices)) {
+    if (!predicate(device)) continue;
+    if (!changed) {
+      next = { ...devices };
+      changed = true;
+    }
+    next[device.id] = { ...next[device.id], ...patch };
+  }
+  return next;
+}
 
 const useOrionStore = create((set, get) => ({
   // --- État statique du plan ---
@@ -127,7 +195,7 @@ const useOrionStore = create((set, get) => ({
   },
 
   // --- État des équipements ---
-  devices: initialDevices,
+  devices: initialHydratedDevices,
 
   // --- Sélection contextuelle (overlay du panneau droit) ---
   selectedDeviceId: null,
@@ -166,6 +234,10 @@ const useOrionStore = create((set, get) => ({
       }));
     } catch (err) {
       set((state) => ({
+        devices: markDevices(state.devices, (d) => Boolean(d.hueId), {
+          pending: false,
+          offline: true,
+        }),
         hue: {
           ...state.hue,
           connected: false,
@@ -264,6 +336,64 @@ const useOrionStore = create((set, get) => ({
     }
   },
 
+  // --- Connexion Midea (clim PortaSplit, LAN local) ---
+  midea: {
+    connected: false,
+    syncing: false,
+    error: null,
+    lastSeen: null,
+  },
+
+  syncMideaStatus: async () => {
+    const clim = get().devices['clim-mobile'];
+    if (!clim?.mideaId) return;
+    set((state) => ({ midea: { ...state.midea, syncing: true } }));
+    try {
+      const status = await fetchMideaStatus();
+      const patch = {};
+      if (status.on != null) patch.on = status.on;
+      if (status.targetTemp != null) patch.targetTemp = status.targetTemp;
+      if (status.currentTemp != null) patch.currentTemp = status.currentTemp;
+      if (status.mode != null) patch.mode = status.mode;
+      if (status.fanSpeed != null) patch.fanSpeed = status.fanSpeed;
+
+      set((state) => ({
+        devices: {
+          ...state.devices,
+          'clim-mobile': {
+            ...state.devices['clim-mobile'],
+            ...patch,
+            pending: false,
+            offline: false,
+          },
+        },
+        midea: {
+          connected: true,
+          syncing: false,
+          error: null,
+          lastSeen: Date.now(),
+        },
+      }));
+    } catch (err) {
+      set((state) => ({
+        devices: {
+          ...state.devices,
+          'clim-mobile': {
+            ...state.devices['clim-mobile'],
+            pending: false,
+            offline: true,
+          },
+        },
+        midea: {
+          ...state.midea,
+          connected: false,
+          syncing: false,
+          error: err.message ?? 'Erreur Midea',
+        },
+      }));
+    }
+  },
+
   // --- Connexion Kasa (prises TP-Link) ---
   kasa: {
     connected: false,
@@ -286,11 +416,14 @@ const useOrionStore = create((set, get) => ({
         if (!devices[status.id]?.kasaId) continue;
         if (status.error) {
           lastError = status.error;
+          devices[status.id] = { ...devices[status.id], pending: false, offline: true };
           continue;
         }
         anyOk = true;
         devices[status.id] = {
           ...devices[status.id],
+          pending: false,
+          offline: false,
           on: status.on,
           watts: status.watts ?? 0,
           voltage: status.voltage ?? null,
@@ -310,6 +443,10 @@ const useOrionStore = create((set, get) => ({
       });
     } catch (err) {
       set((state) => ({
+        devices: markDevices(state.devices, (d) => Boolean(d.kasaId), {
+          pending: false,
+          offline: true,
+        }),
         kasa: {
           ...state.kasa,
           connected: false,
@@ -342,11 +479,14 @@ const useOrionStore = create((set, get) => ({
         if (!devices[status.id]?.yeelightId) continue;
         if (status.error) {
           lastError = status.error;
+          devices[status.id] = { ...devices[status.id], pending: false, offline: true };
           continue;
         }
         anyOk = true;
         devices[status.id] = {
           ...devices[status.id],
+          pending: false,
+          offline: false,
           on: status.on,
           brightness: status.brightness ?? devices[status.id].brightness,
           color: status.color ?? devices[status.id].color,
@@ -364,6 +504,10 @@ const useOrionStore = create((set, get) => ({
       });
     } catch (err) {
       set((state) => ({
+        devices: markDevices(state.devices, (d) => Boolean(d.yeelightId), {
+          pending: false,
+          offline: true,
+        }),
         yeelight: {
           ...state.yeelight,
           connected: false,
@@ -397,10 +541,11 @@ const useOrionStore = create((set, get) => ({
         if (!devices[status.id]?.alexaId) continue;
         if (status.error) {
           lastError = status.error;
+          devices[status.id] = { ...devices[status.id], pending: false, offline: true };
           continue;
         }
         anyOk = true;
-        const patch = {};
+        const patch = { pending: false, offline: false };
         if (status.on != null) patch.on = status.on;
         if (status.volume != null) patch.volume = status.volume;
         devices[status.id] = { ...devices[status.id], ...patch };
@@ -418,6 +563,10 @@ const useOrionStore = create((set, get) => ({
       });
     } catch (err) {
       set((state) => ({
+        devices: markDevices(state.devices, (d) => Boolean(d.alexaId), {
+          pending: false,
+          offline: true,
+        }),
         alexa: {
           ...state.alexa,
           connected: false,
@@ -436,7 +585,7 @@ const useOrionStore = create((set, get) => ({
       if (!device) return {};
       const on = !device.on;
       syncHue(device, { on });
-      syncTuya(device, { on });
+      syncClimate(device, { on });
       syncKasa(device, { on }, applyKasaResult);
       syncYeelight(device, { on }, applyYeelightResult);
       syncAlexa(device, { on }, applyAlexaResult);
@@ -516,7 +665,7 @@ const useOrionStore = create((set, get) => ({
       const device = state.devices[id];
       if (!device) return {};
       const value = clamp(Math.round(temp), 16, 30);
-      syncTuya(device, { targetTemp: value });
+      syncClimate(device, { targetTemp: value });
       return {
         devices: {
           ...state.devices,
@@ -535,7 +684,7 @@ const useOrionStore = create((set, get) => ({
     set((state) => {
       const device = state.devices[id];
       if (!device) return {};
-      syncTuya(device, { mode });
+      syncClimate(device, { mode });
       return { devices: { ...state.devices, [id]: { ...device, mode } } };
     }),
 
@@ -544,7 +693,7 @@ const useOrionStore = create((set, get) => ({
       const device = state.devices[id];
       if (!device) return {};
       const value = clamp(fanSpeed, 1, 3);
-      syncTuya(device, { fanSpeed: value });
+      syncClimate(device, { fanSpeed: value });
       return {
         devices: {
           ...state.devices,
@@ -572,7 +721,7 @@ const useOrionStore = create((set, get) => ({
         if (!device) return;
         devices[deviceId] = { ...device, ...patch };
         syncHue(device, patch);
-        syncTuya(device, patch);
+        syncClimate(device, patch);
         syncKasa(device, patch, applyKasaResult);
         syncYeelight(device, patch, applyYeelightResult);
       });

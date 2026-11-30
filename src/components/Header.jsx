@@ -4,6 +4,7 @@ import useOrionStore from '../store/useOrionStore';
 import useLayoutStore, { THEMES } from '../store/useLayoutStore';
 import MockupHeader from './mockup/MockupHeader';
 import { APARTMENT_NAME, APARTMENT_REF } from '../data/mockData';
+import { formatTemp } from '../utils/format';
 
 const WEATHER_ICONS = {
   clear: CloudSun,
@@ -27,9 +28,7 @@ function useClock() {
   return now;
 }
 
-function fmtTemp(value) {
-  return value != null ? `${Math.round(value * 10) / 10}°C` : '--';
-}
+const fmtTemp = (value) => formatTemp(value, { unit: '°C' });
 
 export default function Header() {
   const now = useClock();

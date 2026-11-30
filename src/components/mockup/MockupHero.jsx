@@ -9,6 +9,9 @@ export default function MockupHero() {
   const mode = useOrionStore((s) => s.floorPlanMode);
   const setMode = useOrionStore((s) => s.setFloorPlanMode);
   const deviceCount = useOrionStore((s) => Object.values(s.devices).filter((d) => !d.hiddenOnMap).length);
+  const pendingCount = useOrionStore(
+    (s) => Object.values(s.devices).filter((d) => d.pending).length
+  );
   const selectedName = useOrionStore((s) => (s.selectedDeviceId ? s.devices[s.selectedDeviceId]?.name : null));
   const modeTitle = mode === '3d' ? 'Vue 3D interactive' : mode === 'render' ? 'Rendu de l’appartement' : 'Plan 2D interactif';
 
@@ -67,6 +70,12 @@ export default function MockupHero() {
         <span className="text-[#555978]">·</span>
         <span>{selectedName ? `Sélection : ${selectedName}` : 'Aucun équipement sélectionné'}</span>
         <div className="ml-auto flex gap-3 text-[9px] text-[#9699ba]">
+          {pendingCount > 0 && (
+            <span className="flex items-center gap-[5px] text-rose-300">
+              <i className="h-[7px] w-[7px] animate-pulse rounded-full bg-rose-400" />
+              Synchronisation ({pendingCount})
+            </span>
+          )}
           <span className="flex items-center gap-[5px]">
             <i className="h-[7px] w-[7px] rounded-full bg-[#ffc451]" />
             Allumé
@@ -74,6 +83,10 @@ export default function MockupHero() {
           <span className="flex items-center gap-[5px]">
             <i className="h-[7px] w-[7px] rounded-full bg-[#748197]" />
             Éteint
+          </span>
+          <span className="flex items-center gap-[5px]">
+            <i className="h-[7px] w-[7px] rounded-full bg-rose-400/80" />
+            Hors ligne / sync
           </span>
         </div>
       </div>

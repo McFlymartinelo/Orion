@@ -1,9 +1,10 @@
 import { Plus } from 'lucide-react';
 import useOrionStore from '../../store/useOrionStore';
 import { APARTMENT_NAME, APARTMENT_REF } from '../../data/mockData';
+import { formatTemp } from '../../utils/format';
 
 const TIME_FORMATTER = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
-const fmtTemp = (v) => (v != null ? `${Math.round(v * 10) / 10}°`.replace('.', ',') : '--');
+const fmtTemp = (v) => formatTemp(v);
 
 function Pill({ children, value }) {
   return (

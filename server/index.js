@@ -1,4 +1,4 @@
-// Serveur Express proxy : Netatmo + Hue + Tuya + Kasa + Yeelight + Alexa.
+// Serveur Express proxy : Netatmo + Hue + Midea + Tuya + Kasa + Yeelight + Alexa.
 // Les clés API restent côté serveur, le frontend n'appelle que /api/*.
 
 import 'dotenv/config';
@@ -26,8 +26,18 @@ import {
   TuyaUnavailableError,
 } from './tuyaClient.js';
 import {
+  getStatus as getMideaStatus,
+  getDiagnostics as getMideaDiagnostics,
+  sendControl as sendMideaControl,
+  discoverMidea,
+  isMideaConfigured,
+  MideaUnavailableError,
+} from './mideaClient.js';
+import {
   getPlugStatus,
   getAllPlugStatuses,
+  getPlugHistory,
+  getAllPlugHistories,
   setPlugPower,
   discoverPlugs,
   probeHost,
@@ -236,6 +246,56 @@ app.put('/api/tuya/control', async (req, res) => {
   }
 });
 
+// ── Midea / Clim PortaSplit (LAN local) ─────────────────────────────────────
+
+/** GET /api/midea/status — état normalisé de la clim (on, temp, mode, fan). */
+app.get('/api/midea/status', async (_req, res) => {
+  try {
+    const status = await getMideaStatus();
+    res.json(status);
+  } catch (err) {
+    const code = err instanceof MideaUnavailableError ? 503 : 502;
+    console.error('[midea]', err.message);
+    res.status(code).json({ error: err.message });
+  }
+});
+
+/** GET /api/midea/device — diagnostic : capacités, modes et vitesses supportés. */
+app.get('/api/midea/device', async (_req, res) => {
+  try {
+    const detail = await getMideaDiagnostics();
+    res.json(detail);
+  } catch (err) {
+    const code = err instanceof MideaUnavailableError ? 503 : 502;
+    console.error('[midea]', err.message);
+    res.status(code).json({ error: err.message });
+  }
+});
+
+/** GET /api/midea/discover — découverte LAN (utile pour retrouver l'IP). */
+app.get('/api/midea/discover', async (_req, res) => {
+  try {
+    const devices = await discoverMidea();
+    res.json({ devices, configured: isMideaConfigured() });
+  } catch (err) {
+    const code = err instanceof MideaUnavailableError ? 503 : 502;
+    console.error('[midea]', err.message);
+    res.status(code).json({ error: err.message });
+  }
+});
+
+/** PUT /api/midea/control — Body : { on?, targetTemp?, mode?, fanSpeed? }. */
+app.put('/api/midea/control', async (req, res) => {
+  try {
+    const status = await sendMideaControl(req.body ?? {});
+    res.json({ ok: true, status });
+  } catch (err) {
+    const code = err instanceof MideaUnavailableError ? 503 : 502;
+    console.error('[midea]', err.message);
+    res.status(code).json({ error: err.message });
+  }
+});
+
 // ── TP-Link Kasa (prises locales) ────────────────────────────────────────────
 
 /** GET /api/kasa/devices — statut de toutes les prises listées dans KASA_DEVICES. */
@@ -260,6 +320,34 @@ app.get('/api/kasa/devices/:id', async (req, res) => {
   try {
     const status = await getPlugStatus(req.params.id);
     res.json(status);
+  } catch (err) {
+    const code = err instanceof KasaUnavailableError ? 503 : 502;
+    console.error('[kasa]', err.message);
+    res.status(code).json({ error: err.message });
+  }
+});
+
+/** GET /api/kasa/history — historique jour/mois agrégé de toutes les prises. */
+app.get('/api/kasa/history', async (req, res) => {
+  try {
+    const year = req.query.year ? Number(req.query.year) : undefined;
+    const month = req.query.month ? Number(req.query.month) : undefined;
+    const history = await getAllPlugHistories({ year, month });
+    res.json(history);
+  } catch (err) {
+    const code = err instanceof KasaUnavailableError ? 503 : 502;
+    console.error('[kasa]', err.message);
+    res.status(code).json({ error: err.message });
+  }
+});
+
+/** GET /api/kasa/devices/:id/history — historique jour/mois stocké par la prise. */
+app.get('/api/kasa/devices/:id/history', async (req, res) => {
+  try {
+    const year = req.query.year ? Number(req.query.year) : undefined;
+    const month = req.query.month ? Number(req.query.month) : undefined;
+    const history = await getPlugHistory(req.params.id, { year, month });
+    res.json(history);
   } catch (err) {
     const code = err instanceof KasaUnavailableError ? 503 : 502;
     console.error('[kasa]', err.message);
@@ -442,6 +530,11 @@ app.listen(PORT, '0.0.0.0', () => {
   if (!isTuyaConfigured()) {
     console.warn(
       '[tuya] TUYA_ACCESS_ID / TUYA_ACCESS_SECRET / TUYA_DEVICE_ID manquants — clim DrPrepare simulée'
+    );
+  }
+  if (!isMideaConfigured()) {
+    console.warn(
+      '[midea] Aucun token/key PortaSplit — lance `npm run midea:auth` (ou renseigne MIDEA_TOKEN / MIDEA_KEY)'
     );
   }
   if (!isKasaConfigured()) {

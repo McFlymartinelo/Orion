@@ -100,13 +100,19 @@ function findModule(devices, predicate) {
   return null;
 }
 
-async function fetchStationsData() {
+async function fetchStationsData(retried = false) {
   const token = await getAccessToken();
   const res = await fetch(STATIONS_URL, {
     headers: { Authorization: `Bearer ${token}` },
   });
 
   if (!res.ok) {
+    // Netatmo peut révoquer un access_token avant son expires_at (ou l'horloge
+    // locale peut être décalée) : on force un refresh puis on retente une fois.
+    if (!retried && (res.status === 401 || res.status === 403)) {
+      await refreshAccessToken();
+      return fetchStationsData(true);
+    }
     const text = await res.text().catch(() => '');
     throw new Error(`Appel getstationsdata échoué (${res.status}) : ${text}`);
   }
@@ -176,7 +182,6 @@ export async function getClimateHistory(range = '24h', metric = 'indoorTemp') {
 
   const dateEnd = Math.floor(Date.now() / 1000);
   const dateBegin = dateEnd - rangeConfig.hours * 3600;
-  const token = await getAccessToken();
 
   const params = new URLSearchParams({
     device_id: refs.deviceId,
@@ -187,9 +192,18 @@ export async function getClimateHistory(range = '24h', metric = 'indoorTemp') {
     date_end: String(dateEnd),
   });
 
-  const res = await fetch(`${MEASURE_URL}?${params.toString()}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const requestMeasure = (accessToken) =>
+    fetch(`${MEASURE_URL}?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+  let token = await getAccessToken();
+  let res = await requestMeasure(token);
+  if (!res.ok && (res.status === 401 || res.status === 403)) {
+    await refreshAccessToken();
+    token = await getAccessToken();
+    res = await requestMeasure(token);
+  }
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');

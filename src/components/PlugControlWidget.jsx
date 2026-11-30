@@ -23,24 +23,30 @@ function formatPrice(kwh) {
 }
 
 function PlugCard({ device, active, onToggle, onSelect }) {
-  const wattsLabel = device.on ? formatWatts(device.watts) : 'Éteint';
-  const kwhLabel = device.hasEmeter ? formatKwh(device.energyKwh) : null;
-  const priceLabel = device.hasEmeter ? formatPrice(device.energyKwh) : null;
+  const pending = Boolean(device.pending);
+  const offline = Boolean(device.offline);
+  const unknown = pending || offline;
+  const unknownLabel = pending ? 'Synchro…' : 'Hors ligne';
+  const wattsLabel = unknown ? unknownLabel : device.on ? formatWatts(device.watts) : 'Éteint';
+  const kwhLabel = !unknown && device.hasEmeter ? formatKwh(device.energyKwh) : null;
+  const priceLabel = !unknown && device.hasEmeter ? formatPrice(device.energyKwh) : null;
 
   return (
     <button
       onClick={onSelect}
       className={`relative w-full rounded-2xl border p-4 text-left transition ${
-        active
-          ? 'border-amber-400/50 bg-amber-400/10 shadow-[0_0_16px_rgba(245,158,11,0.25)]'
-          : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
+        unknown
+          ? 'border-white/5 bg-white/[0.02] opacity-60'
+          : active
+            ? 'border-amber-400/50 bg-amber-400/10 shadow-[0_0_16px_rgba(245,158,11,0.25)]'
+            : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
       }`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <div
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-              device.on ? 'bg-amber-400/20 text-amber-300' : 'bg-white/5 text-slate-500'
+              device.on && !unknown ? 'bg-amber-400/20 text-amber-300' : 'bg-white/5 text-slate-500'
             }`}
           >
             <Plug size={16} />
@@ -63,32 +69,38 @@ function PlugCard({ device, active, onToggle, onSelect }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {device.on && device.hasEmeter && (
+          {!unknown && device.on && device.hasEmeter && (
             <span className="flex items-center gap-1 rounded-lg bg-amber-400/10 px-2 py-1 font-display text-sm font-bold tabular-nums text-amber-300">
               <Zap size={12} className="opacity-80" />
               {formatWatts(device.watts).replace(' W', '')}
               <span className="text-[10px] font-semibold opacity-70">W</span>
             </span>
           )}
-          <div
-            role="switch"
-            aria-checked={device.on}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggle();
-            }}
-            className={`flex h-7 w-12 cursor-pointer items-center rounded-full border transition ${
-              device.on ? 'justify-end border-amber-400/60 bg-amber-400/30' : 'justify-start border-white/10 bg-white/5'
-            } px-0.5`}
-          >
-            <span
-              className={`flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white shadow transition ${
-                device.on ? 'text-amber-500' : 'text-slate-400'
-              }`}
-            >
-              <Power size={12} />
+          {unknown ? (
+            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+              {unknownLabel}
             </span>
-          </div>
+          ) : (
+            <div
+              role="switch"
+              aria-checked={device.on}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggle();
+              }}
+              className={`flex h-7 w-12 cursor-pointer items-center rounded-full border transition ${
+                device.on ? 'justify-end border-amber-400/60 bg-amber-400/30' : 'justify-start border-white/10 bg-white/5'
+              } px-0.5`}
+            >
+              <span
+                className={`flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white shadow transition ${
+                  device.on ? 'text-amber-500' : 'text-slate-400'
+                }`}
+              >
+                <Power size={12} />
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </button>
@@ -105,7 +117,12 @@ export default function PlugControlWidget({ deviceId }) {
   const plugs = Object.values(devices).filter(
     (d) => d.type === DEVICE_TYPES.TPLINK && !d.hiddenOnMap
   );
-  const totalWatts = plugs.reduce((sum, d) => sum + (d.on ? d.watts || 0 : 0), 0);
+  const totalWatts = plugs.reduce(
+    (sum, d) => sum + (d.on && !d.offline && !d.pending ? d.watts || 0 : 0),
+    0
+  );
+  const offlineCount = plugs.filter((d) => d.offline).length;
+  const pendingCount = plugs.filter((d) => d.pending).length;
 
   return (
     <div className="orion-fade-in space-y-3">
@@ -122,6 +139,8 @@ export default function PlugControlWidget({ deviceId }) {
           </div>
           <p className="text-[11px] text-slate-400">
             TP-Link Kasa HS110 · {plugs.length} prises · conso live
+            {pendingCount > 0 && ` · ${pendingCount} synchro`}
+            {offlineCount > 0 && ` · ${offlineCount} hors ligne`}
           </p>
         </div>
         <div className="text-right">

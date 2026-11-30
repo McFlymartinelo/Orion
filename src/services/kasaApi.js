@@ -1,7 +1,7 @@
 // Service frontend TP-Link Kasa.
 // Toutes les requêtes passent par le proxy Express (/api/kasa/*).
 
-const TIMEOUT_MS = 6000;
+const TIMEOUT_MS = 10000;
 
 async function request(method, path, body) {
   const ctrl = new AbortController();
@@ -29,6 +29,33 @@ export function fetchKasaStatuses() {
 /** Statut d'une prise : { id, on, watts, alias, model } */
 export function fetchKasaStatus(deviceId) {
   return request('GET', `/api/kasa/devices/${encodeURIComponent(deviceId)}`);
+}
+
+/**
+ * Historique stocké dans le compteur de la prise :
+ * { days: [{ date, kwh }], months: [{ month, kwh }], todayKwh, monthKwh }
+ */
+export function fetchKasaHistory(deviceId, { year, month } = {}) {
+  const params = new URLSearchParams();
+  if (year) params.set('year', String(year));
+  if (month) params.set('month', String(month));
+  const query = params.toString();
+  return request(
+    'GET',
+    `/api/kasa/devices/${encodeURIComponent(deviceId)}/history${query ? `?${query}` : ''}`
+  );
+}
+
+/**
+ * Historique agrégé de toutes les prises (jours + mois).
+ * Même forme que fetchKasaHistory, avec en plus `plugs` (état par prise).
+ */
+export function fetchKasaTotalHistory({ year, month } = {}) {
+  const params = new URLSearchParams();
+  if (year) params.set('year', String(year));
+  if (month) params.set('month', String(month));
+  const query = params.toString();
+  return request('GET', `/api/kasa/history${query ? `?${query}` : ''}`);
 }
 
 /** Allume / éteint : body { on } → { id, on, watts, voltage?, energyKwh? } */

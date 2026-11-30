@@ -36,6 +36,23 @@ export function clampHeroWidth(width, frac) {
   return clamp(Math.round(frac * width), b.min, b.max);
 }
 
+/** Géométrie d'une grille pleine largeur (page Énergie, sans plan). */
+export function computeFullMetrics({ width, height }) {
+  const region = {
+    ox: 0,
+    oy: 0,
+    W: width,
+    H: height,
+    cw: (width - GAP * (COLS - 1)) / COLS,
+    rows: Math.max(0, Math.floor((height + GAP) / ROW)),
+  };
+  region.autoRows = region.rows;
+  return {
+    right: region,
+    bottom: { ox: 0, oy: 0, W: 0, H: 0, cw: 0, rows: 0, autoRows: 0 },
+  };
+}
+
 /** Géométrie des deux régions pour une largeur de plan donnée. */
 export function computeMetrics({ width, height, heroW, heroH }) {
   const mk = (ox, oy, w, h) => ({

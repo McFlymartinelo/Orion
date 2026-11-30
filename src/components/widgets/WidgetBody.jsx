@@ -1,5 +1,14 @@
 import useOrionStore from '../../store/useOrionStore';
 import { DEVICE_TYPES, LIGHT_DEVICE_TYPES } from '../../data/mockData';
+import { formatTemp } from '../../utils/format';
+import Switch from './Switch';
+import EnergyPowerBody from '../energy/EnergyPowerBody';
+import EnergyPlugsBody from '../energy/EnergyPlugsBody';
+import EnergyHistoryBody from '../energy/EnergyHistoryBody';
+import EnergyRoomsBody from '../energy/EnergyRoomsBody';
+
+// Réexport pour les anciens imports `{ Switch } from './widgets/WidgetBody'`.
+export { default as Switch } from './Switch';
 
 /**
  * Contenu des widgets du tableau de bord. Chaque corps s'adapte à la place
@@ -9,8 +18,17 @@ import { DEVICE_TYPES, LIGHT_DEVICE_TYPES } from '../../data/mockData';
 
 const CARD = 'rounded-xl border border-white/10 bg-white/[0.02]';
 
-const fmtTemp = (v) => (v != null ? `${Math.round(v * 10) / 10}°` : '--');
+const fmtTemp = (v) => formatTemp(v);
 const fmtPct = (v) => (v != null ? `${Math.round(v)}%` : '--');
+
+/** Netatmo ne pousse ses mesures que toutes les ~5–10 min. */
+function netatmoAge(iso) {
+  if (!iso) return 'à jour';
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (minutes < 1) return "à l'instant";
+  if (minutes < 60) return `il y a ${minutes} min`;
+  return `il y a ${Math.floor(minutes / 60)} h`;
+}
 const rowsFit = (bh, h, gap) => Math.max(1, Math.floor((bh + gap) / (h + gap)));
 
 /** Température ressentie (Steadman simplifiée, comme l'ancien panneau Air & climat). */
@@ -40,25 +58,6 @@ function Tile({ label, value, unit, sub, showSub, tone = 'text-white' }) {
   );
 }
 
-export function Switch({ on, onClick, label }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={onClick}
-      className={`orion-switch relative h-[18px] w-8 shrink-0 rounded-full transition ${on ? 'bg-sky-400/80' : 'bg-white/15'}`}
-    >
-      <span
-        className={`absolute left-0.5 top-0.5 h-3.5 w-3.5 rounded-full bg-white transition-transform ${
-          on ? 'translate-x-3.5' : ''
-        }`}
-      />
-    </button>
-  );
-}
-
 export function Row({ children, h = 28 }) {
   return (
     <div
@@ -77,9 +76,13 @@ const Empty = ({ children }) => <p className="text-[11px] text-slate-500">{child
 function Summary({ bh }) {
   const devices = useOrionStore((s) => s.devices);
   const list = Object.values(devices);
-  const lights = list.filter((d) => LIGHT_DEVICE_TYPES.has(d.type) && d.on).length;
-  const plugs = list.filter((d) => d.type === DEVICE_TYPES.TPLINK && !d.hiddenOnMap && d.on).length;
-  const watts = Math.round(list.reduce((sum, d) => sum + (d.on ? d.watts || 0 : 0), 0));
+  const knownOn = (d) => Boolean(d.on) && !d.offline && !d.pending;
+  const lights = list.filter((d) => LIGHT_DEVICE_TYPES.has(d.type) && knownOn(d)).length;
+  // On inclut la prise Clim (masquée du plan) : c'est elle qui alimente la clim.
+  const plugs = list.filter((d) => d.type === DEVICE_TYPES.TPLINK && knownOn(d)).length;
+  const watts = Math.round(
+    list.reduce((sum, d) => sum + (knownOn(d) ? d.watts || 0 : 0), 0)
+  );
   return (
     <div className="flex gap-2">
       <Tile label="Lumières" value={lights} tone="text-amber-300" showSub={bh >= 60} sub="allumées" />
@@ -100,7 +103,11 @@ function Air({ bh }) {
           label={`Intérieur · ${fmtPct(netatmo.indoorHumidity)}`}
           value={fmtTemp(netatmo.indoorTemp)}
           showSub={bh >= 60}
-          sub={netatmo.connected ? 'Netatmo · à jour' : 'Valeurs simulées'}
+          sub={
+            netatmo.connected
+              ? `Netatmo · ${netatmoAge(netatmo.lastSeen)}`
+              : 'Valeurs simulées'
+          }
         />
         <Tile
           label={`Extérieur · ${fmtPct(netatmo.outdoorHumidity)}`}
@@ -194,18 +201,31 @@ function Lights({ widget, bh, mobile }) {
     (d) => LIGHT_DEVICE_TYPES.has(d.type) && (widget.room === 'all' || d.room === widget.room)
   );
   if (!lights.length) return <Empty>Aucun éclairage dans cette pièce</Empty>;
-  return lights.slice(0, mobile ? lights.length : rowsFit(bh, 28, 6)).map((d) => (
-    <Row key={d.id}>
-      <span
-        className={`h-1.5 w-1.5 shrink-0 rounded-full ${d.on ? 'bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,0.8)]' : 'bg-slate-600'}`}
-      />
-      <button type="button" onClick={() => selectDevice(d.id)} className="min-w-0 flex-1 truncate text-left text-slate-200">
-        {d.name}
-      </button>
-      {d.on && d.brightness != null && <span className="text-[9px] text-slate-500">{d.brightness}%</span>}
-      <Switch on={d.on} onClick={() => toggleDevice(d.id)} label={d.name} />
-    </Row>
-  ));
+  return lights.slice(0, mobile ? lights.length : rowsFit(bh, 28, 6)).map((d) => {
+    const known = !d.pending && !d.offline;
+    return (
+      <Row key={d.id}>
+        <span
+          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+            !known
+              ? 'bg-rose-400/70'
+              : d.on
+                ? 'bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,0.8)]'
+                : 'bg-slate-600'
+          }`}
+        />
+        <button type="button" onClick={() => selectDevice(d.id)} className="min-w-0 flex-1 truncate text-left text-slate-200">
+          {d.name}
+        </button>
+        {known && d.on && d.brightness != null && <span className="text-[9px] text-slate-500">{d.brightness}%</span>}
+        {known ? (
+          <Switch on={d.on} onClick={() => toggleDevice(d.id)} label={d.name} />
+        ) : (
+          <span className="text-[9px] text-slate-500">{d.pending ? 'Sync' : 'Off'}</span>
+        )}
+      </Row>
+    );
+  });
 }
 
 function Plugs({ bh, mobile }) {
@@ -213,7 +233,10 @@ function Plugs({ bh, mobile }) {
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
   const selectDevice = useOrionStore((s) => s.selectDevice);
   const plugs = Object.values(devices).filter((d) => d.type === DEVICE_TYPES.TPLINK);
-  const total = Math.round(plugs.reduce((sum, d) => sum + (d.on ? d.watts || 0 : 0), 0));
+  const known = (d) => !d.pending && !d.offline;
+  const total = Math.round(
+    plugs.reduce((sum, d) => sum + (known(d) && d.on ? d.watts || 0 : 0), 0)
+  );
   const listRows = rowsFit(bh - 28, 26, 5);
   return (
     <>
@@ -221,15 +244,35 @@ function Plugs({ bh, mobile }) {
         {total} <span className="text-[10px] font-semibold text-slate-500">W · consommation instantanée</span>
       </p>
       {(mobile || bh >= 60) &&
-        plugs.slice(0, mobile ? plugs.length : listRows).map((d) => (
-          <Row key={d.id} h={26}>
-            <button type="button" onClick={() => selectDevice(d.id)} className="min-w-0 flex-1 truncate text-left text-slate-200">
-              {d.name}
-            </button>
-            <span className="text-[10px] tabular-nums text-slate-400">{d.on ? Math.round(d.watts || 0) : 0} W</span>
-            <Switch on={d.on} onClick={() => toggleDevice(d.id)} label={d.name} />
-          </Row>
-        ))}
+        plugs.slice(0, mobile ? plugs.length : listRows).map((d) => {
+          const isKnown = known(d);
+          return (
+            <Row key={d.id} h={26}>
+              <span
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  !isKnown
+                    ? 'bg-rose-400/70'
+                    : d.on
+                      ? 'bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,0.8)]'
+                      : 'bg-slate-600'
+                }`}
+              />
+              <button type="button" onClick={() => selectDevice(d.id)} className="min-w-0 flex-1 truncate text-left text-slate-200">
+                {d.name}
+              </button>
+              <span className="text-[10px] tabular-nums text-slate-400">
+                {!isKnown
+                  ? d.pending
+                    ? 'Synchro…'
+                    : 'Hors ligne'
+                  : d.on
+                    ? `${Math.round(d.watts || 0)} W`
+                    : '0 W'}
+              </span>
+              {isKnown && <Switch on={d.on} onClick={() => toggleDevice(d.id)} label={d.name} />}
+            </Row>
+          );
+        })}
     </>
   );
 }
@@ -240,15 +283,20 @@ function Alexa({ bh, mobile }) {
   const selectDevice = useOrionStore((s) => s.selectDevice);
   const echoes = Object.values(devices).filter((d) => d.type === DEVICE_TYPES.ALEXA);
   if (!echoes.length) return <Empty>Aucune enceinte Alexa</Empty>;
-  return echoes.slice(0, mobile ? echoes.length : rowsFit(bh, 28, 6)).map((d) => (
-    <Row key={d.id}>
-      <button type="button" onClick={() => selectDevice(d.id)} className="min-w-0 flex-1 truncate text-left text-slate-200">
-        {d.name}
-      </button>
-      <span className="text-[10px] tabular-nums text-slate-400">Vol. {d.volume ?? '--'}%</span>
-      <Switch on={d.on} onClick={() => toggleDevice(d.id)} label={d.name} />
-    </Row>
-  ));
+  return echoes.slice(0, mobile ? echoes.length : rowsFit(bh, 28, 6)).map((d) => {
+    const known = !d.pending && !d.offline;
+    return (
+      <Row key={d.id}>
+        <button type="button" onClick={() => selectDevice(d.id)} className="min-w-0 flex-1 truncate text-left text-slate-200">
+          {d.name}
+        </button>
+        <span className="text-[10px] tabular-nums text-slate-400">
+          {known ? `Vol. ${d.volume ?? '--'}%` : d.pending ? 'Sync' : 'Hors ligne'}
+        </span>
+        {known && <Switch on={d.on} onClick={() => toggleDevice(d.id)} label={d.name} />}
+      </Row>
+    );
+  });
 }
 
 function Connections({ bh, mobile }) {
@@ -386,8 +434,16 @@ const SCHEDULE = [
   ['Scène « Départ »', '08:15'],
 ];
 
-export default function WidgetBody({ widget, w, bh, mobile = false }) {
+export default function WidgetBody({ widget, w, bh, mobile = false, energy = null }) {
   switch (widget.type) {
+    case 'energy-power':
+      return <EnergyPowerBody energy={energy} />;
+    case 'energy-plugs':
+      return <EnergyPlugsBody energy={energy} />;
+    case 'energy-history':
+      return <EnergyHistoryBody energy={energy} />;
+    case 'energy-rooms':
+      return <EnergyRoomsBody energy={energy} />;
     case 'summary':
       return <Summary bh={bh} />;
     case 'air':

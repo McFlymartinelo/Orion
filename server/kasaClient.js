@@ -126,6 +126,118 @@ export async function getPlugStatus(deviceId) {
   }
 }
 
+function statDate(year, month, day) {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function statKwh(item) {
+  if (item?.energy != null) return Number(item.energy);
+  if (item?.energy_wh != null) return Number(item.energy_wh) / 1000;
+  return NaN;
+}
+
+/**
+ * Historique du compteur stocké dans la prise (HS110) : jours du mois courant
+ * et du mois précédent + totaux mensuels de l'année.
+ * @returns {{ id, host, days: {date, kwh}[], months: {month, kwh}[], todayKwh, monthKwh }}
+ */
+export async function getPlugHistory(deviceId, { year, month } = {}) {
+  const plug = await getPlug(deviceId);
+  const now = new Date();
+  const targetYear = Number(year) || now.getFullYear();
+  const targetMonth = Number(month) || now.getMonth() + 1;
+  const previous = new Date(targetYear, targetMonth - 2, 1);
+
+  try {
+    const [current, before, months] = await Promise.all([
+      plug.emeter.getDayStats(targetYear, targetMonth),
+      plug.emeter.getDayStats(previous.getFullYear(), previous.getMonth() + 1).catch(() => null),
+      plug.emeter.getMonthStats(targetYear).catch(() => null),
+    ]);
+
+    const byDate = new Map();
+    for (const source of [before, current]) {
+      for (const item of source?.day_list ?? []) {
+        const kwh = statKwh(item);
+        if (!Number.isFinite(kwh)) continue;
+        byDate.set(statDate(item.year, item.month, item.day), Math.round(kwh * 1000) / 1000);
+      }
+    }
+    const days = [...byDate.entries()]
+      .map(([date, kwh]) => ({ date, kwh }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    const monthList = (months?.month_list ?? [])
+      .map((item) => ({
+        month: `${item.year}-${String(item.month).padStart(2, '0')}`,
+        kwh: Math.round(statKwh(item) * 1000) / 1000,
+      }))
+      .filter((item) => Number.isFinite(item.kwh));
+
+    const todayKey = statDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    const currentMonthKey = `${targetYear}-${String(targetMonth).padStart(2, '0')}`;
+
+    return {
+      id: deviceId,
+      host: plug.host,
+      days,
+      months: monthList,
+      todayKwh: byDate.get(todayKey) ?? null,
+      monthKwh: monthList.find((m) => m.month === currentMonthKey)?.kwh ?? null,
+    };
+  } catch (err) {
+    deviceCache.delete(deviceId);
+    if (err instanceof KasaUnavailableError) throw err;
+    throw new KasaUnavailableError(`Historique Kasa indisponible (${plug.host}): ${err.message}`);
+  }
+}
+
+/**
+ * Historique agrégé de toutes les prises configurées : jours et mois cumulés.
+ * Une prise hors ligne est signalée dans `plugs` mais n'empêche pas les autres.
+ */
+export async function getAllPlugHistories({ year, month } = {}) {
+  const ids = [...parseKasaDevices().keys()];
+  const results = await Promise.allSettled(ids.map((id) => getPlugHistory(id, { year, month })));
+  const dayMap = new Map();
+  const monthMap = new Map();
+  const plugs = [];
+
+  results.forEach((result, index) => {
+    const id = ids[index];
+    if (result.status === 'rejected') {
+      plugs.push({ id, error: result.reason?.message ?? 'Erreur inconnue' });
+      return;
+    }
+    plugs.push({ id, host: result.value.host });
+    for (const day of result.value.days) {
+      dayMap.set(day.date, (dayMap.get(day.date) || 0) + day.kwh);
+    }
+    for (const item of result.value.months) {
+      monthMap.set(item.month, (monthMap.get(item.month) || 0) + item.kwh);
+    }
+  });
+
+  const now = new Date();
+  const targetYear = Number(year) || now.getFullYear();
+  const targetMonth = Number(month) || now.getMonth() + 1;
+  const todayKey = statDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const currentMonthKey = `${targetYear}-${String(targetMonth).padStart(2, '0')}`;
+  const round = (value) => Math.round(value * 1000) / 1000;
+
+  return {
+    days: [...dayMap.entries()]
+      .map(([date, kwh]) => ({ date, kwh: round(kwh) }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    months: [...monthMap.entries()]
+      .map(([monthKey, kwh]) => ({ month: monthKey, kwh: round(kwh) }))
+      .sort((a, b) => a.month.localeCompare(b.month)),
+    todayKwh: dayMap.has(todayKey) ? round(dayMap.get(todayKey)) : null,
+    monthKwh: monthMap.has(currentMonthKey) ? round(monthMap.get(currentMonthKey)) : null,
+    plugs,
+  };
+}
+
 /** Liste le statut de toutes les prises configurées dans KASA_DEVICES. */
 export async function getAllPlugStatuses() {
   const ids = [...parseKasaDevices().keys()];

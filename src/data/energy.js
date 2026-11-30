@@ -1,10 +1,14 @@
 import { DEVICE_TYPES } from './mockData';
 
 /** Tarif de l'électricité utilisé pour les estimations de coût (€/kWh). */
-export const ELECTRICITY_PRICE_PER_KWH = 0.17;
+export const ELECTRICITY_PRICE_PER_KWH = 0.2001;
 
 /** Prises avec compteur d'énergie : seuls équipements dont la consommation est réellement mesurée. */
-export const isMeasuredPlug = (d) => d.type === DEVICE_TYPES.TPLINK && d.hasEmeter !== false;
+export const isMeasuredPlug = (d) =>
+  d.type === DEVICE_TYPES.TPLINK &&
+  d.hasEmeter !== false &&
+  d.offline !== true &&
+  d.pending !== true;
 
 /** Puissance instantanée totale (W) des prises mesurées allumées. */
 export const measuredWatts = (devices) =>

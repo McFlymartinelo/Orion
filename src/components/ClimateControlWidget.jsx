@@ -1,6 +1,8 @@
 import { useCallback, useRef } from 'react';
-import { Minus, Plus, Snowflake, Wind, Droplets, Zap, Power } from 'lucide-react';
+import { Minus, Plus, Snowflake, Wind, Droplets, Flame, Zap, Power } from 'lucide-react';
 import useOrionStore from '../store/useOrionStore';
+import { ELECTRICITY_PRICE_PER_KWH } from '../data/energy';
+import { formatTemp } from '../utils/format';
 
 const GAUGE_SIZE = 200;
 const CENTER = GAUGE_SIZE / 2;
@@ -13,6 +15,7 @@ const TEMP_MAX = 30;
 
 const MODES = [
   { id: 'cool', label: 'Cool', emoji: '❄️', Icon: Snowflake },
+  { id: 'heat', label: 'Heat', emoji: '🔥', Icon: Flame },
   { id: 'fan', label: 'Fan', emoji: '🌪️', Icon: Wind },
   { id: 'dry', label: 'Dry', emoji: '💧', Icon: Droplets },
 ];
@@ -65,8 +68,6 @@ function formatKwh(kwh) {
   return `${n.toFixed(2)} kWh`;
 }
 
-const ELECTRICITY_PRICE_PER_KWH = 0.17;
-
 function formatPrice(kwh) {
   if (kwh == null || Number.isNaN(Number(kwh))) return null;
   return `${(Number(kwh) * ELECTRICITY_PRICE_PER_KWH).toFixed(2)} €`;
@@ -79,6 +80,7 @@ export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
     return clim?.powerPlugId ? s.devices[clim.powerPlugId] ?? null : null;
   });
   const tuya = useOrionStore((s) => s.tuya);
+  const midea = useOrionStore((s) => s.midea);
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
   const adjustTargetTemp = useOrionStore((s) => s.adjustTargetTemp);
   const setTargetTemp = useOrionStore((s) => s.setTargetTemp);
@@ -120,6 +122,26 @@ export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
 
   if (!device) return null;
 
+  const climateLink = device.mideaId
+    ? { status: midea, label: 'Midea' }
+    : device.tuyaId
+      ? { status: tuya, label: 'Tuya' }
+      : null;
+
+  // Le mode chauffage est propre au PortaSplit (réversible) ; le fallback Tuya
+  // DrPrepare ne l'expose pas.
+  const modes = device.mideaId ? MODES : MODES.filter((m) => m.id !== 'heat');
+
+  const climatePending = Boolean(device.pending);
+  const climateOffline = Boolean(device.offline);
+  const climateUnknown = climatePending || climateOffline;
+  const climateOn = Boolean(device.on) && !climateUnknown;
+
+  const powerPlugPending = Boolean(powerPlug?.pending);
+  const powerPlugOffline = Boolean(powerPlug?.offline);
+  const powerPlugUnknown = powerPlugPending || powerPlugOffline;
+  const powerPlugUnknownLabel = powerPlugPending ? 'Synchro…' : 'Hors ligne';
+
   const targetTemp = device.targetTemp ?? 21;
   const knobAngle = tempToAngle(targetTemp);
   const knobPos = polarToCartesian(knobAngle);
@@ -132,11 +154,17 @@ export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold text-white">{device.name}</h3>
-            {device.tuyaId && (
+            {climateLink && (
               <span
-                title={tuya.connected ? 'Tuya connecté' : tuya.error || 'Tuya hors ligne'}
+                title={
+                  climateLink.status.connected
+                    ? `${climateLink.label} connecté`
+                    : climateLink.status.error || `${climateLink.label} hors ligne`
+                }
                 className={`inline-block h-2 w-2 rounded-full ${
-                  tuya.connected ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-slate-500'
+                  climateLink.status.connected
+                    ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+                    : 'bg-slate-500'
                 }`}
               />
             )}
@@ -145,13 +173,20 @@ export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
         </div>
         <button
           onClick={() => toggleDevice(deviceId)}
+          disabled={climateUnknown}
           className={`rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide transition ${
-            device.on
+            climateOn
               ? 'bg-sky-400/20 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.4)]'
               : 'bg-white/5 text-slate-400'
-          }`}
+          } disabled:cursor-not-allowed disabled:opacity-60`}
         >
-          {device.on ? 'Marche' : 'Arrêt'}
+          {climateUnknown
+            ? climatePending
+              ? 'Synchro…'
+              : 'Hors ligne'
+            : climateOn
+              ? 'Marche'
+              : 'Arrêt'}
         </button>
       </div>
 
@@ -174,12 +209,16 @@ export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-white">{powerPlug.name}</p>
               <p className="text-[11px] text-slate-400">
-                {powerPlug.on ? formatWatts(powerPlug.watts) : 'Éteint'}
-                {powerPlug.on && powerPlug.hasEmeter && powerPlug.voltage != null && (
+                {powerPlugUnknown
+                  ? powerPlugUnknownLabel
+                  : powerPlug.on
+                    ? formatWatts(powerPlug.watts)
+                    : 'Éteint'}
+                {!powerPlugUnknown && powerPlug.on && powerPlug.hasEmeter && powerPlug.voltage != null && (
                   <span className="text-slate-500"> · {Math.round(powerPlug.voltage)} V</span>
                 )}
               </p>
-              {powerPlug.hasEmeter && formatKwh(powerPlug.energyKwh) && (
+              {!powerPlugUnknown && powerPlug.hasEmeter && formatKwh(powerPlug.energyKwh) && (
                 <p className="mt-0.5 text-[10px] text-slate-500">
                   Cumul {formatKwh(powerPlug.energyKwh)}
                   {formatPrice(powerPlug.energyKwh) && <span> · ≈ {formatPrice(powerPlug.energyKwh)}</span>}
@@ -189,31 +228,37 @@ export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {powerPlug.on && (
+            {!powerPlugUnknown && powerPlug.on && (
               <span className="flex items-center gap-1 rounded-lg bg-amber-400/10 px-2 py-1 font-display text-sm font-bold tabular-nums text-amber-300">
                 <Zap size={12} className="opacity-80" />
                 {formatWatts(powerPlug.watts).replace(' W', '')}
                 <span className="text-[10px] font-semibold opacity-70">W</span>
               </span>
             )}
-            <div
-              role="switch"
-              aria-checked={powerPlug.on}
-              onClick={() => toggleDevice(powerPlug.id)}
-              className={`flex h-7 w-12 cursor-pointer items-center rounded-full border transition ${
-                powerPlug.on
-                  ? 'justify-end border-amber-400/60 bg-amber-400/30'
-                  : 'justify-start border-white/10 bg-white/5'
-              } px-0.5`}
-            >
-              <span
-                className={`flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white shadow transition ${
-                  powerPlug.on ? 'text-amber-500' : 'text-slate-400'
-                }`}
-              >
-                <Power size={12} />
+            {powerPlugUnknown ? (
+              <span className="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                {powerPlugUnknownLabel}
               </span>
-            </div>
+            ) : (
+              <div
+                role="switch"
+                aria-checked={powerPlug.on}
+                onClick={() => toggleDevice(powerPlug.id)}
+                className={`flex h-7 w-12 cursor-pointer items-center rounded-full border transition ${
+                  powerPlug.on
+                    ? 'justify-end border-amber-400/60 bg-amber-400/30'
+                    : 'justify-start border-white/10 bg-white/5'
+                } px-0.5`}
+              >
+                <span
+                  className={`flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white shadow transition ${
+                    powerPlug.on ? 'text-amber-500' : 'text-slate-400'
+                  }`}
+                >
+                  <Power size={12} />
+                </span>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -231,17 +276,17 @@ export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
           <path
             d={progressPath}
             fill="none"
-            stroke={device.on ? '#38bdf8' : '#64748b'}
+            stroke={climateOn ? '#38bdf8' : '#64748b'}
             strokeWidth={10}
             strokeLinecap="round"
-            style={device.on ? { filter: 'drop-shadow(0 0 6px rgba(56,189,248,0.7))' } : undefined}
+            style={climateOn ? { filter: 'drop-shadow(0 0 6px rgba(56,189,248,0.7))' } : undefined}
           />
           <circle
             cx={knobPos.x}
             cy={knobPos.y}
             r={9}
             fill="#0b1120"
-            stroke={device.on ? '#38bdf8' : '#64748b'}
+            stroke={climateOn ? '#38bdf8' : '#64748b'}
             strokeWidth={3}
           />
         </svg>
@@ -249,7 +294,7 @@ export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
         <div className="pointer-events-none absolute flex flex-col items-center">
           <span className="font-display text-4xl font-bold tabular-nums text-white">{targetTemp}°</span>
           <span className="mt-1 text-[11px] text-slate-400">
-            Ressenti {device.currentTemp != null ? `${device.currentTemp}°C` : '--'}
+            Ressenti {formatTemp(device.currentTemp, { unit: '°C' })}
           </span>
         </div>
       </div>
@@ -271,8 +316,8 @@ export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
 
       <div className="mt-5">
         <p className="mb-2 text-[10px] uppercase tracking-wider text-slate-500">Mode</p>
-        <div className="grid grid-cols-3 gap-2">
-          {MODES.map(({ id, label, Icon }) => {
+        <div className={`grid gap-2 ${modes.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+          {modes.map(({ id, label, Icon }) => {
             const active = device.mode === id;
             return (
               <button

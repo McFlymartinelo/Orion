@@ -19,12 +19,15 @@ export default function WidgetCard({
   rect,
   state,
   mobile = false,
+  types = WIDGET_TYPES,
+  locked = false,
+  bodyProps = {},
   onConfigure,
   onRemove,
   onResizeStart,
   onResizeKey,
 }) {
-  const type = WIDGET_TYPES[widget.type];
+  const type = types[widget.type];
   const Icon = type.icon;
   const proposed = type.group === 'proposed';
   const narrow = rect.width < 300;
@@ -58,30 +61,32 @@ export default function WidgetCard({
             PROPOSÉ
           </span>
         )}
-        <div className="ml-auto flex shrink-0 gap-0.5">
-          <button
-            type="button"
-            onClick={onConfigure}
-            aria-label={`Configurer ${type.name}`}
-            title="Configurer"
-            className={`flex items-center justify-center rounded-md text-slate-500 transition hover:bg-white/10 hover:text-white ${
-              mobile ? 'h-8 w-8' : 'h-[22px] w-[22px]'
-            }`}
-          >
-            <Settings2 size={mobile ? 16 : 13} />
-          </button>
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={`Retirer ${type.name}`}
-            title="Retirer"
-            className={`flex items-center justify-center rounded-md text-slate-500 transition hover:bg-white/10 hover:text-white ${
-              mobile ? 'h-8 w-8' : 'h-[22px] w-[22px]'
-            }`}
-          >
-            <X size={mobile ? 17 : 14} />
-          </button>
-        </div>
+        {!locked && (
+          <div className="ml-auto flex shrink-0 gap-0.5">
+            <button
+              type="button"
+              onClick={onConfigure}
+              aria-label={`Configurer ${type.name}`}
+              title="Configurer"
+              className={`flex items-center justify-center rounded-md text-slate-500 transition hover:bg-white/10 hover:text-white ${
+                mobile ? 'h-8 w-8' : 'h-[22px] w-[22px]'
+              }`}
+            >
+              <Settings2 size={mobile ? 16 : 13} />
+            </button>
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={`Retirer ${type.name}`}
+              title="Retirer"
+              className={`flex items-center justify-center rounded-md text-slate-500 transition hover:bg-white/10 hover:text-white ${
+                mobile ? 'h-8 w-8' : 'h-[22px] w-[22px]'
+              }`}
+            >
+              <X size={mobile ? 17 : 14} />
+            </button>
+          </div>
+        )}
       </header>
 
       <div
@@ -96,6 +101,7 @@ export default function WidgetCard({
           w={rect.width - (mobile ? MOBILE_PAD_W : CHROME_W)}
           bh={mobile ? 999 : rect.height - CHROME_H}
           mobile={mobile}
+          {...bodyProps}
         />
       </div>
 

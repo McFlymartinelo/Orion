@@ -107,10 +107,12 @@ export const initialDevices = {
   // ---- Séjour : climatisation (côté balcon, mur ouest du séjour à x=130) ----
   // powerPlugId = prise Kasa associée (affichage / conso) — pilotage indépendant du thermostat.
   'clim-mobile': {
-    id: 'clim-mobile', name: 'Clim Mobile DrPrepare', type: DEVICE_TYPES.CLIM_MOBILE, room: 'sejour',
+    id: 'clim-mobile', name: 'Clim Midea PortaSplit', type: DEVICE_TYPES.CLIM_MOBILE, room: 'sejour',
     x: 180, y: 62, on: true, currentTemp: 23.5, targetTemp: 21, mode: 'cool', fanSpeed: 2, color: '#a78bfa',
-    // true = pilotée via Tuya Cloud (TUYA_* dans .env). false = simulation locale.
-    tuyaId: true,
+    // true = pilotée en LAN via Midea (MIDEA_* dans .env, `npm run midea:auth`).
+    mideaId: true,
+    // false = fallback Tuya Cloud (DrPrepare). Repasser à true pour réactiver l'ancienne clim.
+    tuyaId: false,
     powerPlugId: 'tplink-clim',
   },
 

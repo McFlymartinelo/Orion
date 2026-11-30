@@ -5,11 +5,12 @@ import { Row, Switch } from './widgets/WidgetBody';
 import useOrionStore from '../store/useOrionStore';
 import useLayoutStore from '../store/useLayoutStore';
 import { APARTMENT_NAME, APARTMENT_REF, LIGHT_DEVICE_TYPES, VIEW_BOX } from '../data/mockData';
+import { formatTemp } from '../utils/format';
 
 const CARD =
   'orion-card rounded-2xl border border-white/10 bg-gradient-to-br from-[var(--orion-card-from)] to-[var(--orion-card-to)]';
 
-const fmtTemp = (v) => (v != null ? `${Math.round(v * 10) / 10}°`.replace('.', ',') : '--');
+const fmtTemp = (v) => formatTemp(v);
 
 /** Équipements visibles d'une pièce, regroupés par id de pièce. */
 function useDevicesByRoom() {

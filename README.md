@@ -11,7 +11,8 @@ station météo **Netatmo**.
 - [Zustand](https://zustand-demo.pmnd.rs/) pour l'état global des équipements
 - [Lucide React](https://lucide.dev/) pour les icônes
 - Un petit serveur [Express](https://expressjs.com/) (`/server`) faisant office de
-  proxy OAuth2 sécurisé vers l'API Netatmo, le bridge Hue, Tuya Cloud et Kasa
+  proxy OAuth2 sécurisé vers l'API Netatmo, le bridge Hue, la clim Midea
+  (LAN local), Tuya Cloud et Kasa
 
 ## Démarrage rapide (sans Netatmo)
 
@@ -114,7 +115,100 @@ retombe automatiquement sur les valeurs simulées de `mockData.js` sans jamais
 planter. Le rafraîchissement automatique a lieu toutes les 5 minutes (Netatmo
 ne met de toute façon à jour ses capteurs que toutes les 5-10 minutes).
 
-## Connexion à la clim DrPrepare (Tuya Cloud)
+## Connexion à la clim Midea PortaSplit (LAN local)
+
+La clim `clim-mobile` est pilotée **en local** via le protocole Midea V3 (TCP
+port `6444`), sans passer par le cloud au quotidien. Comme pour Hue/Kasa, le
+frontend appelle uniquement `/api/midea/*` ; le serveur parle directement à la
+clim sur le réseau.
+
+### 1. Trouver la clim sur le réseau
+
+```bash
+curl http://localhost:4000/api/midea/discover
+```
+
+Vous devez obtenir un objet avec `ip`, `port`, `id`, `sn` et `version: 3`.
+Renseignez l'IP dans `.env` (idéalement avec un bail DHCP fixe sur le routeur) :
+
+```bash
+MIDEA_HOST=192.168.1.125
+```
+
+> Orion tourne dans Docker sur un NAS ? Le conteneur doit pouvoir joindre
+> `MIDEA_HOST:6444` (bridge NAT classique : OK si le NAS est sur le même LAN).
+> La découverte UDP broadcast n'est pas nécessaire au runtime : on cible l'IP
+> directement.
+
+### 2. Appairer une seule fois (token/key)
+
+La clim V3 exige un couple **token/key** propre à l'appareil. Il s'obtient via
+le compte de l'app **SmartHome / MSmartHome** :
+
+```bash
+MIDEA_ACCOUNT=ton-email@exemple.fr
+MIDEA_PASSWORD=ton-mot-de-passe
+MIDEA_REGION=DE        # DE = jeu d'identifiants cloud EUROPE (pas l'Allemagne)
+MIDEA_APP=smarthome    # ou nethome / auto
+```
+
+> `MIDEA_REGION` ne correspond pas au pays choisi dans l'app (Paris/France).
+> C'est la région technique du cloud : **DE pour l'Europe**, `US`, `KR`.
+> `EU`, `FR`, `FRANCE` et `PARIS` sont acceptés comme alias et ramenés sur `DE`.
+
+> Si le mot de passe contient des caractères spéciaux (`#`, espaces…), entourez-le
+> de guillemets : `MIDEA_PASSWORD="mon#mot de passe"`.
+
+> **Compte Google/Apple :** le cloud Midea n'accepte que le login
+> email/mot de passe ; un compte créé via Google/Apple n'a souvent pas de mot de
+> passe Midea. Deux solutions :
+> 1. définir un mot de passe dans les paramètres du compte SmartHome, puis
+>    vérifier en vous déconnectant/reconnectant avec email + mot de passe ;
+> 2. créer un **second compte SmartHome avec email + mot de passe**, puis
+>    partager la clim depuis le compte principal (Réglages de la clim →
+>    Partager → QR code) et utiliser ce second compte dans `.env`.
+>
+> Une fois le token/key obtenu, le compte n'est plus utilisé : Orion parle
+> uniquement en local.
+
+Fermez l'app SmartHome, puis :
+
+```bash
+npm run midea:auth
+```
+
+Le script découvre la clim, se connecte au cloud, vérifie l'accès local et écrit
+`server/.midea-token.json` (jamais commité). En Docker, exécutez-le **dans le
+conteneur** pour que le fichier atterrisse dans le volume `orion-data` :
+
+```bash
+docker compose exec orion node server/get-midea-token.js
+```
+
+Vous pouvez ensuite retirer `MIDEA_PASSWORD` du `.env`. Si vous préférez ne pas
+utiliser de fichier, récupérez `token` et `key` dans le JSON et collez-les dans
+`.env` (`MIDEA_TOKEN` / `MIDEA_KEY`).
+
+### 3. Vérifier
+
+```bash
+curl http://localhost:4000/api/midea/status     # état normalisé
+curl http://localhost:4000/api/midea/device     # capacités, modes, vitesses
+curl -X PUT http://localhost:4000/api/midea/control \
+  -H "Content-Type: application/json" -d "{\"on\":true,\"targetTemp\":21,\"mode\":\"cool\"}"
+```
+
+L'état est resynchronisé toutes les 30 s. Une clim Midea n'accepte **qu'une
+seule connexion locale à la fois** : si l'app SmartHome est ouverte, Orion peut
+échouer temporairement. Le serveur libère la connexion après chaque requête (et
+coupe au plus tard après `MIDEA_CONNECTION_TTL` secondes) pour laisser la place
+à l'app.
+
+Le code Tuya/DrPrepare reste présent en secours : pour réactiver l'ancienne
+clim, repassez `tuyaId: true` et `mideaId: false` sur `clim-mobile` dans
+`src/data/mockData.js`.
+
+## Connexion à la clim DrPrepare (Tuya Cloud — secours)
 
 Le thermostat (`ClimateControlWidget`) pilote la clim mobile via l'API Cloud
 Tuya. Comme pour Netatmo/Hue, les secrets restent côté serveur ; le frontend
@@ -197,6 +291,11 @@ KASA_DEVICES=tplink-verres:192.168.1.50
 Plusieurs prises : `id1:ip1,id2:ip2`. L'`id` doit correspondre à la clé du
 device dans `mockData.js` (ex. `tplink-verres`), avec `kasaId: true`.
 
+> Réservez l'IP de chaque prise dans le routeur (bail DHCP fixe) : après une
+> coupure de courant ou un redémarrage de la box, une prise peut changer d'IP et
+> Orion la croira hors ligne. En cas de doute, `GET /api/kasa/probe?host=<ip>`
+> teste une IP précise, et `GET /api/kasa/discover` rescane le LAN.
+
 ### 3. Vérifier
 
 ```bash
@@ -207,6 +306,45 @@ curl -X PUT http://localhost:4000/api/kasa/devices/tplink-verres -H "Content-Typ
 L'état (on/off + watts si le modèle a un emeter) est resynchronisé toutes les
 30 s. Sans `KASA_DEVICES`, les prises restent en simulation locale.
 
+### 4. Historique de consommation
+
+Les prises HS110 enregistrent elles-mêmes leur consommation **jour par jour et
+mois par mois**, même quand Orion est éteint. La page **Énergie** affiche cet
+historique dans la carte « Historique du compteur », avec un sélecteur de prise
+(7 derniers jours, total du mois, aujourd'hui).
+
+```bash
+curl http://localhost:4000/api/kasa/devices/tplink-clim/history
+```
+
+La réponse contient `days: [{ date, kwh }]`, `months: [{ month, kwh }]`,
+`todayKwh` et `monthKwh`.
+
+### 5. Page Énergie : widgets et prédiction
+
+Les quatre blocs (**Puissance mesurée**, **Par prise**, **Historique du
+compteur**, **Par pièce**) utilisent le **même moteur de widgets que la page
+Maison** :
+
+- auto-pack dans une grille pleine largeur ;
+- redimensionnement par les **poignées droite / bas** ;
+- disposition sauvegardée dans le navigateur (`localStorage`,
+  `orion-energy-layout-v2`) ;
+- bouton ↺ dans l’en-tête de la page pour **réinitialiser** la disposition ;
+- sur mobile, les cartes s’empilent comme sur la page Maison.
+
+L’historique calcule aussi :
+
+- la **moyenne journalière** calculée sur les jours **terminés** (ou sur le
+  mois précédent si le mois vient de commencer) ;
+- une **prévision de facture mensuelle** : consommation réelle + moyenne
+  journalière × (reste de la journée en cours + jours restants), recalculée
+  automatiquement (rafraîchissement toutes les 30 min et à chaque changement
+  de jour).
+
+Les prises hors ligne sont grisées et exclues des totaux ; elles restent
+visibles dans le sélecteur d’historique avec la mention « Indisponible ».
+
 > Les appareils **Tapo** et certains firmwares Kasa récents (protocole KLAP
 > authentifié) ne sont pas supportés par `tplink-smarthome-api`. Les classiques
 > HS1xx / KP1xx fonctionnent en général sans compte.
@@ -215,12 +353,14 @@ L'état (on/off + watts si le modèle a un emeter) est resynchronisé toutes les
 
 ```
 server/
-  index.js                       Serveur Express : /api/netatmo, /api/hue, /api/tuya, /api/kasa
+  index.js                       Serveur Express : /api/netatmo, /api/hue, /api/midea, /api/tuya, /api/kasa
   netatmoClient.js                OAuth2 (refresh token) + appel getstationsdata
   tokenStore.js                   Cache disque du token (rotation refresh_token)
   get-refresh-token.js            Script d'autorisation OAuth (npm run netatmo:auth)
   hueClient.js                    Bridge Philips Hue local
-  tuyaClient.js                   Tuya Cloud OpenAPI (HMAC) — clim DrPrepare
+  mideaClient.js                  Clim Midea PortaSplit locale (TCP 6444, token/key)
+  get-midea-token.js              Appairage one-shot Midea (npm run midea:auth)
+  tuyaClient.js                   Tuya Cloud OpenAPI (HMAC) — clim DrPrepare (secours)
   kasaClient.js                   TP-Link Kasa local (prises)
 
 src/
@@ -228,20 +368,27 @@ src/
   index.css                      Thème Tailwind, polices, animations de halo
   data/
     mockData.js                  Plan des pièces (E36), équipements simulés, scènes, météo secours
+    energyWidgets.js             Types/miniatures des 4 cartes de la page Énergie
   services/
     netatmoApi.js                Client fetch('/api/netatmo') côté frontend
     hueApi.js                    Client Hue (/api/hue)
+    mideaApi.js                  Client clim Midea (/api/midea)
     tuyaApi.js                   Client clim Tuya (/api/tuya)
     kasaApi.js                   Client prises Kasa (/api/kasa)
   store/
     useOrionStore.js             Store Zustand : équipements, Netatmo, Tuya, Kasa, actions
+    useEnergyLayoutStore.js      Disposition persistée des cartes de la page Énergie
   components/
     Header.jsx                   En-tête "ORION" : horloge, date, météo Netatmo, statut connexion
     FloorPlanSVG.jsx              Plan 2D SVG interactif de l'appartement (pivoté paysage)
     DeviceShapes.jsx              Pictogrammes SVG (rond, triangle, losange, ruban, TV statique)
     SidePanel.jsx                 Panneau contextuel droit (30%)
-    ClimateControlWidget.jsx      Thermostat circulaire (slider arc) — Clim DrPrepare (Tuya)
+    ClimateControlWidget.jsx      Thermostat circulaire (slider arc) — Clim Midea (Tuya en secours)
     PlugControlWidget.jsx         Cartes prises TP-Link Kasa (ON/OFF + Watts)
+    EnergyPage.jsx                Page Énergie : stats + grille de widgets
+    EnergyGrid.jsx                Auto-pack des 4 cartes Énergie (moteur Maison)
+    KasaHistory.jsx               Historique 7 j / mois, moyenne et prédiction de facture
+    energy/                       Corps des cartes Énergie (courbe, prises, historique, pièces)
     LightControlWidget.jsx        Variateur + couleur/Kelvin (Hue, Hue Play, Yeelight)
     AssistantWidget.jsx           Contrôle rapide des assistants Alexa
     SceneBar.jsx                  Scènes globales 1-tap (Cinéma, Nuit, Départ, Réveil)
@@ -263,7 +410,7 @@ coordonnées absolues sur ce repère et expose une zone tactile élargie
 |---|---|---|
 | 🟠 Rond | orange / vert | Philips Hue (Lumière Salon, Salle à manger, Chambre, Bureau) |
 | 🔴 Rond | bordeaux | Philips Hue Play (TV, Bureau) |
-| 🔺 Triangle | ambre / violet / vert | Prise TP-Link (Verres) et climatisation (Clim) |
+| 🔺 Triangle | ambre / violet / vert | Prise TP-Link (Verres) et climatisation Midea PortaSplit (Clim) |
 | 🔷 Losange | coloré par pièce | Assistant Amazon Alexa (Salon, Cuisine, Chambre, SDB, Bureau) |
 | 🟦 Trait | RGB dynamique | Ruban Yeelight (LED TV, LED Salon) |
 
@@ -293,5 +440,6 @@ Le store centralise :
 Les équipements domotiques restent simulés dans `src/data/mockData.js` afin de
 pouvoir tester l'interface immédiatement, sans matériel connecté ; les
 températures intérieure/extérieure peuvent être branchées sur Netatmo, la clim
-DrPrepare sur Tuya Cloud (`tuyaId: true` + `TUYA_*`), et les prises sur Kasa
+Midea PortaSplit en LAN (`mideaId: true` + `MIDEA_*`), la clim DrPrepare en
+secours sur Tuya Cloud (`tuyaId: true` + `TUYA_*`), et les prises sur Kasa
 local (`kasaId: true` + `KASA_DEVICES`).

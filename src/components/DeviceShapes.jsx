@@ -3,6 +3,7 @@
 // pictogramme visible, pour rester confortable au doigt sur une tablette murale.
 
 import { DEVICE_TYPES } from '../store/useOrionStore';
+import { formatTemp } from '../utils/format';
 
 const OFF_FILL = '#3f4451';
 const OFF_STROKE = '#5b6270';
@@ -204,7 +205,7 @@ export function ClimBadge({ device, selected }) {
         y={22}
         fill={on ? '#e9d5ff' : '#9ca3af'}
       >
-        {device.currentTemp != null ? `${device.currentTemp}°` : '--'}
+        {formatTemp(device.currentTemp)}
       </text>
     </g>
   );
@@ -376,22 +377,50 @@ export function StaticFixture({ fixture }) {
 }
 
 export function DeviceIcon({ device, selected }) {
+  const known = !device.pending && !device.offline;
+  const on = known && Boolean(device.on);
+  // Un équipement pas encore synchronisé ou hors ligne est rendu éteint (gris),
+  // jamais avec l'état simulé de mockData.
+  const shaped = known ? device : { ...device, on: false, currentTemp: null };
+  const status = device.pending
+    ? 'Synchronisation…'
+    : device.offline
+      ? 'Hors ligne'
+      : on
+        ? 'Allumé'
+        : 'Éteint';
+
+  let icon = null;
   switch (device.type) {
     case DEVICE_TYPES.HUE:
-      return <HueDot device={device} selected={selected} />;
+      icon = <HueDot device={shaped} selected={selected} />;
+      break;
     case DEVICE_TYPES.HUE_PLAY:
-      return <HuePlayDot device={device} selected={selected} />;
+      icon = <HuePlayDot device={shaped} selected={selected} />;
+      break;
     case DEVICE_TYPES.TPLINK:
-      return <TplinkTriangle device={device} selected={selected} />;
+      icon = <TplinkTriangle device={shaped} selected={selected} />;
+      break;
     case DEVICE_TYPES.ALEXA:
-      return <AlexaDiamond device={device} selected={selected} />;
+      icon = <AlexaDiamond device={shaped} selected={selected} />;
+      break;
     case DEVICE_TYPES.YEELIGHT_STRIP:
-      return <YeelightStrip device={device} selected={selected} />;
+      icon = <YeelightStrip device={shaped} selected={selected} />;
+      break;
     case DEVICE_TYPES.YEELIGHT:
-      return <YeelightBulb device={device} selected={selected} />;
+      icon = <YeelightBulb device={shaped} selected={selected} />;
+      break;
     case DEVICE_TYPES.CLIM_MOBILE:
-      return <ClimBadge device={device} selected={selected} />;
+      icon = <ClimBadge device={shaped} selected={selected} />;
+      break;
     default:
       return null;
   }
+
+  return (
+    <g>
+      <title>{`${device.name} · ${status}`}</title>
+      {icon}
+    </g>
+  );
 }

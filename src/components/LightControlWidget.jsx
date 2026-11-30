@@ -136,7 +136,11 @@ export default function LightControlWidget({ deviceId }) {
 
   if (!device) return null;
 
-  const activeColor = device.color || '#ffb877';
+  const pending = Boolean(device.pending);
+  const offline = Boolean(device.offline);
+  const unknown = pending || offline;
+  const on = Boolean(device.on) && !unknown;
+  const activeColor = unknown ? '#64748b' : device.color || '#ffb877';
   const roomName = rooms.find((r) => r.id === device.room)?.name;
 
   return (
@@ -147,8 +151,8 @@ export default function LightControlWidget({ deviceId }) {
             className="flex h-10 w-10 items-center justify-center rounded-xl"
             style={{
               background: device.on ? `${activeColor}22` : 'rgba(255,255,255,0.05)',
-              color: device.on ? activeColor : '#64748b',
-              boxShadow: device.on ? `0 0 16px ${activeColor}55` : 'none',
+              color: on ? activeColor : '#64748b',
+              boxShadow: on ? `0 0 16px ${activeColor}55` : 'none',
             }}
           >
             <Lightbulb size={18} />
@@ -160,12 +164,13 @@ export default function LightControlWidget({ deviceId }) {
         </div>
         <button
           onClick={() => toggleDevice(deviceId)}
+          disabled={unknown}
           className={`rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide transition ${
-            device.on ? 'bg-white/15 text-white' : 'bg-white/5 text-slate-400'
-          }`}
-          style={device.on ? { boxShadow: `0 0 12px ${activeColor}55` } : undefined}
+            on ? 'bg-white/15 text-white' : 'bg-white/5 text-slate-400'
+          } disabled:cursor-not-allowed disabled:opacity-50`}
+          style={on ? { boxShadow: `0 0 12px ${activeColor}55` } : undefined}
         >
-          {device.on ? 'Allumé' : 'Éteint'}
+          {unknown ? (pending ? 'Synchro…' : 'Hors ligne') : on ? 'Allumé' : 'Éteint'}
         </button>
       </div>
 

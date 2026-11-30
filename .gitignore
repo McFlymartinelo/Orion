@@ -17,6 +17,7 @@ dist-ssr
 .env.*
 !.env.example
 server/.netatmo-token.json
+server/.midea-token.json
 server/.alexa-cookie.json
 
 # Editor directories and files

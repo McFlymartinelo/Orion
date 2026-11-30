@@ -11,6 +11,7 @@ import { measuredWatts } from './data/energy';
 
 const NETATMO_POLL_INTERVAL_MS = 5 * 60 * 1000; // Netatmo ne rafraîchit ses capteurs que toutes les ~5-10 min
 const TUYA_POLL_INTERVAL_MS = 2 * 60 * 1000; // état clim Tuya (éviter le rate-limit 412)
+const MIDEA_POLL_INTERVAL_MS = 30 * 1000; // état clim Midea locale (LAN)
 const KASA_POLL_INTERVAL_MS = 30 * 1000; // prises Kasa locales (on + watts)
 const YEELIGHT_POLL_INTERVAL_MS = 2 * 60 * 1000; // rubans Yeelight (connexion persistante côté serveur)
 const ALEXA_POLL_INTERVAL_MS = 2 * 60 * 1000; // Echo (volume / DND via API Amazon)
@@ -23,6 +24,7 @@ export default function App() {
   const page = useLayoutStore((s) => s.page);
   const syncNetatmo = useOrionStore((s) => s.syncNetatmo);
   const syncTuyaStatus = useOrionStore((s) => s.syncTuyaStatus);
+  const syncMideaStatus = useOrionStore((s) => s.syncMideaStatus);
   const syncKasaStatus = useOrionStore((s) => s.syncKasaStatus);
   const syncYeelightStatus = useOrionStore((s) => s.syncYeelightStatus);
   const syncAlexaStatus = useOrionStore((s) => s.syncAlexaStatus);
@@ -62,6 +64,14 @@ export default function App() {
       if (timer) clearTimeout(timer);
     };
   }, [syncTuyaStatus]);
+
+  // Clim Midea (PortaSplit) : LAN local, polling court. Ne fait rien si le
+  // device n'est pas marqué `mideaId` (fallback Tuya possible).
+  useEffect(() => {
+    syncMideaStatus();
+    const id = setInterval(syncMideaStatus, MIDEA_POLL_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [syncMideaStatus]);
 
   useEffect(() => {
     syncKasaStatus();
