@@ -149,10 +149,11 @@ export async function getPlugHistory(deviceId, { year, month } = {}) {
   const previous = new Date(targetYear, targetMonth - 2, 1);
 
   try {
-    const [current, before, months] = await Promise.all([
+    const [current, before, months, previousMonths] = await Promise.all([
       plug.emeter.getDayStats(targetYear, targetMonth),
       plug.emeter.getDayStats(previous.getFullYear(), previous.getMonth() + 1).catch(() => null),
       plug.emeter.getMonthStats(targetYear).catch(() => null),
+      plug.emeter.getMonthStats(targetYear - 1).catch(() => null),
     ]);
 
     const byDate = new Map();
@@ -167,12 +168,23 @@ export async function getPlugHistory(deviceId, { year, month } = {}) {
       .map(([date, kwh]) => ({ date, kwh }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
-    const monthList = (months?.month_list ?? [])
-      .map((item) => ({
-        month: `${item.year}-${String(item.month).padStart(2, '0')}`,
-        kwh: Math.round(statKwh(item) * 1000) / 1000,
-      }))
-      .filter((item) => Number.isFinite(item.kwh));
+    // Mois de l'année visée + année précédente : la carte Énergie affiche les
+    // 12 derniers mois, y compris début janvier quand l'année en cours est vide.
+    const monthMap = new Map();
+    for (const source of [previousMonths, months]) {
+      for (const item of source?.month_list ?? []) {
+        const kwh = statKwh(item);
+        if (!Number.isFinite(kwh)) continue;
+        monthMap.set(
+          `${item.year}-${String(item.month).padStart(2, '0')}`,
+          Math.round(kwh * 1000) / 1000
+        );
+      }
+    }
+    const monthList = [...monthMap.entries()]
+      .map(([month, kwh]) => ({ month, kwh }))
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .slice(-12);
 
     const todayKey = statDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
     const currentMonthKey = `${targetYear}-${String(targetMonth).padStart(2, '0')}`;

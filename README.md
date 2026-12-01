@@ -331,14 +331,15 @@ L'état (on/off + watts si le modèle a un emeter) est resynchronisé toutes les
 Les prises HS110 enregistrent elles-mêmes leur consommation **jour par jour et
 mois par mois**, même quand Orion est éteint. La page **Énergie** affiche cet
 historique dans la carte « Historique du compteur », avec un sélecteur de prise
-(7 derniers jours, total du mois, aujourd'hui).
+et trois vues : 7 derniers jours, total du mois (détail jour par jour) et
+**12 derniers mois** (kWh et coût en €, avec le cumul).
 
 ```bash
 curl http://localhost:4000/api/kasa/devices/tplink-clim/history
 ```
 
-La réponse contient `days: [{ date, kwh }]`, `months: [{ month, kwh }]`,
-`todayKwh` et `monthKwh`.
+La réponse contient `days: [{ date, kwh }]`, `months: [{ month, kwh }]`
+(les 12 derniers mois, année précédente incluse), `todayKwh` et `monthKwh`.
 
 ### 5. Page Énergie : widgets et prédiction
 

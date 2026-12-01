@@ -4,9 +4,17 @@ import { fetchKasaHistory, fetchKasaTotalHistory } from '../services/kasaApi';
 import { formatCost, formatEnergy } from '../data/energy';
 
 const DAY_LABEL = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit' });
+const MONTH_LABEL = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
 
 function shortDate(date) {
   return DAY_LABEL.format(new Date(`${date}T12:00:00`));
+}
+
+/** « 2025-12 » → « déc. » (année ajoutée si ce n'est pas l'année en cours). */
+function shortMonth(monthKey) {
+  const [year, month] = monthKey.split('-').map(Number);
+  const label = MONTH_LABEL.format(new Date(year, month - 1, 1)).replace('.', '');
+  return year === new Date().getFullYear() ? label : `${label} ${String(year).slice(-2)}`;
 }
 
 /**
@@ -133,6 +141,7 @@ export default function KasaHistory({
   const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
     now.getDate()
   ).padStart(2, '0')}`;
+  const todayMonthKey = todayKey.slice(0, 7);
   const completedDays = monthDays.filter((day) => day.date < todayKey);
   const completedTotal = completedDays.reduce((sum, day) => sum + day.kwh, 0);
   const currentAvg = completedDays.length ? completedTotal / completedDays.length : null;
@@ -159,7 +168,11 @@ export default function KasaHistory({
   const sevenDays = days.slice(-7);
   const sevenTotal = sevenDays.reduce((sum, day) => sum + day.kwh, 0);
   const max = Math.max(0.05, ...sevenDays.map((day) => day.kwh));
-  const total = view === 'month' ? monthTotal : sevenTotal;
+  const lastMonths = months.slice(-12);
+  const monthsTotal = lastMonths.reduce((sum, item) => sum + item.kwh, 0);
+  const total = view === 'month' ? monthTotal : view === 'year' ? monthsTotal : sevenTotal;
+  const totalLabel =
+    view === 'month' ? 'Ce mois' : view === 'year' ? '12 derniers mois' : '7 derniers jours';
   const offline = (state.data?.plugs ?? []).filter((plug) => plug.error);
 
   return (
@@ -227,7 +240,8 @@ export default function KasaHistory({
           >
             {[
               { id: '7d', label: '7 j' },
-              { id: 'month', label: 'Mois' },
+              { id: 'month', label: 'Ce mois' },
+              { id: 'year', label: '12 mois' },
             ].map((option) => (
               <button
                 key={option.id}
@@ -250,13 +264,13 @@ export default function KasaHistory({
       <div className="mt-2 flex shrink-0 items-start justify-between gap-3">
         <div>
           <p className="text-[11px] text-slate-300">
-            {view === 'month' ? 'Ce mois' : '7 derniers jours'} ·{' '}
+            {totalLabel} ·{' '}
             <b className="text-white">{formatEnergy(total)}</b>
             <span className="text-slate-500"> · ≈ {formatCost(total)}</span>
           </p>
         </div>
         <div className="shrink-0 text-right text-[10px] text-slate-500">
-          {view === '7d' && monthTotal > 0 && (
+          {view !== 'month' && monthTotal > 0 && (
             <p>
               Ce mois
               <br />
@@ -264,7 +278,7 @@ export default function KasaHistory({
             </p>
           )}
           {state.data?.todayKwh != null && (
-            <p className={view === '7d' && monthTotal > 0 ? 'mt-1' : ''}>
+            <p className={view !== 'month' && monthTotal > 0 ? 'mt-1' : ''}>
               Aujourd’hui · {formatEnergy(state.data.todayKwh)}
             </p>
           )}
@@ -316,6 +330,53 @@ export default function KasaHistory({
           </>
         ) : (
           <p className="mt-1 text-[11px] text-slate-500">Aucune donnée journalière enregistrée.</p>
+        )
+      ) : view === 'year' ? (
+        lastMonths.length ? (
+          <div className="mt-2 max-h-[28rem] min-h-0 flex-1 overflow-y-auto rounded-lg border border-white/5 lg:max-h-none">
+            <table className="w-full text-[10px]">
+              <thead className="sticky top-0 bg-[var(--orion-card-to)] text-slate-500">
+                <tr>
+                  <th className="px-2 py-1 text-left font-medium">Mois</th>
+                  <th className="px-2 py-1 text-right font-medium">kWh</th>
+                  <th className="px-2 py-1 text-right font-medium">Prix</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lastMonths.map((item) => (
+                  <tr key={item.month} className="border-t border-white/5">
+                    <td className="px-2 py-1 capitalize text-slate-300">
+                      {shortMonth(item.month)}
+                      {item.month === todayMonthKey && (
+                        <span className="ml-1 text-[9px] normal-case text-amber-300/70">
+                          en cours
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-1 text-right tabular-nums text-white">
+                      {formatEnergy(item.kwh)}
+                    </td>
+                    <td className="px-2 py-1 text-right tabular-nums text-amber-300">
+                      {formatCost(item.kwh)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="sticky bottom-0 bg-[var(--orion-card-to)]">
+                <tr className="border-t border-white/10">
+                  <td className="px-2 py-1 text-left font-semibold text-slate-300">Total</td>
+                  <td className="px-2 py-1 text-right font-semibold tabular-nums text-white">
+                    {formatEnergy(monthsTotal)}
+                  </td>
+                  <td className="px-2 py-1 text-right font-semibold tabular-nums text-amber-300">
+                    {formatCost(monthsTotal)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        ) : (
+          <p className="mt-1 text-[11px] text-slate-500">Aucune donnée mensuelle enregistrée.</p>
         )
       ) : monthDays.length ? (
         <div className="mt-2 max-h-[28rem] min-h-0 flex-1 overflow-y-auto rounded-lg border border-white/5 lg:max-h-none">
