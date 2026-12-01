@@ -37,3 +37,13 @@ dev-dist/
 model-source/
 public/models/appart/*.obj
 # Le GLB compressé (~7 Mo) est versionné : sans lui, la vue 3D est vide.
+
+# Scripts Blender (orion_rendu_maquette_v9.py)
+__pycache__/
+*.pyc
+
+# Exports Blender bruts à la racine : convertis dans public/ via scripts/rendu-webp.mjs
+/jour.png
+/jour.webp
+/soir.png
+/soir.webp
