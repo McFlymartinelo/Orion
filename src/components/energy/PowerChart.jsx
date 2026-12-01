@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { formatWatts } from '../../data/energy';
-import { fmtTime, niceMax } from './energyUtils';
+import { fmtTime, formatDuration, niceMax } from './energyUtils';
 
 const CHART_W = 1000;
 const CHART_H = 300;
 
 /** Courbe de puissance : SVG étiré + libellés HTML (texte net), lecture au survol. */
-export default function PowerChart({ points, from, to, segments }) {
+export default function PowerChart({ points, from, to, segments, gaps = [] }) {
   const wrapRef = useRef(null);
   const [hover, setHover] = useState(null);
   const peak = points.reduce((m, [, w]) => Math.max(m, w), 0);
@@ -22,7 +22,8 @@ export default function PowerChart({ points, from, to, segments }) {
     const t = from + ((e.clientX - rect.left) / rect.width) * (to - from);
     let best = points[0];
     for (const p of points) if (Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
-    setHover(best);
+    const gap = gaps.find((g) => t > g.from && t < g.to) ?? null;
+    setHover({ t, point: best, gap });
   };
 
   return (
@@ -59,6 +60,23 @@ export default function PowerChart({ points, from, to, segments }) {
                 strokeDasharray={f ? '4 6' : undefined}
               />
             ))}
+            {gaps.map((g, i) => {
+              const x1 = Math.max(0, x(g.from));
+              const x2 = Math.min(CHART_W, x(g.to));
+              if (x2 - x1 < 0.5) return null;
+              return (
+                <rect
+                  key={`gap-${i}`}
+                  x={x1}
+                  y="12"
+                  width={x2 - x1}
+                  height={CHART_H - 20}
+                  className="fill-amber-300/[0.07]"
+                >
+                  <title>Pas de mesure pendant {Math.round(g.ms / 60000)} min</title>
+                </rect>
+              );
+            })}
             {segments.map((seg, i) =>
               seg.length > 1 ? (
                 <g key={i}>
@@ -83,15 +101,25 @@ export default function PowerChart({ points, from, to, segments }) {
           {hover && (
             <>
               <div
-                className="pointer-events-none absolute inset-y-0 w-px bg-white/30"
-                style={{ left: `${(x(hover[0]) / CHART_W) * 100}%` }}
+                className={`pointer-events-none absolute inset-y-0 w-px ${hover.gap ? 'bg-amber-300/60' : 'bg-white/30'}`}
+                style={{ left: `${(x(hover.t) / CHART_W) * 100}%` }}
               />
               <div
                 className="pointer-events-none absolute top-1 -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/15 bg-[var(--orion-modal)] px-2 py-1 text-[10px]"
-                style={{ left: `clamp(48px, ${(x(hover[0]) / CHART_W) * 100}%, calc(100% - 48px))` }}
+                style={{ left: `clamp(48px, ${(x(hover.t) / CHART_W) * 100}%, calc(100% - 48px))` }}
               >
-                <b className="text-white">{formatWatts(hover[1])}</b>
-                <span className="ml-1.5 text-slate-400">{fmtTime(hover[0])}</span>
+                {hover.gap ? (
+                  <span className="text-amber-300/90">
+                    Pas de mesure · {formatDuration(hover.gap.ms)}
+                  </span>
+                ) : (
+                  <>
+                    <b className="text-white">{formatWatts(hover.point[1])}</b>
+                    <span className="ml-1.5 text-slate-400">
+                      {fmtTime(hover.point[0])}
+                    </span>
+                  </>
+                )}
               </div>
             </>
           )}

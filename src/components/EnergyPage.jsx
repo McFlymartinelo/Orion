@@ -17,7 +17,7 @@ import {
   measuredWatts,
 } from '../data/energy';
 import { useIsMobile, useIsPhone } from '../hooks/useMediaQuery';
-import { PERIODS, analyse, useNow } from './energy/energyUtils';
+import { PERIODS, analyse, formatDuration, useNow } from './energy/energyUtils';
 
 function Stat({ label, value, sub, tone = 'text-white' }) {
   return (
@@ -68,7 +68,9 @@ export default function EnergyPage() {
 
   const from = now - period.ms;
   const points = useMemo(() => samples.filter(([t]) => t >= from), [samples, from]);
-  const { segments, kwh, peak } = useMemo(() => analyse(points), [points]);
+  const { segments, kwh, peak, gaps, measuredMs } = useMemo(() => analyse(points), [points]);
+  const coverage = period.ms ? Math.min(1, measuredMs / period.ms) : 0;
+  const partial = points.length > 1 && coverage < 0.9;
   const firstSample = samples[0]?.[0];
   const counterKwh = plugs.reduce((sum, d) => sum + (d.energyKwh || 0), 0);
 
@@ -89,6 +91,9 @@ export default function EnergyPage() {
     from,
     to: now,
     segments,
+    gaps,
+    measuredMs,
+    coverage,
     firstSample,
     kasaConnected,
     allPlugs,
@@ -159,7 +164,16 @@ export default function EnergyPage() {
           sub={`${plugs.filter((d) => d.on).length}/${plugs.length} prises allumées`}
           tone="text-sky-300"
         />
-        <Stat label={`Consommé · ${period.label}`} value={formatEnergy(kwh)} sub="d’après l’historique relevé" />
+        <Stat
+          label={`Consommé · ${period.label}`}
+          value={formatEnergy(kwh)}
+          sub={
+            partial
+              ? `relevés sur ${formatDuration(measuredMs)} / ${period.label}`
+              : 'd’après l’historique relevé'
+          }
+          tone={partial ? 'text-amber-200' : 'text-white'}
+        />
         <Stat
           label={`Coût estimé · ${period.label}`}
           value={formatCost(kwh)}

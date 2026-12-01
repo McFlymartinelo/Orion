@@ -2,8 +2,18 @@ import PowerChart from './PowerChart';
 import { fmtTime, PERIODS } from './energyUtils';
 
 export default function EnergyPowerBody({ energy }) {
-  const { periodId, setPeriodId, points, from, to, segments, firstSample, kasaConnected } =
-    energy;
+  const {
+    periodId,
+    setPeriodId,
+    points,
+    from,
+    to,
+    segments,
+    gaps,
+    coverage,
+    firstSample,
+    kasaConnected,
+  } = energy;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -11,6 +21,14 @@ export default function EnergyPowerBody({ energy }) {
         <span className="text-[10px] text-slate-500">
           {firstSample ? `historique depuis ${fmtTime(firstSample)}` : 'aucun relevé pour l’instant'}
         </span>
+        {points.length > 1 && coverage < 0.9 && (
+          <span
+            className="text-[10px] font-semibold text-amber-300/90"
+            title="Zones hachurées = moments où Orion n’a rien relevé (serveur arrêté, rebuild…). Les données ne peuvent pas être reconstruites."
+          >
+            · {Math.max(1, Math.round(coverage * 100))} % mesuré
+          </span>
+        )}
         <div
           role="group"
           aria-label="Période"
@@ -34,7 +52,7 @@ export default function EnergyPowerBody({ energy }) {
 
       <div className="flex min-h-0 flex-1 flex-col">
         {points.length > 1 ? (
-          <PowerChart points={points} from={from} to={to} segments={segments} />
+          <PowerChart points={points} from={from} to={to} segments={segments} gaps={gaps} />
         ) : (
           <div className="flex flex-1 items-center justify-center px-8 text-center text-xs leading-relaxed text-slate-500">
             {kasaConnected
