@@ -22,6 +22,25 @@ const RANGE_CONFIG = {
 // Marge de sécurité avant expiration pour éviter d'utiliser un token périmé
 const EXPIRY_MARGIN_MS = 30_000;
 
+// Netatmo renvoie régulièrement des 503 « code 27 : Service temporarily
+// unavailable » sur des pics de charge. On retente une fois avant d'échouer.
+const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
+const TRANSIENT_RETRY_DELAY_MS = 700;
+
+// Cache partagé par /api/netatmo et /api/notifications : les capteurs Netatmo
+// ne rafraîchissent leurs mesures que toutes les ~5-10 minutes, inutile
+// d'appeler l'API à chaque requête.
+const CLIMATE_CACHE_TTL_MS = 60_000;
+
+export class NetatmoError extends Error {
+  constructor(message, { status = null, transient = false } = {}) {
+    super(message);
+    this.name = 'NetatmoError';
+    this.status = status;
+    this.transient = transient;
+  }
+}
+
 let cache = null; // { access_token, refresh_token, expires_at }
 
 function loadCache() {
@@ -100,27 +119,53 @@ function findModule(devices, predicate) {
   return null;
 }
 
-async function fetchStationsData(retried = false) {
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchStationsData({ tokenRetried = false, transientRetried = false } = {}) {
   const token = await getAccessToken();
-  const res = await fetch(STATIONS_URL, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+
+  let res;
+  try {
+    res = await fetch(STATIONS_URL, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch (err) {
+    if (!transientRetried) {
+      await sleep(TRANSIENT_RETRY_DELAY_MS);
+      return fetchStationsData({ tokenRetried, transientRetried: true });
+    }
+    throw new NetatmoError(`Appel getstationsdata injoignable : ${err.message}`, {
+      transient: true,
+    });
+  }
 
   if (!res.ok) {
     // Netatmo peut révoquer un access_token avant son expires_at (ou l'horloge
     // locale peut être décalée) : on force un refresh puis on retente une fois.
-    if (!retried && (res.status === 401 || res.status === 403)) {
+    if (!tokenRetried && (res.status === 401 || res.status === 403)) {
       await refreshAccessToken();
-      return fetchStationsData(true);
+      return fetchStationsData({ tokenRetried: true, transientRetried });
     }
+
+    const transient = TRANSIENT_HTTP_STATUSES.has(res.status);
+    if (transient && !transientRetried) {
+      await sleep(TRANSIENT_RETRY_DELAY_MS);
+      return fetchStationsData({ tokenRetried, transientRetried: true });
+    }
+
     const text = await res.text().catch(() => '');
-    throw new Error(`Appel getstationsdata échoué (${res.status}) : ${text}`);
+    throw new NetatmoError(`Appel getstationsdata échoué (${res.status}) : ${text}`, {
+      status: res.status,
+      transient,
+    });
   }
 
   const json = await res.json();
   const devices = json.body?.devices || [];
   if (devices.length === 0) {
-    throw new Error('Aucune station Netatmo trouvée sur ce compte.');
+    throw new NetatmoError('Aucune station Netatmo trouvée sur ce compte.');
   }
 
   return devices;
@@ -161,7 +206,40 @@ export async function getIndoorOutdoorTemperatures() {
     lastSeen: indoorDash.time_utc
       ? new Date(indoorDash.time_utc * 1000).toISOString()
       : null,
+    // Position de la station : utilisée par le widget météo (Open-Meteo).
+    place: indoor?.place ?? null,
   };
+}
+
+let climateCache = { payload: null, fetchedAt: 0 };
+let climateInFlight = null;
+
+/**
+ * Lecture du climat avec cache mémoire (60 s) et mutualisation des appels en
+ * vol. À utiliser partout où les mesures sont lues (/api/netatmo et
+ * /api/notifications) pour ne pas multiplier les appels Netatmo.
+ */
+export async function getCachedIndoorOutdoorTemperatures() {
+  const now = Date.now();
+  if (climateCache.payload && now - climateCache.fetchedAt < CLIMATE_CACHE_TTL_MS) {
+    return climateCache.payload;
+  }
+
+  if (climateInFlight) {
+    return climateInFlight;
+  }
+
+  climateInFlight = (async () => {
+    try {
+      const payload = await getIndoorOutdoorTemperatures();
+      climateCache = { payload, fetchedAt: Date.now() };
+      return payload;
+    } finally {
+      climateInFlight = null;
+    }
+  })();
+
+  return climateInFlight;
 }
 
 export async function getClimateHistory(range = '24h', metric = 'indoorTemp') {

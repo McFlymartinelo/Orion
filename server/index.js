@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { getIndoorOutdoorTemperatures, getClimateHistory } from './netatmoClient.js';
+import { getCachedIndoorOutdoorTemperatures, getClimateHistory } from './netatmoClient.js';
 import { getOrionNotifications } from './notificationsService.js';
 import {
   getLights,
@@ -69,26 +69,15 @@ const PORT = Number(process.env.PORT || process.env.NETATMO_PROXY_PORT || 4000);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distPath = path.resolve(__dirname, '../dist');
 
-// Petit cache mémoire pour éviter de spammer l'API Netatmo si le frontend
-// recharge la page plusieurs fois d'affilée (Netatmo ne rafraîchit ses capteurs
-// que toutes les ~5-10 minutes de toute façon).
-let lastPayload = null;
-let lastFetchedAt = 0;
-const CACHE_TTL_MS = 60_000;
-
+// Le cache mémoire (60 s) est porté par netatmoClient afin que /api/netatmo et
+// /api/notifications partagent la même lecture et n'appellent Netatmo qu'une
+// fois par minute.
 const historyCache = new Map();
 const HISTORY_CACHE_TTL_MS = 5 * 60_000;
 
 app.get('/api/netatmo', async (_req, res) => {
-  const now = Date.now();
-  if (lastPayload && now - lastFetchedAt < CACHE_TTL_MS) {
-    return res.json(lastPayload);
-  }
-
   try {
-    const data = await getIndoorOutdoorTemperatures();
-    lastPayload = data;
-    lastFetchedAt = now;
+    const data = await getCachedIndoorOutdoorTemperatures();
     res.json(data);
   } catch (err) {
     console.error('[netatmo]', err.message);
