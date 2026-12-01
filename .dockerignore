@@ -10,6 +10,7 @@ dev-dist
 logs
 server/.netatmo-token.json
 server/.alexa-cookie.json
+server/.energy-samples.json
 .vscode
 .idea
 *.md

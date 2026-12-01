@@ -46,6 +46,14 @@ import {
   KasaUnavailableError,
 } from './kasaClient.js';
 import {
+  addSample as addEnergySample,
+  getSamples as getEnergySamples,
+  getMeta as getEnergyMeta,
+  flush as flushEnergyHistory,
+  HISTORY_MS as ENERGY_HISTORY_MS,
+  SAMPLE_INTERVAL_MS as ENERGY_SAMPLE_INTERVAL_MS,
+} from './energyHistory.js';
+import {
   getStripStatus,
   getAllStripStatuses,
   setStripState,
@@ -307,6 +315,7 @@ app.get('/api/kasa/devices', async (_req, res) => {
       });
     }
     const devices = await getAllPlugStatuses();
+    recordEnergyFromStatuses(devices);
     res.json(devices);
   } catch (err) {
     const code = err instanceof KasaUnavailableError ? 503 : 502;
@@ -394,6 +403,59 @@ app.get('/api/kasa/probe', async (req, res) => {
     console.error('[kasa]', err.message);
     res.status(code).json({ error: err.message });
   }
+});
+
+// ── Historique de puissance mesurée ──────────────────────────────────────────
+// La somme des prises est relevée côté serveur : la courbe continue de se
+// remplir même si aucun navigateur n'est ouvert (et l'historique survit aux
+// rebuilds Docker grâce au volume ORION_DATA_DIR).
+
+let energyCollecting = false;
+
+/** Enregistre un relevé à partir de statuts Kasa déjà récupérés. */
+function recordEnergyFromStatuses(statuses) {
+  const measured = (statuses ?? []).filter((s) => s && !s.error && s.hasEmeter);
+  if (!measured.length) return null; // aucune prise joignable : surtout pas un faux 0 W
+  const watts = measured.reduce((sum, s) => sum + (s.on ? s.watts || 0 : 0), 0);
+  addEnergySample(Date.now(), watts);
+  return watts;
+}
+
+async function collectEnergySample() {
+  if (energyCollecting || !isKasaConfigured()) return;
+  // Un client vient peut-être de relever les prises : on ne double pas l'appel.
+  const { lastSample } = getEnergyMeta();
+  if (lastSample && Date.now() - lastSample < ENERGY_SAMPLE_INTERVAL_MS * 0.7) return;
+  energyCollecting = true;
+  try {
+    recordEnergyFromStatuses(await getAllPlugStatuses());
+  } catch (err) {
+    console.warn('[energy] relevé ignoré :', err.message);
+  } finally {
+    energyCollecting = false;
+  }
+}
+
+let energyTimer = null;
+function startEnergyCollector() {
+  if (!isKasaConfigured() || energyTimer) return;
+  collectEnergySample();
+  energyTimer = setInterval(collectEnergySample, ENERGY_SAMPLE_INTERVAL_MS);
+  energyTimer.unref?.();
+}
+
+/** GET /api/energy/samples?since=<ms> — relevés de puissance (24 h par défaut). */
+app.get('/api/energy/samples', (req, res) => {
+  const since = req.query.since != null ? Number(req.query.since) : undefined;
+  res.json({
+    available: true,
+    sampling: isKasaConfigured(),
+    historyMs: ENERGY_HISTORY_MS,
+    intervalMs: ENERGY_SAMPLE_INTERVAL_MS,
+    now: Date.now(),
+    ...getEnergyMeta(),
+    samples: getEnergySamples(since),
+  });
 });
 
 // ── Yeelight (rubans LED LAN) ────────────────────────────────────────────────
@@ -511,6 +573,15 @@ app.put('/api/alexa/devices/:id', async (req, res) => {
 // ── Santé ────────────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
+// L'historique de puissance est écrit de façon groupée : on force un flush
+// quand Docker arrête le conteneur (rebuild, `docker compose down`…).
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, () => {
+    flushEnergyHistory();
+    process.exit(0);
+  });
+}
+
 // En production (Docker / npm run build), Express sert le frontend Vite.
 if (existsSync(distPath)) {
   app.use(express.static(distPath, { index: false }));
@@ -521,6 +592,7 @@ if (existsSync(distPath)) {
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`[orion-server] À l'écoute sur http://0.0.0.0:${PORT}`);
+  startEnergyCollector();
   if (existsSync(distPath)) {
     console.log(`[orion-server] Frontend servi depuis ${distPath}`);
   }

@@ -354,6 +354,22 @@ Maison** :
 - bouton ↺ dans l’en-tête de la page pour **réinitialiser** la disposition ;
 - sur mobile, les cartes s’empilent comme sur la page Maison.
 
+#### Historique de puissance (courbe)
+
+La somme des prises Kasa est relevée **côté serveur toutes les 30 s** et
+persistée dans `ORION_DATA_DIR` (`/app/data/.energy-samples.json` sur le volume
+Docker `orion-data`). La page Énergie lit `GET /api/energy/samples` et fusionne
+ces relevés avec la copie locale (`localStorage`) :
+
+- la courbe continue de se remplir **même si aucun navigateur n’est ouvert** ;
+- un `docker compose up -d --build` ne remet plus l’historique à zéro : le
+  volume survit, et la courte coupure du conteneur (< 5 min) ne crée pas de
+  trou visible ;
+- les périodes où Orion est **complètement arrêté plus de 5 min** restent des
+  trous : impossible de les reconstruire, les prises Kasa ne stockent que des
+  totaux **jour/mois**. Ils sont hachurés en jaune sur la courbe, et le
+  pourcentage réellement mesuré s’affiche à côté de « historique depuis … ».
+
 L’historique calcule aussi :
 
 - la **moyenne journalière** calculée sur les jours **terminés** (ou sur le
@@ -374,7 +390,8 @@ visibles dans le sélecteur d’historique avec la mention « Indisponible ».
 
 ```
 server/
-  index.js                       Serveur Express : /api/netatmo, /api/hue, /api/midea, /api/tuya, /api/kasa
+  index.js                       Serveur Express : /api/netatmo, /api/hue, /api/midea, /api/tuya, /api/kasa, /api/energy
+  energyHistory.js               Relevés de puissance (30 s) persistés sur disque pour la page Énergie
   netatmoClient.js                OAuth2 (refresh token) + appel getstationsdata
   tokenStore.js                   Cache disque du token (rotation refresh_token)
   get-refresh-token.js            Script d'autorisation OAuth (npm run netatmo:auth)
@@ -398,6 +415,7 @@ src/
     kasaApi.js                   Client prises Kasa (/api/kasa)
   store/
     useOrionStore.js             Store Zustand : équipements, Netatmo, Tuya, Kasa, actions
+    useEnergyStore.js            Historique de puissance (fusion serveur + localStorage)
     useEnergyLayoutStore.js      Disposition persistée des cartes de la page Énergie
   components/
     Header.jsx                   En-tête "ORION" : horloge, date, météo Netatmo, statut connexion

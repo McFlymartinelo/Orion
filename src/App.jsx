@@ -86,8 +86,20 @@ export default function App() {
     return () => clearInterval(id);
   }, [syncKasaStatus]);
 
-  // Historique de puissance : relevé tant que l'appli tourne. On n'enregistre rien tant que les
-  // prises Kasa ne répondent pas (les valeurs affichées seraient simulées, pas mesurées).
+  // Historique de puissance : la source fiable est le serveur, qui relève les
+  // prises toutes les 30 s et persiste l'historique sur disque (donc pas de
+  // trou quand ce navigateur est fermé ni après un rebuild Docker).
+  useEffect(() => {
+    const refresh = () => useEnergyStore.getState().fetchSamples();
+    refresh();
+    const id = setInterval(refresh, ENERGY_SAMPLE_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, []);
+
+  // Historique de puissance : relevé de secours tant que l'appli tourne, utilisé
+  // si l'API /api/energy/samples n'est pas joignable (dev sans serveur). On
+  // n'enregistre rien tant que les prises Kasa ne répondent pas (les valeurs
+  // affichées seraient simulées, pas mesurées).
   useEffect(() => {
     const sample = () => {
       const { devices, kasa } = useOrionStore.getState();
