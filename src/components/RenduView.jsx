@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import useOrionStore from '../store/useOrionStore';
 import { RENDU_GROUPES, RENDU_GROUPES_ACTIFS } from '../data/renduGroups';
+import { hexToRgb, kelvinToHex, rgbToHex } from '../utils/hueColor';
 
 /** Rendus générés par scripts/rendu-webp.mjs (public/models/appart/rendu). */
 const BASE = '/models/appart/rendu';
@@ -30,6 +31,50 @@ function luminositeGroupe(devices, groupe) {
   }, 0);
 }
 
+const COULEUR_DEFAUT = '#ffd9a0';
+
+/** Appareils allumés d'une liste d'ids, en { hex, poids } (poids = luminosité). */
+function itemsAllumes(devices, ids) {
+  return ids.flatMap((id) => {
+    const d = devices[id];
+    if (!d?.on) return [];
+    const hex = d.color ?? kelvinToHex(d.kelvin);
+    return hex ? [{ hex, poids: d.brightness ?? 60 }] : [];
+  });
+}
+
+/** Moyenne des couleurs pondérée par la luminosité, ou null si rien à moyenner. */
+function moyenneCouleurs(items) {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let poids = 0;
+  for (const { hex, poids: p } of items) {
+    const [R, G, B] = hexToRgb(hex);
+    r += R * p;
+    g += G * p;
+    b += B * p;
+    poids += p;
+  }
+  return poids > 0 ? rgbToHex([r / poids, g / poids, b / poids]) : null;
+}
+
+/**
+ * Couleur d'un calque : celle de l'appareil le plus lumineux du groupe.
+ * Un calque est une seule image, donc on ne mélange pas deux teintes.
+ */
+function couleurGroupe(devices, groupe) {
+  const items = itemsAllumes(devices, RENDU_GROUPES[groupe].appareils);
+  if (!items.length) return COULEUR_DEFAUT;
+  return items.reduce((max, it) => (it.poids > max.poids ? it : max)).hex;
+}
+
+/** Teinte d'ambiance : moyenne de toutes les lumières allumées du rendu. */
+function couleurAmbiance(devices) {
+  const ids = RENDU_GROUPES_ACTIFS.flatMap((groupe) => RENDU_GROUPES[groupe].appareils);
+  return moyenneCouleurs(itemsAllumes(devices, ids)) ?? COULEUR_DEFAUT;
+}
+
 export default function RenduView() {
   const devices = useOrionStore((s) => s.devices);
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
@@ -57,6 +102,8 @@ export default function RenduView() {
   }, []);
 
   const soir = choix === 'soir' || (choix === 'auto' && estSoir(maintenant));
+  const luminositeAmbiance = Math.max(0, ...RENDU_GROUPES_ACTIFS.map((g) => luminositeGroupe(devices, g)));
+  const couleurAmbiante = couleurAmbiance(devices);
 
   /** Allume tous les appareils du groupe, ou les éteint tous s'ils sont déjà allumés. */
   function basculer(groupe) {
@@ -94,27 +141,44 @@ export default function RenduView() {
           className="absolute inset-0 h-full w-full select-none"
           style={{ opacity: soir ? 1 : 0, transition: `opacity ${FONDU_JOUR_SOIR_MS}ms ease` }}
         />
-        {RENDU_GROUPES_ACTIFS.map((groupe) => (
-          <img
-            key={groupe}
-            src={`${BASE}/calques/${groupe}.webp`}
-            alt=""
-            decoding="async"
-            draggable={false}
-            className="pointer-events-none absolute inset-0 h-full w-full select-none"
-            style={{
-              mixBlendMode: MODE_FUSION,
-              opacity: soir ? luminositeGroupe(devices, groupe) : 0,
-              transition: `opacity ${FONDU_CALQUE_MS}ms ease`,
-            }}
-          />
-        ))}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+          style={{
+            backgroundColor: couleurAmbiante,
+            mixBlendMode: MODE_FUSION,
+            opacity: soir ? 0.12 * luminositeAmbiance : 0,
+            transition: `opacity ${FONDU_CALQUE_MS}ms ease, background-color ${FONDU_CALQUE_MS}ms ease`,
+          }}
+        />
+        {RENDU_GROUPES_ACTIFS.map((groupe) => {
+          const masque = `url(${BASE}/calques/${groupe}.webp)`;
+          return (
+            <div
+              key={groupe}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              style={{
+                backgroundColor: couleurGroupe(devices, groupe),
+                maskImage: masque,
+                WebkitMaskImage: masque,
+                maskMode: 'luminance',
+                maskSize: '100% 100%',
+                WebkitMaskSize: '100% 100%',
+                mixBlendMode: MODE_FUSION,
+                opacity: soir ? luminositeGroupe(devices, groupe) : 0,
+                transition: `opacity ${FONDU_CALQUE_MS}ms ease, background-color ${FONDU_CALQUE_MS}ms ease`,
+              }}
+            />
+          );
+        })}
         {soir &&
           points &&
           RENDU_GROUPES_ACTIFS.map((groupe) => {
             const p = points[groupe];
             if (!p) return null;
             const allume = luminositeGroupe(devices, groupe) > 0;
+            const couleur = couleurGroupe(devices, groupe);
             const libelle = RENDU_GROUPES[groupe].libelle;
             return (
               <button
@@ -125,11 +189,19 @@ export default function RenduView() {
                 aria-pressed={allume}
                 title={libelle}
                 className={`absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border transition ${
-                  allume
-                    ? 'border-amber-200 bg-amber-200/80 shadow-[0_0_12px_4px_rgba(253,230,138,0.5)]'
-                    : 'border-white/60 bg-black/40 hover:bg-white/30'
+                  allume ? '' : 'border-white/60 bg-black/40 hover:bg-white/30'
                 }`}
-                style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
+                style={{
+                  left: `${p.x * 100}%`,
+                  top: `${p.y * 100}%`,
+                  ...(allume
+                    ? {
+                        backgroundColor: couleur,
+                        borderColor: couleur,
+                        boxShadow: `0 0 12px 4px ${couleur}80`,
+                      }
+                    : {}),
+                }}
               />
             );
           })}

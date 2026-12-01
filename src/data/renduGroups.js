@@ -3,8 +3,9 @@
  * → appareil(s) Orion. Le calque d'un groupe s'affiche avec la luminosité du plus lumineux
  * de ses appareils allumés.
  *
- * Limite : un groupe à plusieurs appareils (lustre, Hue Play TV, Hue Play bureau) n'a qu'un seul calque,
- * donc il s'allume dès qu'un de ses appareils est allumé.
+ * Limite : le lustre séjour (5 appareils) n'a qu'un seul calque, donc il s'allume dès qu'un de ses
+ * appareils est allumé, et prend la couleur du plus lumineux. Hue Play TV et lampes du bureau ont un
+ * calque par lampe.
  *
  * `appareils: []` = pas d'appareil dans Orion : le calque n'est jamais affiché.
  */
@@ -22,10 +23,12 @@ export const RENDU_GROUPES = {
     appareils: ['hue-salon-1', 'hue-salon-2', 'hue-sam-3', 'hue-sam-2', 'hue-sam-1'],
   },
   ruban_tv: { libelle: 'Ruban TV', appareils: ['yeelight-tv'] },
-  hueplay_tv: { libelle: 'Hue Play TV', appareils: ['hueplay-tv-gauche', 'hueplay-tv-droite'] },
+  hueplay_tv_gauche: { libelle: 'Hue Play TV gauche', appareils: ['hueplay-tv-gauche'] },
+  hueplay_tv_droite: { libelle: 'Hue Play TV droite', appareils: ['hueplay-tv-droite'] },
   bande_sejour: { libelle: 'Ruban salon', appareils: ['yeelight-sejour'] },
   cave: { libelle: 'Cave à vin', appareils: [] },
-  lampes_bureau: { libelle: 'Lampes du bureau', appareils: ['hueplay-bureau-gauche', 'hueplay-bureau-droite'] },
+  lampes_bureau_gauche: { libelle: 'Lampe de bureau gauche', appareils: ['hueplay-bureau-gauche'] },
+  lampes_bureau_droite: { libelle: 'Lampe de bureau droite', appareils: ['hueplay-bureau-droite'] },
   pc: { libelle: 'PC', appareils: [] },
 };
 
