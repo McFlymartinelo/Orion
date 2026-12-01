@@ -9,6 +9,7 @@ import useLayoutStore from './store/useLayoutStore';
 import useEnergyStore from './store/useEnergyStore';
 import { measuredWatts } from './data/energy';
 import { useTier } from './hooks/useMediaQuery';
+import useScheduler from './hooks/useScheduler';
 
 const NETATMO_POLL_INTERVAL_MS = 5 * 60 * 1000; // Netatmo ne rafraîchit ses capteurs que toutes les ~5-10 min
 const TUYA_POLL_INTERVAL_MS = 2 * 60 * 1000; // état clim Tuya (éviter le rate-limit 412)
@@ -32,6 +33,8 @@ export default function App() {
   const syncHueStatus = useOrionStore((s) => s.syncHueStatus);
   const syncHueScenes = useOrionStore((s) => s.syncHueScenes);
   const tier = useTier();
+
+  useScheduler();
 
   // Thème actif posé sur <html> : les variables CSS (index.css) s'adaptent.
   useLayoutEffect(() => {

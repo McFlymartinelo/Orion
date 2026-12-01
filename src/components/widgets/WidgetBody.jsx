@@ -1,4 +1,23 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Activity as ActivityIcon,
+  CalendarClock,
+  Cloud,
+  CloudRain,
+  CloudSun,
+  DoorOpen,
+  Moon,
+  Power,
+  Snowflake,
+  Sparkles,
+} from 'lucide-react';
 import useOrionStore from '../../store/useOrionStore';
+import useActivityStore from '../../store/useActivityStore';
+import useScheduleStore from '../../store/useScheduleStore';
+import useWeatherStore from '../../store/useWeatherStore';
+import useEnergyStore, { HISTORY_MS } from '../../store/useEnergyStore';
+import { formatEnergy, formatWatts } from '../../data/energy';
+import { analyse } from '../energy/energyUtils';
 import { DEVICE_TYPES, LIGHT_DEVICE_TYPES } from '../../data/mockData';
 import { formatTemp } from '../../utils/format';
 import Switch from './Switch';
@@ -44,6 +63,51 @@ function co2Label(ppm) {
   if (ppm < 1500) return { text: 'Moyen', tone: 'text-amber-300' };
   return { text: 'Élevé', tone: 'text-rose-300' };
 }
+
+/** Indice CO₂ plus détaillé pour le widget Qualité de l’air. */
+function airQualityLabel(ppm) {
+  if (ppm == null) {
+    return { text: 'Inconnu', tone: 'text-slate-400', advice: 'Capteur indisponible' };
+  }
+  if (ppm < 800) return { text: 'Excellent', tone: 'text-emerald-300', advice: 'Air frais' };
+  if (ppm < 1000) return { text: 'Bon', tone: 'text-emerald-300', advice: 'Air correct' };
+  if (ppm < 1500) return { text: 'Moyen', tone: 'text-amber-300', advice: 'Aérer la pièce' };
+  return { text: 'Élevé', tone: 'text-rose-300', advice: 'Aérer maintenant' };
+}
+
+const clampRatio = (value) => Math.min(1, Math.max(0, value));
+
+/** Horloge locale rafraîchie chaque minute (journal, historique). */
+function useMinuteTick() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+function relativeTime(ts, now = Date.now()) {
+  const minutes = Math.max(0, Math.round((now - ts) / 60000));
+  if (minutes < 1) return "à l'instant";
+  if (minutes < 60) return `il y a ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `il y a ${hours} h`;
+  return `il y a ${Math.floor(hours / 24)} j`;
+}
+
+const WEATHER_ICONS = {
+  clear: CloudSun,
+  partly: CloudSun,
+  cloudy: Cloud,
+  fog: Cloud,
+  drizzle: CloudRain,
+  rain: CloudRain,
+  snow: Snowflake,
+  storm: CloudRain,
+};
+
+const HOUR_FORMAT = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit' });
 
 function Tile({ label, value, unit, sub, showSub, tone = 'text-white' }) {
   return (
@@ -323,63 +387,198 @@ function Connections({ bh, mobile }) {
   ));
 }
 
-/* ───────── Aperçus des widgets proposés ───────── */
-
-function StaticList({ items, bh, mobile }) {
-  return items.slice(0, mobile ? items.length : rowsFit(bh, 26, 5)).map(([label, value]) => (
-    <Row key={label} h={26}>
-      <span className="flex-1 truncate text-slate-200">{label}</span>
-      <span className="text-[10px] text-slate-500">{value}</span>
-    </Row>
-  ));
-}
+/* ───────── Widgets fonctionnels ───────── */
 
 function History({ mobile }) {
-  const watts = useOrionStore((s) =>
-    Math.round(Object.values(s.devices).reduce((sum, d) => sum + (d.on ? d.watts || 0 : 0), 0))
-  );
-  const path = 'M0 42 L14 36 28 38 43 29 58 34 73 19 88 27 103 20 118 28 133 15 148 22 163 19 178 27 193 12 208 18 223 9 238 22 253 16 270 18 285 7 300 12';
+  const samples = useEnergyStore((s) => s.samples);
+  const now = useMinuteTick();
+  const from = now - HISTORY_MS;
+  const points = useMemo(() => samples.filter(([t]) => t >= from), [samples, from]);
+  const { segments, kwh, peak } = useMemo(() => analyse(points), [points]);
+  const hasHistory = points.length > 1;
+  const max = Math.max(20, peak * 1.15);
+  const x = (t) => ((t - from) / HISTORY_MS) * 300;
+  const y = (watts) => 40 - (watts / max) * 34;
+  const line = (segment) =>
+    segment.map(([t, watts], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)} ${y(watts).toFixed(1)}`).join(' ');
+
   return (
     <>
-      <p className="orion-watts shrink-0 font-display text-xl font-bold leading-6 tabular-nums text-white">
-        {watts} <span className="text-[10px] font-semibold text-slate-500">W · historique à connecter</span>
-      </p>
-      <svg
-        viewBox="0 0 300 50"
-        preserveAspectRatio="none"
-        className={mobile ? 'h-24 w-full overflow-visible' : 'min-h-0 w-full flex-1 overflow-visible'}
-      >
-        <path d={`${path} L300 50 0 50Z`} fill="rgba(251,191,36,0.14)" />
-        <path d={path} fill="none" stroke="#fbbf24" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-      </svg>
+      <div className="flex shrink-0 items-baseline gap-2">
+        <p className="orion-watts font-display text-xl font-bold leading-6 tabular-nums text-white">
+          {formatEnergy(hasHistory ? kwh : null)}
+        </p>
+        <span className="min-w-0 truncate text-[9px] font-semibold text-slate-500">
+          24 h · pic {formatWatts(hasHistory ? peak : null)}
+        </span>
+      </div>
+      {hasHistory ? (
+        <svg
+          viewBox="0 0 300 44"
+          preserveAspectRatio="none"
+          className={mobile ? 'h-24 w-full overflow-visible' : 'min-h-0 w-full flex-1 overflow-visible'}
+          role="img"
+          aria-label="Historique de puissance sur 24 heures"
+        >
+          {[11, 22, 33].map((row) => (
+            <line
+              key={row}
+              x1="0"
+              x2="300"
+              y1={row}
+              y2={row}
+              className="stroke-white/10"
+              strokeDasharray="4 6"
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+          {segments.map((segment, index) => {
+            if (!segment.length) return null;
+            const path = line(segment);
+            return (
+              <g key={index}>
+                {segment.length > 1 && (
+                  <path
+                    d={`${path} L${x(segment[segment.length - 1][0])} 44 L${x(segment[0][0])} 44Z`}
+                    className="fill-sky-400/10"
+                  />
+                )}
+                <path
+                  d={path}
+                  fill="none"
+                  className="stroke-sky-400"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </g>
+            );
+          })}
+        </svg>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col justify-center">
+          <p className="text-[11px] text-slate-400">Historique en cours de collecte</p>
+          <p className="mt-0.5 text-[9px] leading-snug text-slate-500">
+            Les relevés s’enregistrent lorsque Orion est ouvert.
+          </p>
+        </div>
+      )}
     </>
   );
 }
 
-function Weather({ bh }) {
+function Weather({ bh, mobile }) {
   const netatmo = useOrionStore((s) => s.netatmo);
+  const data = useWeatherStore((s) => s.data);
+  const error = useWeatherStore((s) => s.error);
+  const syncWeather = useWeatherStore((s) => s.syncWeather);
+
+  useEffect(() => {
+    syncWeather();
+    const id = setInterval(() => syncWeather({ force: true }), 15 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [syncWeather]);
+
+  const current = data?.current;
+  const daily = data?.daily;
+  const temp = current?.temp ?? netatmo.outdoorTemp;
+  const feels = current?.feels;
+  const label =
+    current?.label ??
+    (netatmo.connected ? 'Station Netatmo' : error ? 'Prévisions indisponibles' : 'Chargement…');
+  const Icon =
+    current?.isDay === false && (current?.condition === 'clear' || current?.condition === 'partly')
+      ? Moon
+      : WEATHER_ICONS[current?.condition] ?? Cloud;
+
   return (
-    <div className="flex gap-2">
-      <Tile label="Maintenant" value={fmtTemp(netatmo.outdoorTemp)} showSub={bh >= 60} sub="Prévisions à connecter" />
-      <Tile label="Demain" value="—" showSub={bh >= 60} sub="Service météo à ajouter" />
+    <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+      <div className="flex min-w-0 items-start gap-2">
+        <Icon
+          size={mobile ? 26 : 21}
+          className={`shrink-0 ${current?.isDay === false ? 'text-indigo-300' : 'text-sky-300'}`}
+          strokeWidth={1.8}
+        />
+        <div className="min-w-0 flex-1">
+          <p className="orion-watts truncate font-display text-xl font-bold leading-6 tabular-nums text-white">
+            {fmtTemp(temp)}
+          </p>
+          <p className="truncate text-[10px] text-slate-400">{label}</p>
+        </div>
+        <div className="shrink-0 text-right text-[9px] leading-4 text-slate-500">
+          {feels != null && <p>Ressenti {fmtTemp(feels)}</p>}
+          {daily && (
+            <p>
+              Min {fmtTemp(daily.min)} · Max {fmtTemp(daily.max)}
+            </p>
+          )}
+        </div>
+      </div>
+      {bh >= 64 && data?.hourly?.length > 0 && (
+        <div className="grid grid-cols-4 gap-1">
+          {data.hourly.slice(0, 4).map((hour) => (
+            <div
+              key={hour.at}
+              className="min-w-0 rounded-lg border border-white/10 bg-white/[0.03] px-1 py-0.5 text-center"
+            >
+              <p className="text-[8px] leading-3 text-slate-500">
+                {HOUR_FORMAT.format(new Date(hour.at))}
+              </p>
+              <p className="text-[10px] font-semibold leading-4 text-slate-200">
+                {hour.temp != null ? `${Math.round(hour.temp)}°` : '—'}
+              </p>
+              <p className="text-[8px] leading-3 text-sky-300">
+                {hour.precipProb != null ? `${Math.round(hour.precipProb)}%` : '—'}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+      {bh >= 64 && !data?.hourly?.length && (
+        <p className="text-[9px] leading-snug text-slate-500">
+          {error ? 'Service météo indisponible.' : 'Prévisions en cours de chargement…'}
+        </p>
+      )}
     </div>
   );
 }
 
 function AirQuality({ bh }) {
   const netatmo = useOrionStore((s) => s.netatmo);
-  const co2 = co2Label(netatmo.co2);
+  const ppm = netatmo.co2;
+  const quality = airQualityLabel(ppm);
+  const ratio = clampRatio((ppm - 400) / 1600);
+  const marker = Math.min(98, Math.max(2, ratio * 100));
+
   return (
-    <div className="flex gap-2">
-      <Tile
-        label="CO₂ · séjour"
-        value={netatmo.co2 != null ? Math.round(netatmo.co2) : '--'}
-        unit="ppm"
-        tone={co2.tone}
-        showSub={bh >= 60}
-        sub={`Qualité ${co2.text.toLowerCase()}`}
-      />
-      <Tile label="Humidité" value={fmtPct(netatmo.indoorHumidity)} showSub={bh >= 60} sub="Plage confort 40–60 %" />
+    <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5">
+      <div className="flex min-w-0 items-end gap-2">
+        <p
+          className={`orion-watts font-display text-xl font-bold leading-6 tabular-nums ${quality.tone}`}
+        >
+          {ppm != null ? Math.round(ppm) : '--'}
+          <span className="ml-1 text-[10px] font-semibold text-slate-500">ppm CO₂</span>
+        </p>
+        <div className="ml-auto min-w-0 text-right">
+          <p className={`truncate text-[10px] font-semibold ${quality.tone}`}>{quality.text}</p>
+          <p className="truncate text-[9px] text-slate-500">{quality.advice}</p>
+        </div>
+      </div>
+      <div className="relative h-1.5 shrink-0 overflow-hidden rounded-full bg-gradient-to-r from-emerald-400/70 via-amber-300/70 to-rose-400/70">
+        {ppm != null && (
+          <span
+            className="absolute top-1/2 h-3 w-1 -translate-y-1/2 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.85)]"
+            style={{ left: `calc(${marker}% - 2px)` }}
+          />
+        )}
+      </div>
+      {bh >= 58 && (
+        <div className="flex min-w-0 items-center gap-3 text-[9px] text-slate-500">
+          <span className="truncate">Hum. {fmtPct(netatmo.indoorHumidity)}</span>
+          {netatmo.noise != null && <span className="truncate">Bruit {Math.round(netatmo.noise)} dB</span>}
+          {netatmo.pressure != null && <span className="truncate">{Math.round(netatmo.pressure)} hPa</span>}
+        </div>
+      )}
     </div>
   );
 }
@@ -388,51 +587,162 @@ function RoomTemp({ widget, bh }) {
   const rooms = useOrionStore((s) => s.rooms);
   const netatmo = useOrionStore((s) => s.netatmo);
   const room = rooms.find((r) => r.id === widget.room);
+  const isGlobal = widget.room === 'all';
+  // Un seul capteur Netatmo (séjour) : on l'annonce clairement dans les autres pièces.
+  const hasSensor = isGlobal || widget.room === 'sejour';
+  const temp = hasSensor ? netatmo.indoorTemp : null;
+
+  if (!hasSensor) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col justify-center">
+        <p className="truncate text-[11px] font-semibold text-slate-200">{room?.name ?? 'Pièce'}</p>
+        <p className="mt-0.5 text-[9px] leading-snug text-slate-500">
+          Aucun capteur de température dans cette pièce.
+        </p>
+      </div>
+    );
+  }
+
+  const comfort =
+    temp == null ? '—' : temp < 18 ? 'Frais' : temp > 25 ? 'Chaud' : 'Confortable';
+  const tone =
+    temp == null
+      ? 'text-slate-400'
+      : temp < 18 || temp > 25
+        ? 'text-amber-300'
+        : 'text-emerald-300';
+  const ratio = clampRatio((temp - 16) / 10);
+  const marker = Math.min(98, Math.max(2, ratio * 100));
+
   return (
-    <div className="flex gap-2">
-      <Tile label={room?.name ?? 'Séjour'} value={fmtTemp(netatmo.indoorTemp)} showSub={bh >= 60} sub="Capteur Netatmo" />
+    <div className="flex min-h-0 flex-1 flex-col justify-center gap-1">
+      <div className="flex min-w-0 items-end gap-2">
+        <p className="orion-watts font-display text-xl font-bold leading-6 tabular-nums text-white">
+          {fmtTemp(temp)}
+          {netatmo.tempTrend === 'up' && <span className="ml-1 text-[10px] text-amber-300">↑</span>}
+          {netatmo.tempTrend === 'down' && <span className="ml-1 text-[10px] text-sky-300">↓</span>}
+        </p>
+        <div className="min-w-0 pb-0.5">
+          <p className={`truncate text-[10px] font-semibold ${tone}`}>{comfort}</p>
+          <p className="truncate text-[9px] text-slate-500">
+            {isGlobal ? 'Séjour' : room?.name} · {fmtPct(netatmo.indoorHumidity)}
+          </p>
+        </div>
+      </div>
+      {bh >= 58 && (
+        <div className="relative h-1.5 shrink-0 overflow-hidden rounded-full bg-gradient-to-r from-sky-400/50 via-emerald-400/60 to-amber-400/60">
+          <span
+            className="absolute top-1/2 h-3 w-1 -translate-y-1/2 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.85)]"
+            style={{ left: `calc(${marker}% - 2px)` }}
+          />
+        </div>
+      )}
     </div>
   );
 }
 
 function Shortcut({ bh, mobile }) {
   const applyScene = useOrionStore((s) => s.applyScene);
+  const activeScene = useOrionStore((s) => s.activeScene);
   const clim = useOrionStore((s) => s.devices['clim-mobile']);
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
   const actions = [
-    ['⏻', 'Tout éteindre', () => applyScene('lights-off')],
-    ['❄', clim?.on ? 'Clim off' : 'Clim on', () => clim && toggleDevice(clim.id)],
+    { key: 'off', Icon: Power, label: 'Éteindre', run: () => applyScene('lights-off') },
+    { key: 'away', Icon: DoorOpen, label: 'Absence', run: () => applyScene('depart') },
+    {
+      key: 'clim',
+      Icon: Snowflake,
+      label: clim?.on ? 'Clim off' : 'Clim on',
+      run: () => clim && toggleDevice(clim.id),
+      active: clim?.on,
+    },
+    {
+      key: 'scene',
+      Icon: Sparkles,
+      label: 'Ambiance',
+      run: () => applyScene('salon-sam'),
+      active: activeScene === 'salon-sam',
+    },
   ];
   return (
-    <div className={mobile ? 'grid grid-cols-2 gap-1.5' : 'grid min-h-0 flex-1 grid-cols-2 gap-1.5'}>
-      {actions.map(([icon, label, run]) => (
+    <div className="grid min-h-0 flex-1 grid-cols-2 gap-1.5" style={mobile ? undefined : { gridAutoRows: 'minmax(0, 1fr)' }}>
+      {actions.map(({ key, Icon, label, run, active }) => (
         <button
-          key={label}
+          key={key}
           type="button"
           onClick={run}
-          className={`orion-chip flex min-h-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] text-[10px] font-semibold uppercase tracking-wide text-slate-200 transition hover:bg-white/[0.07] active:scale-95 ${
-            mobile ? 'min-h-[64px]' : ''
-          } ${bh < 60 ? '' : 'flex-col'}`}
+          className={`orion-chip flex min-h-0 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1 text-[9px] font-semibold uppercase tracking-wide transition active:scale-95 ${
+            active
+              ? 'border-sky-400/50 bg-sky-400/15 text-white'
+              : 'border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.07]'
+          } ${mobile ? 'min-h-[56px]' : ''} ${bh < 64 ? 'flex-row' : 'flex-col'}`}
         >
-          <span className="text-base leading-none">{icon}</span>
-          {label}
+          <Icon size={mobile ? 16 : 13} className={active ? 'text-sky-300' : 'text-slate-400'} />
+          <span className="truncate">{label}</span>
         </button>
       ))}
     </div>
   );
 }
 
-const ACTIVITY = [
-  ['Scène « Salon + SAM »', '20:14'],
-  ['Lumière Salon 1 allumée', '19:52'],
-  ['Prise Verres', '19:30'],
-  ['Clim mobile · 21°', '18:05'],
-];
-const SCHEDULE = [
-  ['Lumières off', '23:00'],
-  ['Clim off', '07:30'],
-  ['Scène « Départ »', '08:15'],
-];
+const ACTIVITY_ICONS = {
+  device: Power,
+  scene: Sparkles,
+  schedule: CalendarClock,
+  system: ActivityIcon,
+};
+
+function ActivityLog({ bh, mobile }) {
+  const entries = useActivityStore((s) => s.entries);
+  const now = useMinuteTick();
+  if (!entries.length) return <Empty>Aucune action récente.</Empty>;
+  return entries.slice(0, mobile ? 6 : rowsFit(bh, 24, 4)).map((entry) => {
+    const Icon = ACTIVITY_ICONS[entry.kind] ?? ActivityIcon;
+    return (
+      <Row key={entry.id} h={24}>
+        <Icon size={11} className="shrink-0 text-slate-500" />
+        <span className="min-w-0 flex-1 truncate text-slate-200">{entry.label}</span>
+        <span className="shrink-0 text-[9px] tabular-nums text-slate-500">
+          {relativeTime(entry.at, now)}
+        </span>
+      </Row>
+    );
+  });
+}
+
+function Schedule({ bh, mobile }) {
+  const schedules = useScheduleStore((s) => s.schedules);
+  const toggleSchedule = useScheduleStore((s) => s.toggleSchedule);
+  const sorted = useMemo(
+    () => [...schedules].sort((a, b) => a.at.localeCompare(b.at)),
+    [schedules]
+  );
+  if (!sorted.length) return <Empty>Aucune programmation.</Empty>;
+  return sorted.slice(0, mobile ? sorted.length : rowsFit(bh, 24, 4)).map((schedule) => (
+    <Row key={schedule.id} h={24}>
+      <span
+        className={`shrink-0 text-[10px] font-semibold tabular-nums ${
+          schedule.enabled ? 'text-sky-300' : 'text-slate-500'
+        }`}
+      >
+        {schedule.at}
+      </span>
+      <span
+        className={`min-w-0 flex-1 truncate ${
+          schedule.enabled ? 'text-slate-200' : 'text-slate-500'
+        }`}
+      >
+        {schedule.label}
+      </span>
+      {schedule.days && <span className="shrink-0 text-[8px] text-slate-500">L–V</span>}
+      <Switch
+        on={schedule.enabled}
+        onClick={() => toggleSchedule(schedule.id)}
+        label={`Activer ${schedule.label}`}
+      />
+    </Row>
+  ));
+}
 
 export default function WidgetBody({ widget, w, bh, mobile = false, energy = null }) {
   switch (widget.type) {
@@ -463,11 +773,11 @@ export default function WidgetBody({ widget, w, bh, mobile = false, energy = nul
     case 'history':
       return <History mobile={mobile} />;
     case 'activity':
-      return <StaticList items={ACTIVITY} bh={bh} mobile={mobile} />;
+      return <ActivityLog bh={bh} mobile={mobile} />;
     case 'schedule':
-      return <StaticList items={SCHEDULE} bh={bh} mobile={mobile} />;
+      return <Schedule bh={bh} mobile={mobile} />;
     case 'weather':
-      return <Weather bh={bh} />;
+      return <Weather bh={bh} mobile={mobile} />;
     case 'airquality':
       return <AirQuality bh={bh} />;
     case 'roomtemp':

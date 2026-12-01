@@ -14,6 +14,16 @@ import { fetchMideaStatus, sendMideaControl, buildMideaPatch } from '../services
 import { fetchKasaStatuses, syncKasa } from '../services/kasaApi';
 import { fetchYeelightStatuses, syncYeelight } from '../services/yeelightApi';
 import { fetchAlexaDevices, syncAlexa } from '../services/alexaApi';
+import useActivityStore from './useActivityStore';
+
+/** Journal local : les widgets et actions restent utilisables sans serveur. */
+const logActivity = (label, kind = 'device') =>
+  useActivityStore.getState().log(label, { kind });
+
+function deviceActionLabel(device, on) {
+  if (device.type === DEVICE_TYPES.ALEXA) return `${device.name} · ${on ? 'activée' : 'coupée'}`;
+  return `${device.name} · ${on ? 'allumée' : 'éteinte'}`;
+}
 
 // Met à jour le bridge Hue si le device a un hueId, en mode fire-and-forget.
 // L'état local est déjà mis à jour de façon optimiste avant cet appel.
@@ -279,6 +289,7 @@ const useOrionStore = create((set, get) => ({
     try {
       const result = await recallHueScene(sceneId);
       const devices = applyHueLightsToDevices(get().devices, result.lights);
+      logActivity('Scène Hue · appliquée', 'scene');
       set((state) => ({
         devices,
         activeScene: null,
@@ -584,6 +595,7 @@ const useOrionStore = create((set, get) => ({
       const device = state.devices[id];
       if (!device) return {};
       const on = !device.on;
+      logActivity(deviceActionLabel(device, on));
       syncHue(device, { on });
       syncClimate(device, { on });
       syncKasa(device, { on }, applyKasaResult);
@@ -607,6 +619,7 @@ const useOrionStore = create((set, get) => ({
   speakAlexa: (id, text) => {
     const device = get().devices[id];
     if (!device?.alexaId || !text?.trim()) return;
+    logActivity(`${device.name} · message vocal`);
     syncAlexa(device, { speak: text.trim() }, applyAlexaResult);
   },
 
@@ -684,6 +697,8 @@ const useOrionStore = create((set, get) => ({
     set((state) => {
       const device = state.devices[id];
       if (!device) return {};
+      const modeLabel = { cool: 'Froid', fan: 'Ventilation', dry: 'Déshumidification' }[mode] ?? mode;
+      logActivity(`${device.name} · mode ${modeLabel}`);
       syncClimate(device, { mode });
       return { devices: { ...state.devices, [id]: { ...device, mode } } };
     }),
@@ -710,6 +725,10 @@ const useOrionStore = create((set, get) => ({
       if (!scene) return {};
 
       const turningOff = Boolean(scene.toggle && state.activeScene === sceneId);
+      logActivity(
+        `Scène « ${scene.label} »${turningOff ? ' · extinction' : ''}`,
+        'scene'
+      );
       const states = turningOff
         ? scene.deviceStatesOff ??
           Object.fromEntries(Object.keys(scene.deviceStates).map((id) => [id, { on: false }]))
@@ -740,6 +759,8 @@ const useOrionStore = create((set, get) => ({
       if (!lights.length) return {};
 
       const turnOn = !lights.some((d) => d.on);
+      const roomName = state.rooms.find((room) => room.id === roomId)?.name ?? roomId;
+      logActivity(`${roomName} · lumières ${turnOn ? 'allumées' : 'éteintes'}`, 'scene');
       let devices = { ...state.devices };
 
       for (const light of lights) {

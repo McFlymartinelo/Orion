@@ -19,8 +19,8 @@ import {
 /**
  * Catalogue des widgets du tableau de bord.
  *
- * group: 'existing' = déjà disponible dans l'application (branché sur le store)
- *        'proposed' = proposé pour une évolution future (aperçu, données factices)
+ * group: 'existing' = disponible et fonctionnel dans l'application (branché sur les stores)
+ *        'proposed' = réservé à un futur widget (aperçu, non fonctionnel)
  * minW / minH : taille minimale lisible (px) — defR : hauteur par défaut (lignes de 10 px)
  * room: le widget se règle sur une pièce (id de pièce du store, ou 'all')
  */
@@ -102,56 +102,56 @@ export const WIDGET_TYPES = {
   history: {
     name: 'Historique énergétique',
     icon: History,
-    desc: 'Courbes par heure et par jour',
-    group: 'proposed',
+    desc: 'Courbe de puissance mesurée sur 24 h',
+    group: 'existing',
     minW: 240,
     minH: 100,
-    defR: 14,
+    defR: 15,
   },
   activity: {
     name: 'Journal des actions',
     icon: Activity,
-    desc: 'Dernières commandes et scènes',
-    group: 'proposed',
+    desc: 'Journal local des commandes et scènes',
+    group: 'existing',
     minW: 230,
     minH: 90,
-    defR: 12,
+    defR: 15,
   },
   schedule: {
     name: 'Programmations',
     icon: CalendarClock,
-    desc: 'Scènes et clim planifiées',
-    group: 'proposed',
+    desc: 'Scènes et clim à heure fixe',
+    group: 'existing',
     minW: 220,
     minH: 90,
-    defR: 11,
+    defR: 15,
   },
   weather: {
     name: 'Météo détaillée',
     icon: CloudSun,
-    desc: 'Prévisions sur la journée',
-    group: 'proposed',
+    desc: 'Conditions et prévisions horaires',
+    group: 'existing',
     minW: 240,
     minH: 100,
-    defR: 12,
+    defR: 14,
   },
   airquality: {
     name: 'Qualité de l’air',
     icon: Gauge,
     desc: 'Indice lisible et seuils CO₂',
-    group: 'proposed',
+    group: 'existing',
     minW: 240,
     minH: 100,
-    defR: 12,
+    defR: 14,
   },
   roomtemp: {
     name: 'Température d’une pièce',
     icon: Thermometer,
     desc: 'Capteur et confort d’une pièce',
-    group: 'proposed',
+    group: 'existing',
     minW: 220,
     minH: 100,
-    defR: 11,
+    defR: 13,
     room: true,
     defaultRoom: 'sejour',
   },
@@ -159,10 +159,10 @@ export const WIDGET_TYPES = {
     name: 'Commande rapide',
     icon: Power,
     desc: 'Éteindre, mode absence, clim…',
-    group: 'proposed',
+    group: 'existing',
     minW: 230,
     minH: 100,
-    defR: 11,
+    defR: 13,
   },
 };
 

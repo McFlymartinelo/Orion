@@ -1,9 +1,12 @@
 import { useMemo } from 'react';
 import { X } from 'lucide-react';
 import useOrionStore from '../../store/useOrionStore';
+import useActivityStore from '../../store/useActivityStore';
+import useScheduleStore from '../../store/useScheduleStore';
 import { WIDGET_TYPES } from '../../data/widgetCatalog';
 import { tryAdd } from '../../layout/widgetLayout';
 import { makeWidgetId } from '../../store/useLayoutStore';
+import Switch from './Switch';
 
 function Overlay({ children, onClose, label }) {
   return (
@@ -75,6 +78,7 @@ export function CatalogModal({ widgets, metrics, onAdd, onClose, mobile = false 
     Object.entries(WIDGET_TYPES)
       .filter(([, t]) => t.group === group)
       .map(([id, t]) => <Choice key={id} id={id} type={t} candidate={candidates[id]} onPick={(i) => onAdd(candidates[i])} />);
+  const hasProposed = Object.values(WIDGET_TYPES).some((type) => type.group === 'proposed');
 
   return (
     <Overlay onClose={onClose} label="Ajouter un widget">
@@ -105,11 +109,15 @@ export function CatalogModal({ widgets, metrics, onAdd, onClose, mobile = false 
           </p>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4">{section('existing')}</div>
 
-          <p className="mb-2 mt-4 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Proposés · évolution future
-            <span className="rounded-full border border-violet-300/50 px-2 py-px text-[8px] text-violet-200">APERÇU SEULEMENT</span>
-          </p>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">{section('proposed')}</div>
+          {hasProposed && (
+            <>
+              <p className="mb-2 mt-4 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Proposés · évolution future
+                <span className="rounded-full border border-violet-300/50 px-2 py-px text-[8px] text-violet-200">APERÇU SEULEMENT</span>
+              </p>
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-4">{section('proposed')}</div>
+            </>
+          )}
         </div>
       </div>
     </Overlay>
@@ -119,29 +127,90 @@ export function CatalogModal({ widgets, metrics, onAdd, onClose, mobile = false 
 /** Réglages d'un widget : pièce concernée, retrait. */
 export function ConfigModal({ widget, onChangeRoom, onRemove, onClose }) {
   const rooms = useOrionStore((s) => s.rooms);
+  const schedules = useScheduleStore((s) => s.schedules);
+  const updateSchedule = useScheduleStore((s) => s.updateSchedule);
+  const toggleSchedule = useScheduleStore((s) => s.toggleSchedule);
+  const clearActivity = useActivityStore((s) => s.clear);
   const type = WIDGET_TYPES[widget.type];
+  const isSchedule = widget.type === 'schedule';
+  const isActivity = widget.type === 'activity';
+  const isRoomTemp = widget.type === 'roomtemp';
   return (
     <Overlay onClose={onClose} label={`Configurer ${type.name}`}>
-      <div className="orion-modal w-full max-w-[380px] rounded-2xl border border-white/15 bg-[var(--orion-modal)] p-5 shadow-2xl">
+      <div className="orion-modal orion-scroll max-h-full w-full max-w-[400px] overflow-y-auto rounded-2xl border border-white/15 bg-[var(--orion-modal)] p-5 shadow-2xl">
         <h2 className="text-sm font-semibold text-white">Configurer · {type.name}</h2>
-        <label htmlFor="widget-room" className="mb-1.5 mt-4 block text-[10px] uppercase tracking-wider text-slate-400">
-          Pièce
-        </label>
-        <select
-          id="widget-room"
-          disabled={!type.room}
-          value={widget.room}
-          onChange={(e) => onChangeRoom(e.target.value)}
-          className="w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-xs text-white disabled:opacity-50"
-        >
-          <option value="all">Tout le logement</option>
-          {rooms.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-        {!type.room && <p className="mt-2 text-[10px] text-slate-500">Ce widget n’a pas de réglage de pièce.</p>}
+
+        {isSchedule ? (
+          <div className="mt-4">
+            <p className="mb-4 text-[10px] uppercase tracking-wider text-slate-400">
+              Horaires et activation
+            </p>
+            <div className="space-y-2">
+              {schedules.map((schedule) => (
+                <div
+                  key={schedule.id}
+                  className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5"
+                >
+                  <input
+                    type="time"
+                    value={schedule.at}
+                    onChange={(e) => updateSchedule(schedule.id, { at: e.target.value })}
+                    aria-label={`Heure de ${schedule.label}`}
+                    className="w-[76px] shrink-0 rounded-md border border-white/15 bg-black/40 px-1.5 py-1 text-[11px] tabular-nums text-white"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-[11px] text-slate-200">
+                    {schedule.label}
+                  </span>
+                  <Switch
+                    on={schedule.enabled}
+                    onClick={() => toggleSchedule(schedule.id)}
+                    label={`Activer ${schedule.label}`}
+                  />
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+              Les programmations s’exécutent uniquement lorsque Orion est ouvert.
+            </p>
+          </div>
+        ) : (
+          <>
+            <label htmlFor="widget-room" className="mb-1.5 mt-4 block text-[10px] uppercase tracking-wider text-slate-400">
+              Pièce
+            </label>
+            <select
+              id="widget-room"
+              disabled={!type.room}
+              value={widget.room}
+              onChange={(e) => onChangeRoom(e.target.value)}
+              className="w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-xs text-white disabled:opacity-50"
+            >
+              <option value="all">Tout le logement</option>
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+            {!type.room && <p className="mt-2 text-[10px] text-slate-500">Ce widget n’a pas de réglage de pièce.</p>}
+            {isRoomTemp && (
+              <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+                La station Netatmo mesure le séjour. Les autres pièces restent sans capteur.
+              </p>
+            )}
+          </>
+        )}
+
+        {isActivity && (
+          <button
+            type="button"
+            onClick={clearActivity}
+            className="mt-4 w-full rounded-lg border border-white/15 px-3 py-2 text-[11px] text-slate-300 hover:bg-white/10"
+          >
+            Effacer le journal
+          </button>
+        )}
+
         <p className="mt-3 text-[10px] leading-relaxed text-slate-500">
           Largeur : poignée sur le bord droit du widget. Hauteur : bord inférieur. Les flèches du clavier fonctionnent aussi sur les poignées.
         </p>
