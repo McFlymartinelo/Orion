@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { getCachedIndoorOutdoorTemperatures, getClimateHistory } from './netatmoClient.js';
+import { getWeatherForecast } from './weatherClient.js';
 import { getOrionNotifications } from './notificationsService.js';
 import {
   getLights,
@@ -110,6 +111,16 @@ app.get('/api/netatmo/history', async (req, res) => {
       points: [],
       error: err.message,
     });
+  }
+});
+
+/** GET /api/weather — prévisions horaires (Open-Meteo) à la position de la station. */
+app.get('/api/weather', async (_req, res) => {
+  try {
+    res.json(await getWeatherForecast());
+  } catch (err) {
+    console.error('[weather]', err.message);
+    res.status(502).json({ available: false, error: err.message });
   }
 });
 
