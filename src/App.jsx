@@ -8,6 +8,7 @@ import useOrionStore from './store/useOrionStore';
 import useLayoutStore from './store/useLayoutStore';
 import useEnergyStore from './store/useEnergyStore';
 import { measuredWatts } from './data/energy';
+import { useTier } from './hooks/useMediaQuery';
 
 const NETATMO_POLL_INTERVAL_MS = 5 * 60 * 1000; // Netatmo ne rafraîchit ses capteurs que toutes les ~5-10 min
 const TUYA_POLL_INTERVAL_MS = 2 * 60 * 1000; // état clim Tuya (éviter le rate-limit 412)
@@ -30,11 +31,17 @@ export default function App() {
   const syncAlexaStatus = useOrionStore((s) => s.syncAlexaStatus);
   const syncHueStatus = useOrionStore((s) => s.syncHueStatus);
   const syncHueScenes = useOrionStore((s) => s.syncHueScenes);
+  const tier = useTier();
 
   // Thème actif posé sur <html> : les variables CSS (index.css) s'adaptent.
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  // Palier d'affichage (phone / tablet / desktop) posé sur <html> pour la typographie.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.tier = tier;
+  }, [tier]);
 
   useEffect(() => {
     syncNetatmo();
@@ -128,8 +135,9 @@ export default function App() {
         <div className="absolute -bottom-40 right-0 h-[480px] w-[480px] rounded-full bg-purple-500/10 blur-[120px]" />
       </div>
 
-      {/* L’interface occupe l’écran sur tablette et ordinateur, sans cadre fixe. */}
-      <div className="orion-frame relative flex h-full w-full max-w-[1920px] flex-col overflow-hidden">
+      {/* L’interface occupe l’écran sur tablette et ordinateur, sans cadre fixe.
+          Sur grand écran PC, la scène s’élargit jusqu’à 2560 px pour profiter de la place. */}
+      <div className="orion-frame relative flex h-full w-full max-w-[2560px] flex-col overflow-hidden">
         <Header />
         {page === 'rooms' ? <RoomsPage /> : page === 'energy' ? <EnergyPage /> : <Dashboard />}
       </div>

@@ -16,7 +16,7 @@ import {
   formatWatts,
   measuredWatts,
 } from '../data/energy';
-import { useIsMobile } from '../hooks/useMediaQuery';
+import { useIsMobile, useIsPhone } from '../hooks/useMediaQuery';
 import { PERIODS, analyse, useNow } from './energy/energyUtils';
 
 function Stat({ label, value, sub, tone = 'text-white' }) {
@@ -44,6 +44,7 @@ export default function EnergyPage() {
   const widgets = useEnergyLayoutStore((s) => s.widgets);
   const resetLayout = useEnergyLayoutStore((s) => s.resetLayout);
   const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   const [periodId, setPeriodId] = useState('6h');
   const now = useNow();
   const period = PERIODS.find((p) => p.id === periodId) ?? PERIODS[1];
@@ -113,8 +114,14 @@ export default function EnergyPage() {
     </button>
   );
 
+  // Deux colonnes de cartes sur tablette portrait, une seule sur téléphone.
+  const mobileColumns = isPhone ? 1 : 2;
   const mobileWidth =
-    typeof window !== 'undefined' ? window.innerWidth - (mockup ? 32 : 24) : 360;
+    typeof window !== 'undefined'
+      ? mobileColumns === 1
+        ? window.innerWidth - (mockup ? 32 : 24)
+        : Math.max(220, (window.innerWidth - (mockup ? 32 : 24) - 12) / 2)
+      : 360;
 
   return (
     <div
@@ -145,7 +152,7 @@ export default function EnergyPage() {
         </div>
       )}
 
-      <div className="grid shrink-0 grid-cols-2 gap-2 lg:flex lg:gap-2.5">
+      <div className="grid shrink-0 grid-cols-2 gap-2 md:grid-cols-4 lg:flex lg:gap-2.5">
         <Stat
           label="Puissance actuelle"
           value={formatWatts(nowWatts)}
@@ -163,18 +170,24 @@ export default function EnergyPage() {
       </div>
 
       {isMobile ? (
-        <div className="mt-2.5 space-y-3 pb-3">
-          {widgets.map((widget) => (
-            <WidgetCard
-              key={widget.id}
-              widget={widget}
-              types={ENERGY_WIDGET_TYPES}
-              rect={{ width: mobileWidth }}
-              mobile
-              locked
-              bodyProps={{ energy }}
-            />
-          ))}
+        <div className="mt-2.5 pb-3">
+          <div
+            className={`grid gap-3 ${
+              mobileColumns === 2 ? 'grid-cols-2 items-start' : 'grid-cols-1'
+            }`}
+          >
+            {widgets.map((widget) => (
+              <WidgetCard
+                key={widget.id}
+                widget={widget}
+                types={ENERGY_WIDGET_TYPES}
+                rect={{ width: mobileWidth }}
+                mobile
+                locked
+                bodyProps={{ energy }}
+              />
+            ))}
+          </div>
         </div>
       ) : (
         <EnergyGrid energy={energy} />

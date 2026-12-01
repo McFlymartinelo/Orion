@@ -8,12 +8,10 @@ import WidgetCard from './widgets/WidgetCard';
 import { CatalogModal, ConfigModal } from './widgets/WidgetModals';
 import { WIDGET_TYPES } from '../data/widgetCatalog';
 import { APARTMENT_NAME, APARTMENT_REF } from '../data/mockData';
-import { useIsMobile } from '../hooks/useMediaQuery';
+import { useIsMobile, useIsPhone } from '../hooks/useMediaQuery';
 import useLayoutStore, { DEFAULT_HERO_FRAC } from '../store/useLayoutStore';
 import {
   COLS,
-  GAP,
-  ROW,
   SPLITTER_W,
   canAddAny,
   clamp,
@@ -21,6 +19,7 @@ import {
   computeMetrics,
   fitsWith,
   freeRect,
+  gridDensity,
   heroBounds,
   pack,
   placementRect,
@@ -44,14 +43,18 @@ export default function Dashboard() {
   const [configId, setConfigId] = useState(null);
   const [toast, setToast] = useState('');
   const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
 
   const widgets = useLayoutStore((s) => s.widgets);
   const heroFrac = useLayoutStore((s) => s.heroFrac);
   const mockup = useLayoutStore((s) => s.theme) === 'mockup';
   // Le plan grandit avec la hauteur disponible, sans prendre toute la place des widgets.
+  // Plafond plus haut sur PC : le plan profite de la hauteur des grands écrans.
   const heroH = size.h
-    ? Math.round(Math.max(HERO_H[mockup ? 'mockup' : 'orion'] * 0.9, Math.min(560, size.h * 0.54)))
+    ? Math.round(Math.max(HERO_H[mockup ? 'mockup' : 'orion'] * 0.9, Math.min(760, size.h * 0.58)))
     : HERO_H[mockup ? 'mockup' : 'orion'];
+  // Lignes / gouttières plus généreuses quand l'écran est grand (PC, 1440p…).
+  const density = useMemo(() => gridDensity(size.h), [size.h]);
 
   const showToast = useCallback((message) => {
     setToast(message);
@@ -75,9 +78,9 @@ export default function Dashboard() {
   const metrics = useMemo(
     () =>
       !isMobile && size.w
-        ? computeMetrics({ width: size.w, height: size.h, heroW, heroH })
+        ? computeMetrics({ width: size.w, height: size.h, heroW, heroH, ...density })
         : null,
-    [isMobile, size.w, size.h, heroW, heroH]
+    [isMobile, size.w, size.h, heroW, heroH, density]
   );
   const packed = useMemo(
     () => (metrics ? pack(widgets, metrics, WIDGET_TYPES, true) : null),
@@ -116,7 +119,7 @@ export default function Dashboard() {
     handle.setPointerCapture(e.pointerId);
 
     const key = axis === 'w' ? 'w' : 'h';
-    const unit = axis === 'w' ? metrics[p.region].cw + GAP : ROW;
+    const unit = axis === 'w' ? metrics[p.region].cw + metrics[p.region].gap : metrics[p.region].row;
     const start = axis === 'w' ? p.span : p.rows;
     const lo = axis === 'w' ? p.minSpan : p.minRows;
     const hi = axis === 'w' ? COLS : metrics[p.region].rows;
@@ -173,7 +176,7 @@ export default function Dashboard() {
     const { min, max } = heroBounds(width);
     const goal = clamp(Math.round(target), min, max);
     const store = useLayoutStore.getState();
-    const metricsAt = (w) => computeMetrics({ width, height: size.h, heroW: w, heroH });
+    const metricsAt = (w) => computeMetrics({ width, height: size.h, heroW: w, heroH, ...density });
     let cur = clampHeroWidth(width, store.heroFrac);
     const validate = pack(store.widgets, metricsAt(cur), WIDGET_TYPES).ok;
     let blocked = false;
@@ -255,11 +258,15 @@ export default function Dashboard() {
     </div>
   );
 
-  /* ───── Téléphone : plan + widgets empilés, la page défile verticalement ───── */
+  /* ───── Téléphone / tablette portrait : plan + widgets empilés, la page défile ───── */
   if (isMobile) {
-    const mobileWidth = size.w || (typeof window !== 'undefined' ? window.innerWidth - 24 : 360);
+    // Une colonne sur téléphone, deux sur tablette tenue en portrait.
+    const columns = isPhone ? 1 : 2;
+    const available =
+      size.w || (typeof window !== 'undefined' ? window.innerWidth - (mockup ? 32 : 24) : 360);
+    const mobileWidth = columns === 1 ? available : Math.max(220, (available - 12) / 2);
     return (
-      <div className={`orion-mobile relative flex min-h-0 flex-1 flex-col pb-2 ${mockup ? 'px-3' : 'px-3'}`}>
+      <div className="orion-mobile relative flex min-h-0 flex-1 flex-col px-3 pb-2">
         <div className="flex shrink-0 items-center gap-2 py-1.5">
           <div className="min-w-0">
             <p className="truncate text-[9px] font-extrabold tracking-[1.5px] text-[#a6a8c7]">
@@ -280,21 +287,23 @@ export default function Dashboard() {
         <div ref={stageRef} className="orion-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pb-5 pt-1">
           <div
             className="relative w-full overflow-hidden"
-            style={{ height: 'clamp(300px, 56dvh, 500px)' }}
+            style={{ height: isPhone ? 'clamp(200px, 52dvh, 460px)' : 'clamp(300px, 42dvh, 520px)' }}
           >
             <FloorPlanPanel />
           </div>
 
-          {widgets.map((widget) => (
-            <WidgetCard
-              key={widget.id}
-              widget={widget}
-              rect={{ width: mobileWidth }}
-              mobile
-              onConfigure={() => setConfigId(widget.id)}
-              onRemove={() => removeWidget(widget.id)}
-            />
-          ))}
+          <div className={`grid gap-3 ${columns === 2 ? 'grid-cols-2 items-start' : 'grid-cols-1'}`}>
+            {widgets.map((widget) => (
+              <WidgetCard
+                key={widget.id}
+                widget={widget}
+                rect={{ width: mobileWidth }}
+                mobile
+                onConfigure={() => setConfigId(widget.id)}
+                onRemove={() => removeWidget(widget.id)}
+              />
+            ))}
+          </div>
 
           <button
             type="button"

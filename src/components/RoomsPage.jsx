@@ -227,7 +227,7 @@ export default function RoomsPage() {
       )}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div className="grid min-h-0 auto-rows-[minmax(96px,auto)] grid-cols-2 gap-2.5 lg:grid-rows-5 lg:auto-rows-auto">
+        <div className="grid min-h-0 auto-rows-[minmax(96px,auto)] grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-2 lg:grid-rows-5 lg:auto-rows-auto">
           {rooms.map((r) => (
             <RoomCard
               key={r.id}

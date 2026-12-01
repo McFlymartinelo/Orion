@@ -3,7 +3,8 @@
  *
  * L'espace utile est en « L » : la colonne à droite du plan (région `right`),
  * puis la bande sous le plan (région `bottom`). Chaque région est une grille
- * de 12 colonnes ; la hauteur est comptée en lignes de ROW px.
+ * de 12 colonnes ; la hauteur est comptée en lignes de `row` px (10 à 16 px
+ * selon la taille de l'écran, voir `gridDensity`).
  *
  * La colonne de droite s'étend sur toute la hauteur de la scène : un widget
  * qui a une hauteur explicite peut donc descendre sous le plan, dans la bande
@@ -23,7 +24,17 @@ export const REGIONS = ['right', 'bottom'];
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
 /** Nombre de lignes nécessaires pour une hauteur visible de `px`. */
-export const rowsFor = (px) => Math.ceil((px + GAP) / ROW);
+export const rowsFor = (px, row = ROW, gap = GAP) => Math.ceil((px + gap) / row);
+
+/**
+ * Densité de la grille selon la hauteur de la scène : les lignes restent
+ * confortables sur PC (écran plus grand = lignes plus hautes), sans changer
+ * le rendu de la tablette 1280×800.
+ */
+export function gridDensity(height) {
+  const row = Math.round(clamp((height || 800) / 90, ROW, 16));
+  return { row, gap: Math.round(row * 1.1) };
+}
 
 /** Bornes de largeur du plan (px) selon la largeur disponible. */
 export function heroBounds(width) {
@@ -37,49 +48,53 @@ export function clampHeroWidth(width, frac) {
 }
 
 /** Géométrie d'une grille pleine largeur (page Énergie, sans plan). */
-export function computeFullMetrics({ width, height }) {
+export function computeFullMetrics({ width, height, row = ROW, gap = GAP }) {
   const region = {
     ox: 0,
     oy: 0,
     W: width,
     H: height,
-    cw: (width - GAP * (COLS - 1)) / COLS,
-    rows: Math.max(0, Math.floor((height + GAP) / ROW)),
+    cw: (width - gap * (COLS - 1)) / COLS,
+    rows: Math.max(0, Math.floor((height + gap) / row)),
+    row,
+    gap,
   };
   region.autoRows = region.rows;
   return {
     right: region,
-    bottom: { ox: 0, oy: 0, W: 0, H: 0, cw: 0, rows: 0, autoRows: 0 },
+    bottom: { ox: 0, oy: 0, W: 0, H: 0, cw: 0, rows: 0, autoRows: 0, row, gap },
   };
 }
 
 /** Géométrie des deux régions pour une largeur de plan donnée. */
-export function computeMetrics({ width, height, heroW, heroH }) {
+export function computeMetrics({ width, height, heroW, heroH, row = ROW, gap = GAP }) {
   const mk = (ox, oy, w, h) => ({
     ox,
     oy,
     W: w,
     H: h,
-    cw: (w - GAP * (COLS - 1)) / COLS,
-    rows: Math.max(0, Math.floor((h + GAP) / ROW)),
+    cw: (w - gap * (COLS - 1)) / COLS,
+    rows: Math.max(0, Math.floor((h + gap) / row)),
+    row,
+    gap,
   });
 
   const right = mk(heroW + SPLITTER_W, 0, width - heroW - SPLITTER_W, height);
   // Hauteur « automatique » de la colonne de droite : celle du plan. Les widgets
   // sans hauteur explicite restent dans cette zone ; ceux que l'on a étirés
   // peuvent utiliser toute la hauteur de l'écran.
-  right.autoRows = Math.max(0, Math.floor((heroH + GAP) / ROW));
+  right.autoRows = Math.max(0, Math.floor((heroH + gap) / row));
 
   return {
     right,
-    bottom: mk(0, heroH + GAP, width, height - heroH - GAP),
+    bottom: mk(0, heroH + gap, width, height - heroH - gap),
   };
 }
 
 /** Plus petit nombre de colonnes dont la largeur en px atteint `px` (null si impossible). */
 export function spanFor(region, px) {
   for (let s = 1; s <= COLS; s += 1) {
-    if (s * region.cw + (s - 1) * GAP >= px) return s;
+    if (s * region.cw + (s - 1) * region.gap >= px) return s;
   }
   return null;
 }
@@ -87,20 +102,20 @@ export function spanFor(region, px) {
 /** Emprise d'une cellule (GAP compris) : sert uniquement aux tests de collision. */
 function footprint(region, row, col, span, rows) {
   return {
-    left: region.ox + col * (region.cw + GAP),
-    top: region.oy + row * ROW,
-    width: span * (region.cw + GAP),
-    height: rows * ROW,
+    left: region.ox + col * (region.cw + region.gap),
+    top: region.oy + row * region.row,
+    width: span * (region.cw + region.gap),
+    height: rows * region.row,
   };
 }
 
 /** Rectangle visible (sans le GAP de fin) : sert au rendu. */
 function visibleRect(region, row, col, span, rows) {
   return {
-    left: region.ox + col * (region.cw + GAP),
-    top: region.oy + row * ROW,
-    width: span * region.cw + (span - 1) * GAP,
-    height: rows * ROW - GAP,
+    left: region.ox + col * (region.cw + region.gap),
+    top: region.oy + row * region.row,
+    width: span * region.cw + (span - 1) * region.gap,
+    height: rows * region.row - region.gap,
   };
 }
 
@@ -129,10 +144,12 @@ function findSpot(rects, region, span, rows, maxStartRow = region.rows - rows) {
 
 function sizeIn(widget, type, regionName, region, forceMin) {
   const minSpan = spanFor(region, type.minW);
-  const minRows = rowsFor(type.minH);
+  const minRows = rowsFor(type.minH, region.row, region.gap);
   if (!minSpan || minRows > region.rows) return null;
 
-  const defaultSpan = regionName === 'right' ? COLS : 4;
+  // Largeur par défaut : toute la colonne de droite, quatre widgets par rangée
+  // dans la bande du bas (3 sur tablette, 4 sur très grand écran PC).
+  const defaultSpan = regionName === 'right' ? COLS : region.W >= 2200 ? 3 : 4;
   const span = forceMin ? minSpan : clamp(widget.w ?? defaultSpan, minSpan, COLS);
 
   const autoRows = regionName === 'right' ? region.autoRows ?? region.rows : region.rows;
@@ -215,10 +232,10 @@ export function pack(widgets, metrics, types, lenient = false) {
 /** Rectangle libre (en cellules) où un widget au moins pourrait tenir, ou null. */
 export function freeRect(rects, metrics, types) {
   const typeList = Object.values(types);
-  const minRows = Math.min(...typeList.map((t) => rowsFor(t.minH)));
 
   for (const name of REGIONS) {
     const region = metrics[name];
+    const minRows = Math.min(...typeList.map((t) => rowsFor(t.minH, region.row, region.gap)));
     if (region.rows <= 0 || minRows > region.rows) continue;
     const spans = typeList.map((t) => spanFor(region, t.minW)).filter(Boolean);
     if (!spans.length) continue;
@@ -258,7 +275,8 @@ export function freeRect(rects, metrics, types) {
  */
 export function tryAdd(widgets, typeId, metrics, types, makeId) {
   const type = types[typeId];
-  const minRows = rowsFor(type.minH);
+  const { row, gap } = metrics.right;
+  const minRows = rowsFor(type.minH, row, gap);
   for (const variant of [{}, { h: minRows }, { w: 1 }, { w: 1, h: minRows }]) {
     const candidate = {
       id: makeId(),

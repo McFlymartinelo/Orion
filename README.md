@@ -1,8 +1,24 @@
 # Orion — Home Control Board
 
 Dashboard domotique dark-mode/glassmorphism pensé pour une tablette tactile murale
-(10-11", paysage), pilotant l'appartement **Le Domaine de Wallon - E36** et sa
-station météo **Netatmo**.
+(10-11", paysage), mais qui s'adapte aussi au téléphone et aux écrans de PC,
+pilotant l'appartement **Le Domaine de Wallon - E36** et sa station météo
+**Netatmo**.
+
+## Affichage adaptatif
+
+L'interface choisit automatiquement l'un des trois paliers suivants :
+
+| Palier | Plage | Rendu |
+| --- | --- | --- |
+| Téléphone | `< 768 px` (ou hauteur `< 500 px`) | Une colonne, plan + widgets empilés, défilement vertical |
+| Tablette portrait | `768 – 1023 px` | Plan pleine largeur + widgets sur deux colonnes |
+| Tablette paysage / PC | `≥ 1024 px` en paysage | Tableau fixe : plan à gauche, widgets dans l'espace en « L » |
+
+Sur PC, la scène s'élargit jusqu'à 2560 px et la grille des widgets gagne en
+hauteur (lignes de 10 à 16 px) pour rester lisible sur un grand écran. La
+disposition des widgets est mémorisée par appareil (localStorage), chaque
+support garde donc ses propres réglages.
 
 ## Stack
 

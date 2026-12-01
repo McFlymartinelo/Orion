@@ -57,7 +57,7 @@ export default function Header() {
             <h1 className="font-display text-lg font-bold leading-6 tracking-[0.18em] text-white md:text-xl">
               ORION
             </h1>
-            <p className="hidden text-[10px] uppercase tracking-[0.15em] text-slate-400 md:block">
+            <p className="hidden text-[10px] uppercase tracking-[0.15em] text-slate-400 lg:block">
               {APARTMENT_NAME} · {APARTMENT_REF}
             </p>
           </div>
@@ -67,7 +67,7 @@ export default function Header() {
           <div
             role="group"
             aria-label="Thème d’affichage"
-            className="hidden items-center overflow-hidden rounded-full border border-white/15 bg-white/5 text-[10px] font-semibold uppercase tracking-wide md:flex"
+            className="hidden items-center overflow-hidden rounded-full border border-white/15 bg-white/5 text-[10px] font-semibold uppercase tracking-wide lg:flex"
           >
             <Palette size={12} className="ml-2.5 text-slate-400" aria-hidden="true" />
             {THEMES.map((t) => (
@@ -91,12 +91,12 @@ export default function Header() {
               <span className="text-sky-400">:</span>
               {mm}
             </div>
-            <div className="mt-0.5 hidden text-[10px] capitalize text-slate-400 md:block">{dateLabel}</div>
+            <div className="mt-0.5 hidden text-[10px] capitalize text-slate-400 lg:block">{dateLabel}</div>
           </div>
 
-          <div className="hidden h-7 w-px bg-white/10 md:block" />
+          <div className="hidden h-7 w-px bg-white/10 lg:block" />
 
-          <div className="hidden items-center gap-2 text-slate-200 md:flex">
+          <div className="hidden items-center gap-2 text-slate-200 lg:flex">
             <WeatherIcon size={20} className="text-sky-300" strokeWidth={1.8} />
             <div className="text-sm">
               <div className="font-semibold tabular-nums">{fmtTemp(netatmo.outdoorTemp)}</div>
@@ -104,7 +104,7 @@ export default function Header() {
             </div>
           </div>
 
-          <div className="hidden items-center gap-2 text-slate-200 md:flex">
+          <div className="hidden items-center gap-2 text-slate-200 lg:flex">
             <Thermometer size={20} className="text-orange-300" strokeWidth={1.8} />
             <div className="text-sm">
               <div className="font-semibold tabular-nums">{fmtTemp(netatmo.indoorTemp)}</div>

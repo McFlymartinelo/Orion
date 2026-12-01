@@ -4,11 +4,10 @@ import { ENERGY_WIDGET_TYPES } from '../data/energyWidgets';
 import useEnergyLayoutStore from '../store/useEnergyLayoutStore';
 import {
   COLS,
-  GAP,
-  ROW,
   clamp,
   computeFullMetrics,
   fitsWith,
+  gridDensity,
   pack,
   placementRect,
 } from '../layout/widgetLayout';
@@ -33,9 +32,13 @@ export default function EnergyGrid({ energy }) {
     return () => observer.disconnect();
   }, []);
 
+  const density = useMemo(() => gridDensity(size.h), [size.h]);
   const metrics = useMemo(
-    () => (size.w && size.h ? computeFullMetrics({ width: size.w, height: size.h }) : null),
-    [size.w, size.h]
+    () =>
+      size.w && size.h
+        ? computeFullMetrics({ width: size.w, height: size.h, ...density })
+        : null,
+    [size.w, size.h, density]
   );
 
   const packed = useMemo(
@@ -70,7 +73,7 @@ export default function EnergyGrid({ energy }) {
     handle.setPointerCapture(e.pointerId);
 
     const key = axis === 'w' ? 'w' : 'h';
-    const unit = axis === 'w' ? metrics[p.region].cw + GAP : ROW;
+    const unit = axis === 'w' ? metrics[p.region].cw + metrics[p.region].gap : metrics[p.region].row;
     const start = axis === 'w' ? p.span : p.rows;
     const lo = axis === 'w' ? p.minSpan : p.minRows;
     const hi = axis === 'w' ? COLS : metrics[p.region].rows;
