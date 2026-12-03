@@ -62,6 +62,10 @@ export default function Dashboard() {
   const [move, setMove] = useState(null); // { id, dx, dy, overId } pendant un glisser-déposer
   const isMobile = useIsMobile();
   const isPhone = useIsPhone();
+  // Palier « tablette » : disposition compacte avec plan étroit, colonne
+  // Éclairage haute et bande basse. Le web/PC garde la disposition large.
+  const compactBoard =
+    !isMobile && typeof window !== 'undefined' && window.innerWidth < 1600;
 
   const widgets = useLayoutStore((s) => s.widgets);
   const heroFrac = useLayoutStore((s) => s.heroFrac);
@@ -72,9 +76,13 @@ export default function Dashboard() {
   // Le plan grandit avec la hauteur disponible, sans prendre toute la place des widgets.
   // Plafond plus haut sur PC : le plan profite de la hauteur des grands écrans.
   const heroH = size.h
-    ? ultrawide
-      ? size.h
-      : Math.round(Math.max(HERO_H[mockup ? 'mockup' : 'orion'] * 0.9, Math.min(760, size.h * 0.58)))
+    ? compactBoard
+      ? // Tablette : hauteur fixe (plan + colonne Éclairage), la bande basse
+        // garde ~124 px pour les quatre cartes.
+        Math.min(482, Math.max(300, size.h - 124))
+      : ultrawide
+        ? size.h
+        : Math.round(Math.max(HERO_H[mockup ? 'mockup' : 'orion'] * 0.9, Math.min(760, size.h * 0.58)))
     : HERO_H[mockup ? 'mockup' : 'orion'];
   // Lignes / gouttières plus généreuses quand l'écran est grand (PC, 1440p…).
   const density = useMemo(() => gridDensity(size.h), [size.h]);
@@ -117,9 +125,16 @@ export default function Dashboard() {
   const metrics = useMemo(
     () =>
       !isMobile && size.w
-        ? computeMetrics({ width: size.w, height: size.h, heroW, heroH, ...density })
+        ? computeMetrics({
+            width: size.w,
+            height: size.h,
+            heroW,
+            heroH,
+            rightHeight: compactBoard ? heroH : size.h,
+            ...density,
+          })
         : null,
-    [isMobile, size.w, size.h, heroW, heroH, density]
+    [isMobile, size.w, size.h, heroW, heroH, compactBoard, density]
   );
   // Ce qui tient à l'écran : les widgets du bas sont retirés en priorité.
   const visibleWidgets = useMemo(() => fitWidgets(widgets, metrics), [widgets, metrics]);
@@ -257,7 +272,15 @@ export default function Dashboard() {
     const { min, max } = heroBounds(width, maxPlanW);
     const goal = clamp(Math.round(target), min, max);
     const store = useLayoutStore.getState();
-    const metricsAt = (w) => computeMetrics({ width, height: size.h, heroW: w, heroH, ...density });
+    const metricsAt = (w) =>
+      computeMetrics({
+        width,
+        height: size.h,
+        heroW: w,
+        heroH,
+        rightHeight: compactBoard ? heroH : size.h,
+        ...density,
+      });
     let cur = clampHeroWidth(width, store.heroFrac, maxPlanW);
     const fitsAt = (w) => {
       const m = metricsAt(w);

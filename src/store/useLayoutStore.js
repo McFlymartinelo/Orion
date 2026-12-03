@@ -1,11 +1,17 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { DEFAULT_WIDGETS, WIDGET_TYPES } from '../data/widgetCatalog';
+import {
+  DEFAULT_WIDGETS_COMPACT,
+  DEFAULT_WIDGETS_WIDE,
+  WIDGET_TYPES,
+} from '../data/widgetCatalog';
 
-// Sur grand écran (web / PC), le plan est plus étroit pour laisser la place
-// aux widgets ; sur tablette, il garde sa largeur confortable.
+// Deux dispositions par défaut : « compacte » pour la tablette (et téléphone),
+// « large » pour le web/PC. Le choix se fait au chargement, donc chaque appareil
+// part de sa propre base (le localStorage reste propre à chaque appareil).
 const WIDE_VIEWPORT = typeof window !== 'undefined' && window.innerWidth >= 1600;
-export const DEFAULT_HERO_FRAC = WIDE_VIEWPORT ? 0.34 : 0.56;
+export const DEFAULT_HERO_FRAC = WIDE_VIEWPORT ? 0.34 : 0.28;
+const DEFAULT_WIDGETS = WIDE_VIEWPORT ? DEFAULT_WIDGETS_WIDE : DEFAULT_WIDGETS_COMPACT;
 export const DEFAULT_THEME = 'mockup';
 export const PAGES = ['home', 'rooms', 'energy'];
 export const THEMES = [
@@ -76,15 +82,14 @@ const useLayoutStore = create(
     }),
     {
       name: 'orion-layout-v1',
-      version: 2,
-      // v2 : nouvelle disposition par défaut (15 widgets) et plan plus étroit
-      // sur grand écran. On repart de cette base une fois ; l’utilisateur peut
-      // ensuite déplacer / redimensionner, et tout est conservé.
-      migrate: (persisted) => ({
-        ...persisted,
-        widgets: DEFAULT_WIDGETS,
-        heroFrac: DEFAULT_HERO_FRAC,
-      }),
+      version: 3,
+      // v3 : disposition tablette compacte (9 widgets, plan étroit, grande
+      // colonne Éclairage). Sur le web/PC (≥ 1600 px), on conserve la
+      // disposition existante pour ne pas casser les réglages déjà faits.
+      migrate: (persisted) => {
+        if (WIDE_VIEWPORT) return persisted;
+        return { ...persisted, widgets: DEFAULT_WIDGETS, heroFrac: DEFAULT_HERO_FRAC };
+      },
       partialize: (s) => ({ widgets: s.widgets, heroFrac: s.heroFrac, theme: s.theme }),
       merge: (persisted, current) => {
         const widgets = Array.isArray(persisted?.widgets)

@@ -73,7 +73,17 @@ export function computeFullMetrics({ width, height, row = ROW, gap = GAP }) {
 }
 
 /** Géométrie des deux régions pour une largeur de plan donnée. */
-export function computeMetrics({ width, height, heroW, heroH, row = ROW, gap = GAP }) {
+export function computeMetrics({
+  width,
+  height,
+  heroW,
+  heroH,
+  row = ROW,
+  gap = GAP,
+  // Sur le palier tablette, la colonne de droite s'arrête à la hauteur du plan
+  // pour laisser la bande du bas s'étendre sur toute la largeur.
+  rightHeight = height,
+}) {
   const mk = (ox, oy, w, h) => ({
     ox,
     oy,
@@ -85,7 +95,7 @@ export function computeMetrics({ width, height, heroW, heroH, row = ROW, gap = G
     gap,
   });
 
-  const right = mk(heroW + SPLITTER_W, 0, width - heroW - SPLITTER_W, height);
+  const right = mk(heroW + SPLITTER_W, 0, width - heroW - SPLITTER_W, rightHeight);
   // Hauteur « automatique » de la colonne de droite : celle du plan. Les widgets
   // sans hauteur explicite restent dans cette zone ; ceux que l'on a étirés
   // peuvent utiliser toute la hauteur de l'écran.

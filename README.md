@@ -21,9 +21,17 @@ et la grille gagne en hauteur (lignes de 10 à 16 px) sur les grands écrans.
 
 ## Disposition des widgets
 
-La disposition par défaut reprend la maquette : plan à gauche, puis trois
-colonnes (Vue d'ensemble / Éclairage / Scènes, Air / Prises / Historique…,
-Climatisation / Connexions / Qualité de l'air…).
+La disposition par défaut s'adapte à l'appareil :
+
+- **Tablette (< 1600 px)** — mode compact : plan à gauche, grande colonne
+  Éclairage, colonne centrale (Vue d'ensemble, Climatisation, Air, Qualité de
+  l'air) et bande basse (Connexions, Température, Alexa, Prises). Soit 9
+  widgets visibles sans défilement. Les autres widgets (Journal,
+  Programmations, Commande rapide, Scènes, Historique, Météo) restent
+  disponibles dans le catalogue « Ajouter ».
+- **Web / PC (≥ 1600 px)** : plan à gauche, puis les 15 widgets en trois
+  colonnes (Vue d'ensemble / Éclairage / Scènes, Air / Prises / Historique…,
+  Climatisation / Connexions / Qualité de l'air…).
 
 - **Déplacer** : glisser un widget par sa poignée (les petits points à gauche du
   titre) sur un autre widget échange leurs places. La disposition est enregistrée
@@ -401,6 +409,23 @@ L’historique calcule aussi :
 
 Les prises hors ligne sont grisées et exclues des totaux ; elles restent
 visibles dans le sélecteur d’historique avec la mention « Indisponible ».
+
+#### Estimation de la consommation du logement
+
+La tuile **Total estimé** et la carte **Par pièce** additionnent trois postes :
+
+- la puissance **réellement mesurée** par les prises Kasa allumées (bleu) ;
+- la puissance **estimée** des équipements non instrumentés (jaune) :
+  lumières Hue / Hue Play / Yeelight (puissance nominale × luminosité quand
+  elles sont allumées) et Alexas (3 W de veille chacune, alimentées 24 h/24) ;
+- un **socle** fixe de 70 W : frigo, box internet/TV, veilles et chargeurs.
+
+Les valeurs nominales sont regroupées dans `src/data/energy.js`
+(`ESTIMATED_DEVICE_W`, `ALEXA_IDLE_W`, `BASE_LOAD_W`) et peuvent être ajustées.
+Le **chauffage, l’eau chaude et les appareils non suivis** (four, lave-linge,
+TV allumée…) sont exclus : c’est un ordre de grandeur, pas une mesure. Une
+prise Kasa supplémentaire remplace l’estimation par une mesure réelle pour les
+appareils qu’elle alimente.
 
 > Les appareils **Tapo** et certains firmwares Kasa récents (protocole KLAP
 > authentifié) ne sont pas supportés par `tplink-smarthome-api`. Les classiques
