@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, RotateCcw } from 'lucide-react';
 import useOrionStore from '../../store/useOrionStore';
 import { APARTMENT_NAME, APARTMENT_REF } from '../../data/mockData';
 import { formatTemp } from '../../utils/format';
@@ -16,7 +16,7 @@ function Pill({ children, value }) {
 }
 
 /** Bandeau d'introduction du thème « Maquette » : titre, pastilles de température, bouton Ajouter. */
-export default function MockupIntro({ canAdd, hiddenCount, onAdd }) {
+export default function MockupIntro({ canAdd, hiddenCount, onAdd, onReset }) {
   const netatmo = useOrionStore((s) => s.netatmo);
   const sync = netatmo.lastSeen ? TIME_FORMATTER.format(new Date(netatmo.lastSeen)) : '--:--';
 
@@ -37,6 +37,15 @@ export default function MockupIntro({ canAdd, hiddenCount, onAdd }) {
         <Pill value={fmtTemp(netatmo.outdoorTemp)}>☀ Extérieur</Pill>
         <Pill value={fmtTemp(netatmo.indoorTemp)}>⌂ Séjour</Pill>
         <Pill value={sync}>⟳ Sync</Pill>
+        <button
+          type="button"
+          onClick={onReset}
+          title="Réinitialiser la disposition"
+          aria-label="Réinitialiser la disposition"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#ffffff18] bg-[#ffffff08] text-[#b7bbd4] transition hover:text-white"
+        >
+          <RotateCcw size={13} />
+        </button>
         <button
           type="button"
           onClick={onAdd}

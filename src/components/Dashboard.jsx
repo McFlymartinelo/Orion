@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, RotateCcw } from 'lucide-react';
 import FloorPlanPanel from './FloorPlanPanel';
 import MockupHero from './mockup/MockupHero';
 import MockupIntro from './mockup/MockupIntro';
 import DeviceOverlay from './DeviceOverlay';
 import WidgetCard from './widgets/WidgetCard';
 import { CatalogModal, ConfigModal } from './widgets/WidgetModals';
-import { WIDGET_TYPES } from '../data/widgetCatalog';
+import { DROP_PRIORITY, WIDGET_TYPES } from '../data/widgetCatalog';
 import { APARTMENT_NAME, APARTMENT_REF } from '../data/mockData';
 import { useIsMobile, useIsPhone } from '../hooks/useMediaQuery';
 import useLayoutStore, { DEFAULT_HERO_FRAC } from '../store/useLayoutStore';
@@ -30,6 +30,23 @@ const HERO_H = { orion: 430, mockup: 410 };
 const SPLIT_STEP = 4;
 
 /**
+ * Widgets réellement affichés pour une géométrie donnée. Si tout ne tient pas,
+ * on retire d'abord les widgets du bas (voir DROP_PRIORITY) avant de laisser le
+ * moteur masquer le reste. Les widgets retirés restent dans la disposition et
+ * réapparaissent dès que l'écran est assez grand.
+ */
+function fitWidgets(widgets, metrics) {
+  if (!metrics || pack(widgets, metrics, WIDGET_TYPES).ok) return widgets;
+  let list = widgets;
+  for (const type of DROP_PRIORITY) {
+    if (!list.some((w) => w.type === type)) continue;
+    list = list.filter((w) => w.type !== type);
+    if (pack(list, metrics, WIDGET_TYPES).ok) return list;
+  }
+  return list;
+}
+
+/**
  * Tableau de bord : plan 2D/3D à hauteur fixe + widgets répartis dans l'espace en « L »
  * (à droite du plan, puis en dessous). Tout tient dans la zone visible, sans défilement.
  */
@@ -42,6 +59,7 @@ export default function Dashboard() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [configId, setConfigId] = useState(null);
   const [toast, setToast] = useState('');
+  const [move, setMove] = useState(null); // { id, dx, dy, overId } pendant un glisser-déposer
   const isMobile = useIsMobile();
   const isPhone = useIsPhone();
 
@@ -66,6 +84,10 @@ export default function Dashboard() {
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(''), 1900);
   }, []);
+  const resetLayout = () => {
+    useLayoutStore.getState().resetLayout();
+    showToast('Disposition par défaut restaurée');
+  };
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   // Taille de la scène (zone sous la barre d'outils).
@@ -91,7 +113,7 @@ export default function Dashboard() {
           max: Math.round((b.max / size.w) * 100),
         };
       })()
-    : { min: 42, max: 75 };
+    : { min: 28, max: 75 };
   const metrics = useMemo(
     () =>
       !isMobile && size.w
@@ -99,9 +121,11 @@ export default function Dashboard() {
         : null,
     [isMobile, size.w, size.h, heroW, heroH, density]
   );
+  // Ce qui tient à l'écran : les widgets du bas sont retirés en priorité.
+  const visibleWidgets = useMemo(() => fitWidgets(widgets, metrics), [widgets, metrics]);
   const packed = useMemo(
-    () => (metrics ? pack(widgets, metrics, WIDGET_TYPES, true) : null),
-    [widgets, metrics]
+    () => (metrics ? pack(visibleWidgets, metrics, WIDGET_TYPES, true) : null),
+    [visibleWidgets, metrics]
   );
   const placedById = useMemo(
     () => new Map((packed?.placements ?? []).map((p) => [p.widget.id, p])),
@@ -111,16 +135,21 @@ export default function Dashboard() {
   const fits = Boolean(packed?.ok);
   const free = fits ? freeRect(packed.occ, metrics, WIDGET_TYPES) : null;
   const canAdd = useMemo(
-    () => fits && canAddAny(widgets, metrics, WIDGET_TYPES),
-    [fits, widgets, metrics]
+    () => fits && canAddAny(visibleWidgets, metrics, WIDGET_TYPES),
+    [fits, visibleWidgets, metrics]
   );
 
   /* ───── Redimensionnement d'un widget (largeur / hauteur) ───── */
   const resizeStep = useCallback(
     (id, key, next) => {
       const store = useLayoutStore.getState();
-      if (!fitsWith(store.widgets, id, { [key]: next }, metrics, WIDGET_TYPES)) return false;
-      store.updateWidget(id, { [key]: next });
+      const list = fitWidgets(store.widgets, metrics);
+      // Largeur à la main : libère la colonne imposée. Hauteur à la main :
+      // on la verrouille pour qu'elle ne soit plus réduite sur petit écran.
+      const patch =
+        key === 'w' ? { w: next, col: undefined } : { h: next, hLocked: true };
+      if (!fitsWith(list, id, patch, metrics, WIDGET_TYPES)) return false;
+      store.updateWidget(id, patch);
       return true;
     },
     [metrics]
@@ -187,6 +216,41 @@ export default function Dashboard() {
     }
   };
 
+  /* ───── Glisser-déposer : échange la place de deux widgets ───── */
+  const onMoveStart = (e, id) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let overId = null;
+    setMove({ id, dx: 0, dy: 0, overId: null });
+
+    const onPointerMove = (ev) => {
+      const target = document
+        .elementsFromPoint(ev.clientX, ev.clientY)
+        .map((el) => el.closest?.('[data-widget-id]'))
+        .find((el) => el && el.dataset.widgetId !== id);
+      overId = target?.dataset.widgetId ?? null;
+      setMove({ id, dx: ev.clientX - startX, dy: ev.clientY - startY, overId });
+    };
+    const end = () => {
+      handle.removeEventListener('pointermove', onPointerMove);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      if (overId) {
+        useLayoutStore.getState().swapWidgets(id, overId);
+        showToast('Widget déplacé · disposition enregistrée');
+      }
+      setMove(null);
+    };
+    handle.addEventListener('pointermove', onPointerMove);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  };
+
   /* ───── Séparateur plan / widgets ───── */
   const moveHero = (target) => {
     const width = size.w;
@@ -195,11 +259,15 @@ export default function Dashboard() {
     const store = useLayoutStore.getState();
     const metricsAt = (w) => computeMetrics({ width, height: size.h, heroW: w, heroH, ...density });
     let cur = clampHeroWidth(width, store.heroFrac, maxPlanW);
-    const validate = pack(store.widgets, metricsAt(cur), WIDGET_TYPES).ok;
+    const fitsAt = (w) => {
+      const m = metricsAt(w);
+      return pack(fitWidgets(store.widgets, m), m, WIDGET_TYPES).ok;
+    };
+    const validate = fitsAt(cur);
     let blocked = false;
     while (cur !== goal) {
       const next = cur + Math.sign(goal - cur) * Math.min(SPLIT_STEP, Math.abs(goal - cur));
-      if (!validate || pack(store.widgets, metricsAt(next), WIDGET_TYPES).ok) cur = next;
+      if (!validate || fitsAt(next)) cur = next;
       else {
         blocked = true;
         break;
@@ -293,8 +361,17 @@ export default function Dashboard() {
           </div>
           <button
             type="button"
+            onClick={resetLayout}
+            title="Réinitialiser la disposition"
+            aria-label="Réinitialiser la disposition"
+            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-400 transition active:scale-95"
+          >
+            <RotateCcw size={14} />
+          </button>
+          <button
+            type="button"
             onClick={() => setCatalogOpen(true)}
-            className="ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-sky-400/50 bg-sky-400/10 px-3 py-2 text-[11px] font-semibold text-sky-100 transition active:scale-95"
+            className="flex shrink-0 items-center gap-1.5 rounded-full border border-sky-400/50 bg-sky-400/10 px-3 py-2 text-[11px] font-semibold text-sky-100 transition active:scale-95"
           >
             <Plus size={14} />
             Ajouter
@@ -316,6 +393,10 @@ export default function Dashboard() {
                 widget={widget}
                 rect={{ width: mobileWidth }}
                 mobile
+                moving={move?.id === widget.id}
+                moveOffset={move?.id === widget.id ? { x: move.dx, y: move.dy } : null}
+                dropTarget={Boolean(move && move.overId === widget.id)}
+                onMoveStart={(e) => onMoveStart(e, widget.id)}
                 onConfigure={() => setConfigId(widget.id)}
                 onRemove={() => removeWidget(widget.id)}
               />
@@ -345,7 +426,12 @@ export default function Dashboard() {
   return (
     <div className={`relative flex min-h-0 flex-1 flex-col pb-3 ${mockup ? 'px-4' : 'px-3'}`}>
       {mockup ? (
-        <MockupIntro canAdd={canAdd} hiddenCount={hiddenCount} onAdd={() => setCatalogOpen(true)} />
+        <MockupIntro
+          canAdd={canAdd}
+          hiddenCount={hiddenCount}
+          onAdd={() => setCatalogOpen(true)}
+          onReset={resetLayout}
+        />
       ) : (
         <div className="flex h-9 shrink-0 items-center gap-3">
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Tableau de bord</h2>
@@ -356,10 +442,19 @@ export default function Dashboard() {
           )}
           <button
             type="button"
+            onClick={resetLayout}
+            title="Réinitialiser la disposition"
+            aria-label="Réinitialiser la disposition"
+            className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+          >
+            <RotateCcw size={13} />
+          </button>
+          <button
+            type="button"
             onClick={() => setCatalogOpen(true)}
             disabled={!canAdd}
             title={canAdd ? 'Ajouter un widget' : 'Plus de place : réduisez ou retirez un widget'}
-            className="ml-auto flex items-center gap-1.5 rounded-full border border-sky-400/50 bg-sky-400/10 px-3.5 py-1.5 text-[11px] font-semibold text-sky-100 transition hover:enabled:bg-sky-400/20 disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
+            className="flex items-center gap-1.5 rounded-full border border-sky-400/50 bg-sky-400/10 px-3.5 py-1.5 text-[11px] font-semibold text-sky-100 transition hover:enabled:bg-sky-400/20 disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
           >
             <Plus size={13} />
             Ajouter
@@ -415,7 +510,7 @@ export default function Dashboard() {
               )}
             </div>
 
-            {widgets.map((widget) => {
+            {visibleWidgets.map((widget) => {
               const p = placedById.get(widget.id);
               if (!p) return null;
               const active = drag?.id === widget.id;
@@ -425,6 +520,10 @@ export default function Dashboard() {
                   widget={widget}
                   rect={placementRect(p, metrics)}
                   state={active ? (drag.blocked ? 'blocked' : 'active') : drag || split ? 'frozen' : null}
+                  moving={move?.id === widget.id}
+                  moveOffset={move?.id === widget.id ? { x: move.dx, y: move.dy } : null}
+                  dropTarget={Boolean(move && move.overId === widget.id)}
+                  onMoveStart={(e) => onMoveStart(e, widget.id)}
                   onConfigure={() => setConfigId(widget.id)}
                   onRemove={() => removeWidget(widget.id)}
                   onResizeStart={(e, axis) => onResizeStart(e, widget.id, axis)}

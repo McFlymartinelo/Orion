@@ -2,7 +2,10 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_WIDGETS, WIDGET_TYPES } from '../data/widgetCatalog';
 
-export const DEFAULT_HERO_FRAC = 0.56;
+// Sur grand écran (web / PC), le plan est plus étroit pour laisser la place
+// aux widgets ; sur tablette, il garde sa largeur confortable.
+const WIDE_VIEWPORT = typeof window !== 'undefined' && window.innerWidth >= 1600;
+export const DEFAULT_HERO_FRAC = WIDE_VIEWPORT ? 0.34 : 0.56;
 export const DEFAULT_THEME = 'mockup';
 export const PAGES = ['home', 'rooms', 'energy'];
 export const THEMES = [
@@ -27,6 +30,8 @@ function sanitizeWidget(raw) {
   };
   if (Number.isFinite(raw.w)) widget.w = clamp(Math.round(raw.w), 1, 12);
   if (Number.isFinite(raw.h)) widget.h = clamp(Math.round(raw.h), 1, MAX_ROWS);
+  if (Number.isFinite(raw.col)) widget.col = clamp(Math.round(raw.col), 0, 2);
+  if (raw.hLocked === true) widget.hLocked = true;
   return widget;
 }
 
@@ -50,12 +55,36 @@ const useLayoutStore = create(
       removeWidget: (id) => set((s) => ({ widgets: s.widgets.filter((w) => w.id !== id) })),
       updateWidget: (id, patch) =>
         set((s) => ({ widgets: s.widgets.map((w) => (w.id === id ? { ...w, ...patch } : w)) })),
-      setHeroFrac: (frac) => set({ heroFrac: clamp(frac, 0.3, 0.85) }),
+      // Glisser-déposer : échange deux widgets dans l'ordre, l'ordre étant ce
+      // qui détermine leur place dans la grille. Persisté automatiquement.
+      swapWidgets: (id, targetId) =>
+        set((s) => {
+          const a = s.widgets.findIndex((w) => w.id === id);
+          const b = s.widgets.findIndex((w) => w.id === targetId);
+          if (a < 0 || b < 0 || a === b) return s;
+          const widgets = [...s.widgets];
+          const wa = widgets[a];
+          const wb = widgets[b];
+          // On échange aussi la colonne pour que chaque widget prenne la place
+          // de l'autre, y compris d'une colonne à l'autre.
+          widgets[a] = { ...wb, col: wa.col };
+          widgets[b] = { ...wa, col: wb.col };
+          return { widgets };
+        }),
+      setHeroFrac: (frac) => set({ heroFrac: clamp(frac, 0.28, 0.85) }),
       resetLayout: () => set({ widgets: DEFAULT_WIDGETS, heroFrac: DEFAULT_HERO_FRAC }),
     }),
     {
       name: 'orion-layout-v1',
-      version: 1,
+      version: 2,
+      // v2 : nouvelle disposition par défaut (15 widgets) et plan plus étroit
+      // sur grand écran. On repart de cette base une fois ; l’utilisateur peut
+      // ensuite déplacer / redimensionner, et tout est conservé.
+      migrate: (persisted) => ({
+        ...persisted,
+        widgets: DEFAULT_WIDGETS,
+        heroFrac: DEFAULT_HERO_FRAC,
+      }),
       partialize: (s) => ({ widgets: s.widgets, heroFrac: s.heroFrac, theme: s.theme }),
       merge: (persisted, current) => {
         const widgets = Array.isArray(persisted?.widgets)
@@ -70,7 +99,7 @@ const useLayoutStore = create(
           ...current,
           widgets,
           heroFrac: Number.isFinite(persisted?.heroFrac)
-            ? clamp(persisted.heroFrac, 0.3, 0.85)
+            ? clamp(persisted.heroFrac, 0.28, 0.85)
             : current.heroFrac,
           theme: THEMES.some((t) => t.id === persisted?.theme) ? persisted.theme : current.theme,
         };

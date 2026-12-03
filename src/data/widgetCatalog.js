@@ -166,11 +166,41 @@ export const WIDGET_TYPES = {
   },
 };
 
+/**
+ * Disposition par défaut (tableau de bord « board »), reproduisant la maquette :
+ *   colonne A : Vue d'ensemble, Éclairage, Scènes rapides
+ *   colonne B : Air & climat, Prises, Historique, Météo, Température, Programmations
+ *   colonne C : Climatisation, Connexions, Qualité de l'air, Alexa, Commande rapide, Journal
+ *
+ * `col` (0, 1, 2) fixe la colonne quand la zone est assez large pour 3 colonnes ;
+ * en dessous, le moteur répartit automatiquement. `h` est en lignes de 10 px
+ * (la densité réelle agrandit proportionnellement sur grand écran).
+ * L'ordre dans une colonne = l'ordre d'empilement.
+ */
+// Ordre = ordre de lecture (ligne par ligne). Il sert aussi de priorité quand
+// l'écran est trop étroit pour respecter les 3 colonnes : les widgets du haut
+// sont placés en premier, les plus secondaires sont masqués en dernier.
 export const DEFAULT_WIDGETS = [
-  { id: 'w-air', type: 'air', room: 'all' },
-  { id: 'w-lights', type: 'lights', room: 'sejour' },
-  { id: 'w-scenes', type: 'scenes', room: 'all' },
-  { id: 'w-summary', type: 'summary', room: 'all' },
-  { id: 'w-climate', type: 'climate', room: 'all' },
-  { id: 'w-plugs', type: 'plugs', room: 'all' },
+  { id: 'w-summary', type: 'summary', room: 'all', col: 0, h: 11 },
+  { id: 'w-air', type: 'air', room: 'all', col: 1, h: 17 },
+  { id: 'w-climate', type: 'climate', room: 'all', col: 2, h: 17 },
+  { id: 'w-lights', type: 'lights', room: 'sejour', col: 0, h: 40 },
+  { id: 'w-plugs', type: 'plugs', room: 'all', col: 1, h: 12 },
+  { id: 'w-connections', type: 'connections', room: 'all', col: 2, h: 12 },
+  { id: 'w-history', type: 'history', room: 'all', col: 1, h: 12 },
+  { id: 'w-airquality', type: 'airquality', room: 'all', col: 2, h: 12 },
+  { id: 'w-weather', type: 'weather', room: 'all', col: 1, h: 12 },
+  { id: 'w-alexa', type: 'alexa', room: 'all', col: 2, h: 12 },
+  { id: 'w-scenes', type: 'scenes', room: 'all', col: 0, h: 11 },
+  { id: 'w-roomtemp', type: 'roomtemp', room: 'sejour', col: 1, h: 11 },
+  { id: 'w-shortcut', type: 'shortcut', room: 'all', col: 2, h: 11 },
+  { id: 'w-schedule', type: 'schedule', room: 'all', col: 1, h: 12 },
+  { id: 'w-activity', type: 'activity', room: 'all', col: 2, h: 11 },
 ];
+
+/**
+ * Quand l'écran est trop petit pour tout afficher, on retire d'abord les
+ * widgets du bas, dans cet ordre (du plus dispensable au plus utile).
+ * Ils restent dans la disposition : ils réapparaissent sur un écran plus grand.
+ */
+export const DROP_PRIORITY = ['activity', 'schedule', 'shortcut', 'roomtemp', 'scenes'];

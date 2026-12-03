@@ -42,7 +42,7 @@ export function gridDensity(height) {
  * devienne pas une bande vide : au-delà, l'espace part aux widgets.
  */
 export function heroBounds(width, maxPlanW = Infinity) {
-  const baseMin = Math.round(width * 0.42);
+  const baseMin = Math.round(width * 0.28);
   const max = Math.min(width - SPLITTER_W - 300, Math.round(maxPlanW));
   const min = Math.min(baseMin, Math.round(maxPlanW * 0.9));
   return { min: Math.max(0, Math.min(min, max)), max: Math.max(0, max) };
@@ -105,13 +105,17 @@ export function spanFor(region, px) {
   return null;
 }
 
-/** Emprise d'une cellule (GAP compris) : sert uniquement aux tests de collision. */
+/**
+ * Emprise visible d'une cellule (gouttière exclue) : sert aux tests de
+ * collision. On utilise la taille réellement dessinée pour que deux cellules
+ * voisines ne se chevauchent pas à cause des arrondis flottants.
+ */
 function footprint(region, row, col, span, rows) {
   return {
     left: region.ox + col * (region.cw + region.gap),
     top: region.oy + row * region.row,
-    width: span * (region.cw + region.gap),
-    height: rows * region.row,
+    width: span * region.cw + (span - 1) * region.gap,
+    height: rows * region.row - region.gap,
   };
 }
 
@@ -148,23 +152,50 @@ function findSpot(rects, region, span, rows, maxStartRow = region.rows - rows) {
   return null;
 }
 
+/** Même chose, mais dans une colonne imposée (widgets de la disposition par défaut). */
+function findSpotInCol(rects, region, span, rows, col, maxStartRow) {
+  for (let r = 0; r <= maxStartRow; r += 1) {
+    if (isFree(rects, region, r, col, span, rows)) return { row: r, col };
+  }
+  return null;
+}
+
 function sizeIn(widget, type, regionName, region, forceMin) {
   const minSpan = spanFor(region, type.minW);
   const minRows = rowsFor(type.minH, region.row, region.gap);
   if (!minSpan || minRows > region.rows) return null;
 
-  // Largeur par défaut : toute la colonne de droite, sauf sur ultrawide où elle
-  // est assez large pour trois widgets côte à côte. Bande du bas : 4 par rangée,
-  // 3 sur très grand écran.
+  // Largeur par défaut des widgets sans largeur choisie : 3 colonnes quand la
+  // zone est large (PC / ultrawide), 2 sur écran moyen, 1 sur tablette paysage.
+  // Bande du bas : 4 par rangée, 3 sur très grand écran.
   const defaultSpan =
-    regionName === 'right' ? (region.W >= 1500 ? COLS / 3 : COLS) : region.W >= 2200 ? 3 : 4;
+    regionName === 'right'
+      ? region.W >= 1200
+        ? COLS / 3
+        : region.W >= 700
+          ? COLS / 2
+          : COLS
+      : region.W >= 2200
+        ? 3
+        : 4;
   const span = forceMin ? minSpan : clamp(widget.w ?? defaultSpan, minSpan, COLS);
 
   const autoRows = regionName === 'right' ? region.autoRows ?? region.rows : region.rows;
   // Hauteur explicite = l'utilisateur a étiré le widget : il peut dépasser la
   // ligne du plan et descendre jusqu'en bas de la scène.
   const maxRows = forceMin || widget.h != null ? region.rows : Math.min(region.rows, autoRows);
-  const rows = forceMin ? minRows : clamp(widget.h ?? type.defR, minRows, maxRows);
+  // La disposition par défaut est calibrée pour 3 colonnes. Sur une zone plus
+  // étroite, on réduit ses hauteurs pour que davantage de widgets tiennent ;
+  // une hauteur réglée à la main (`hLocked`) est toujours respectée.
+  const capacity = region.W >= 1200 ? 3 : region.W >= 700 ? 2 : 1;
+  const scale = capacity === 3 ? 1 : capacity === 2 ? 0.72 : 0.5;
+  const wanted =
+    widget.h != null
+      ? widget.hLocked
+        ? widget.h
+        : Math.max(1, Math.round(widget.h * scale))
+      : type.defR;
+  const rows = forceMin ? minRows : clamp(wanted, minRows, maxRows);
   if (rows > maxRows) return null;
 
   return { span, rows, minSpan, minRows };
@@ -174,9 +205,16 @@ function place(rects, widget, type, regionName, region, forceMin) {
   const base = sizeIn(widget, type, regionName, region, forceMin);
   if (!base) return null;
 
+  // Colonne imposée (0/1/2) : uniquement quand la zone tient sur 3 colonnes.
+  // Sinon on laisse le moteur choisir la meilleure place.
+  const colHint =
+    regionName === 'right' && widget.col != null && base.span * 3 === COLS
+      ? clamp(Math.round(widget.col), 0, 2)
+      : -1;
+
   // Largeur non personnalisée : on peut réduire pour combler un trou situé plus haut.
   const spans = [];
-  if (widget.w != null || forceMin) spans.push(base.span);
+  if (colHint >= 0 || widget.w != null || forceMin) spans.push(base.span);
   else for (let s = base.span; s >= base.minSpan; s -= 1) spans.push(s);
 
   // Sans hauteur explicite, un widget de la colonne de droite reste au-dessus
@@ -188,7 +226,12 @@ function place(rects, widget, type, regionName, region, forceMin) {
 
   let best = null;
   for (const s of spans) {
-    const spot = findSpot(rects, region, s, base.rows, maxStartRow);
+    let spot =
+      colHint >= 0
+        ? findSpotInCol(rects, region, s, base.rows, colHint * base.span, maxStartRow)
+        : null;
+    // Colonne pleine : on retombe sur le placement automatique plutôt que de masquer.
+    if (!spot) spot = findSpot(rects, region, s, base.rows, maxStartRow);
     if (!spot) continue;
     if (!best || spot.row < best.row || (spot.row === best.row && s > best.span)) {
       best = { ...spot, span: s };

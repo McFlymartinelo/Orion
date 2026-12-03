@@ -17,9 +17,28 @@ L'interface choisit automatiquement l'un des trois paliers suivants :
 
 Sur PC, la scène occupe toute la largeur de l'écran (y compris les ultrawide) :
 le plan est plafonné pour rester lisible, l'espace restant profite aux widgets,
-et la grille gagne en hauteur (lignes de 10 à 16 px) sur les grands écrans. La
-disposition des widgets est mémorisée par appareil (localStorage), chaque
-support garde donc ses propres réglages.
+et la grille gagne en hauteur (lignes de 10 à 16 px) sur les grands écrans.
+
+## Disposition des widgets
+
+La disposition par défaut reprend la maquette : plan à gauche, puis trois
+colonnes (Vue d'ensemble / Éclairage / Scènes, Air / Prises / Historique…,
+Climatisation / Connexions / Qualité de l'air…).
+
+- **Déplacer** : glisser un widget par sa poignée (les petits points à gauche du
+  titre) sur un autre widget échange leurs places. La disposition est enregistrée
+  immédiatement dans le `localStorage` de l'appareil.
+- **Redimensionner** : poignée à droite (largeur) et bord inférieur (hauteur).
+  Changer la largeur libère le widget de sa colonne, changer la hauteur fixe
+  définitivement cette hauteur.
+- **Écran trop petit** : les widgets du bas sont retirés dans cet ordre — journal
+  des actions, programmations, commande rapide, température d'une pièce, scènes
+  rapides — puis les suivants si nécessaire. Ils restent dans la disposition et
+  réapparaissent sur un écran plus grand.
+- **Réinitialiser** : bouton ↺ à côté de « Ajouter » pour revenir à la
+  disposition par défaut.
+
+Chaque appareil garde sa propre disposition (localStorage).
 
 ## Stack
 

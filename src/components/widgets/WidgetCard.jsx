@@ -22,6 +22,10 @@ export default function WidgetCard({
   types = WIDGET_TYPES,
   locked = false,
   bodyProps = {},
+  moving = false,
+  moveOffset = null,
+  dropTarget = false,
+  onMoveStart,
   onConfigure,
   onRemove,
   onResizeStart,
@@ -40,16 +44,41 @@ export default function WidgetCard({
         : proposed
           ? 'border-dashed border-violet-300/30'
           : 'border-white/10';
+  const droppedClass = dropTarget ? 'ring-2 ring-sky-400/80 border-sky-400/60' : '';
+
+  const offsetStyle = moveOffset
+    ? { transform: `translate(${moveOffset.x}px, ${moveOffset.y}px)`, zIndex: 40 }
+    : null;
 
   return (
     <article
       className={`orion-card overflow-hidden rounded-2xl border bg-gradient-to-br from-[var(--orion-card-from)] to-[var(--orion-card-to)] shadow-[0_6px_18px_rgba(0,0,0,0.3)] ${
         mobile ? 'relative w-full pb-3 pl-3 pr-3 pt-3' : 'absolute pb-2.5 pl-3 pr-4 pt-2.5'
-      } ${border} ${!mobile && !state ? 'transition-[left,top,width,height] duration-200' : ''}`}
-      style={mobile ? undefined : { left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
+      } ${border} ${droppedClass} ${
+        moving ? 'opacity-90 shadow-2xl' : !mobile && !state ? 'transition-[left,top,width,height] duration-200' : ''
+      }`}
+      style={
+        mobile
+          ? offsetStyle || undefined
+          : { left: rect.left, top: rect.top, width: rect.width, height: rect.height, ...offsetStyle }
+      }
       data-widget={widget.type}
+      data-widget-id={widget.id}
     >
       <header className={mobile ? 'mb-2 flex h-9 items-center gap-2' : 'mb-1.5 flex h-6 items-center gap-2'}>
+        {onMoveStart && (
+          <button
+            type="button"
+            aria-label={`Déplacer ${type.name}`}
+            title="Glisser pour échanger la place"
+            onPointerDown={onMoveStart}
+            className={`-ml-1 -mr-1 flex shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-slate-500 transition hover:bg-white/10 hover:text-white active:cursor-grabbing ${
+              mobile ? 'h-8 w-6' : 'h-[22px] w-4'
+            }`}
+          >
+            <GripVertical size={mobile ? 15 : 11} />
+          </button>
+        )}
         <span className="orion-wicon flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-lg bg-sky-400/10 text-sky-300">
           <Icon size={13} />
         </span>
