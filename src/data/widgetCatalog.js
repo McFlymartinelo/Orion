@@ -184,7 +184,7 @@ export const DEFAULT_WIDGETS = [
   { id: 'w-summary', type: 'summary', room: 'all', col: 0, h: 11 },
   { id: 'w-air', type: 'air', room: 'all', col: 1, h: 17 },
   { id: 'w-climate', type: 'climate', room: 'all', col: 2, h: 17 },
-  { id: 'w-lights', type: 'lights', room: 'sejour', col: 0, h: 40 },
+  { id: 'w-lights', type: 'lights', room: 'sejour', col: 0, h: 44 },
   { id: 'w-plugs', type: 'plugs', room: 'all', col: 1, h: 12 },
   { id: 'w-connections', type: 'connections', room: 'all', col: 2, h: 12 },
   { id: 'w-history', type: 'history', room: 'all', col: 1, h: 12 },
