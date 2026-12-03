@@ -207,12 +207,12 @@ export const DEFAULT_WIDGETS_WIDE = [
  */
 export const DEFAULT_WIDGETS_COMPACT = [
   // colonne du milieu
-  { id: 'w-summary', type: 'summary', room: 'all', w: 5, h: 11, hLocked: true },
+  { id: 'w-summary', type: 'summary', room: 'all', w: 5, h: 12, hLocked: true },
   // grande colonne Éclairage
   { id: 'w-lights', type: 'lights', room: 'all', w: 7, h: 48, hLocked: true },
   { id: 'w-climate', type: 'climate', room: 'all', w: 5, h: 12, hLocked: true },
-  { id: 'w-air', type: 'air', room: 'all', w: 5, h: 15, hLocked: true },
-  { id: 'w-airquality', type: 'airquality', room: 'all', w: 5, h: 11, hLocked: true },
+  { id: 'w-air', type: 'air', room: 'all', w: 5, h: 13, hLocked: true },
+  { id: 'w-airquality', type: 'airquality', room: 'all', w: 5, h: 12, hLocked: true },
   // bande basse
   { id: 'w-connections', type: 'connections', room: 'all', w: 3, h: 13, hLocked: true },
   { id: 'w-roomtemp', type: 'roomtemp', room: 'sejour', w: 3, h: 13, hLocked: true },

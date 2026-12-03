@@ -447,7 +447,11 @@ export default function Dashboard() {
   }
 
   return (
-    <div className={`relative flex min-h-0 flex-1 flex-col pb-3 ${mockup ? 'px-4' : 'px-3'}`}>
+    <div
+      className={`relative flex min-h-0 flex-1 flex-col pb-3 ${mockup ? 'px-4' : 'px-3'} ${
+        compactBoard ? 'orion-compact' : ''
+      }`}
+    >
       {mockup ? (
         <MockupIntro
           canAdd={canAdd}

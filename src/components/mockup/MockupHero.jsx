@@ -69,7 +69,7 @@ export default function MockupHero() {
         </span>
         <span className="text-[#555978]">·</span>
         <span>{selectedName ? `Sélection : ${selectedName}` : 'Aucun équipement sélectionné'}</span>
-        <div className="ml-auto flex gap-3 text-[9px] text-[#9699ba]">
+        <div className="orion-plan-legend ml-auto flex gap-3 text-[9px] text-[#9699ba]">
           {pendingCount > 0 && (
             <span className="flex items-center gap-[5px] text-rose-300">
               <i className="h-[7px] w-[7px] animate-pulse rounded-full bg-rose-400" />
