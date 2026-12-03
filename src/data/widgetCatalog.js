@@ -181,43 +181,36 @@ export const WIDGET_TYPES = {
 // l'écran est trop étroit pour respecter les 3 colonnes : les widgets du haut
 // sont placés en premier, les plus secondaires sont masqués en dernier.
 export const DEFAULT_WIDGETS_WIDE = [
-  { id: 'w-summary', type: 'summary', room: 'all', col: 0, h: 11 },
-  { id: 'w-air', type: 'air', room: 'all', col: 1, h: 17 },
-  { id: 'w-climate', type: 'climate', room: 'all', col: 2, h: 17 },
-  { id: 'w-lights', type: 'lights', room: 'sejour', col: 0, h: 44 },
-  { id: 'w-plugs', type: 'plugs', room: 'all', col: 1, h: 12 },
-  { id: 'w-connections', type: 'connections', room: 'all', col: 2, h: 12 },
-  { id: 'w-history', type: 'history', room: 'all', col: 1, h: 12 },
-  { id: 'w-airquality', type: 'airquality', room: 'all', col: 2, h: 12 },
-  { id: 'w-weather', type: 'weather', room: 'all', col: 1, h: 12 },
-  { id: 'w-alexa', type: 'alexa', room: 'all', col: 2, h: 12 },
-  { id: 'w-scenes', type: 'scenes', room: 'all', col: 0, h: 11 },
-  { id: 'w-roomtemp', type: 'roomtemp', room: 'sejour', col: 1, h: 11 },
-  { id: 'w-shortcut', type: 'shortcut', room: 'all', col: 2, h: 11 },
-  { id: 'w-schedule', type: 'schedule', room: 'all', col: 1, h: 12 },
-  { id: 'w-activity', type: 'activity', room: 'all', col: 2, h: 11 },
+  { id: 'w-summary', type: 'summary', room: 'all', col: 0, h: 14 },
+  { id: 'w-air', type: 'air', room: 'all', col: 1, h: 21 },
+  { id: 'w-climate', type: 'climate', room: 'all', col: 2, h: 21 },
+  { id: 'w-lights', type: 'lights', room: 'sejour', col: 0, h: 55 },
+  { id: 'w-plugs', type: 'plugs', room: 'all', col: 1, h: 15 },
+  { id: 'w-history', type: 'history', room: 'all', col: 1, h: 15 },
+  { id: 'w-weather', type: 'weather', room: 'all', col: 1, h: 15 },
+  { id: 'w-alexa', type: 'alexa', room: 'all', col: 2, h: 15 },
+  { id: 'w-scenes', type: 'scenes', room: 'all', col: 0, h: 14 },
+  { id: 'w-shortcut', type: 'shortcut', room: 'all', col: 2, h: 14 },
+  { id: 'w-schedule', type: 'schedule', room: 'all', col: 1, h: 15 },
+  { id: 'w-activity', type: 'activity', room: 'all', col: 2, h: 14 },
 ];
 
 /**
- * Disposition « tablette dense » (Pad Lite et écrans < 1600 px) : 9 widgets
- * seulement, pour laisser de la place à un plan lisible et à une grande
- * colonne Éclairage. Les largeurs sont exprimées sur la zone de droite
- * (12 colonnes) : 5 + 7 en haut, 4 × 3 en bande basse.
+ * Disposition « tablette confort » (Pad Lite et écrans < 1600 px) : 6 widgets
+ * seulement, pour agrandir le plan et les cartes. Les largeurs sont exprimées
+ * sur la zone de droite (12 colonnes) : 5 + 7 en haut, 6 + 6 en bande basse.
  * `hLocked` fige les hauteurs (en lignes de 10 px) pour ce palier.
  */
 export const DEFAULT_WIDGETS_COMPACT = [
   // colonne du milieu
-  { id: 'w-summary', type: 'summary', room: 'all', w: 5, h: 12, hLocked: true },
+  { id: 'w-summary', type: 'summary', room: 'all', w: 5, h: 16, hLocked: true },
   // grande colonne Éclairage
   { id: 'w-lights', type: 'lights', room: 'all', w: 7, h: 48, hLocked: true },
-  { id: 'w-climate', type: 'climate', room: 'all', w: 5, h: 12, hLocked: true },
-  { id: 'w-air', type: 'air', room: 'all', w: 5, h: 13, hLocked: true },
-  { id: 'w-airquality', type: 'airquality', room: 'all', w: 5, h: 12, hLocked: true },
+  { id: 'w-climate', type: 'climate', room: 'all', w: 5, h: 16, hLocked: true },
+  { id: 'w-air', type: 'air', room: 'all', w: 5, h: 17, hLocked: true },
   // bande basse
-  { id: 'w-connections', type: 'connections', room: 'all', w: 3, h: 13, hLocked: true },
-  { id: 'w-roomtemp', type: 'roomtemp', room: 'sejour', w: 3, h: 13, hLocked: true },
-  { id: 'w-alexa', type: 'alexa', room: 'all', w: 3, h: 13, hLocked: true },
-  { id: 'w-plugs', type: 'plugs', room: 'all', w: 3, h: 13, hLocked: true },
+  { id: 'w-alexa', type: 'alexa', room: 'all', w: 6, h: 13, hLocked: true },
+  { id: 'w-plugs', type: 'plugs', room: 'all', w: 6, h: 13, hLocked: true },
 ];
 
 /**

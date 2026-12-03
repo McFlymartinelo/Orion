@@ -82,14 +82,15 @@ const useLayoutStore = create(
     }),
     {
       name: 'orion-layout-v1',
-      version: 3,
-      // v3 : disposition tablette compacte (9 widgets, plan étroit, grande
-      // colonne Éclairage). Sur le web/PC (≥ 1600 px), on conserve la
-      // disposition existante pour ne pas casser les réglages déjà faits.
-      migrate: (persisted) => {
-        if (WIDE_VIEWPORT) return persisted;
-        return { ...persisted, widgets: DEFAULT_WIDGETS, heroFrac: DEFAULT_HERO_FRAC };
-      },
+      version: 4,
+      // v4 : disposition « confort » — 6 widgets sur tablette, 12 sur PC, avec
+      // des cartes plus grandes. On réinitialise une fois sur chaque appareil
+      // pour appliquer les nouveaux gabarits, puis tout est conservé.
+      migrate: (persisted) => ({
+        ...persisted,
+        widgets: DEFAULT_WIDGETS,
+        heroFrac: DEFAULT_HERO_FRAC,
+      }),
       partialize: (s) => ({ widgets: s.widgets, heroFrac: s.heroFrac, theme: s.theme }),
       merge: (persisted, current) => {
         const widgets = Array.isArray(persisted?.widgets)

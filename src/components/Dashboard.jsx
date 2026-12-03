@@ -79,7 +79,7 @@ export default function Dashboard() {
     ? compactBoard
       ? // Tablette : hauteur fixe (plan + colonne Éclairage), la bande basse
         // garde ~124 px pour les quatre cartes.
-        Math.min(482, Math.max(300, size.h - 124))
+        Math.min(480, Math.max(300, size.h - 124))
       : ultrawide
         ? size.h
         : Math.round(Math.max(HERO_H[mockup ? 'mockup' : 'orion'] * 0.9, Math.min(760, size.h * 0.58)))

@@ -23,15 +23,17 @@ et la grille gagne en hauteur (lignes de 10 à 16 px) sur les grands écrans.
 
 La disposition par défaut s'adapte à l'appareil :
 
-- **Tablette (< 1600 px)** — mode compact : plan à gauche, grande colonne
-  Éclairage, colonne centrale (Vue d'ensemble, Climatisation, Air, Qualité de
-  l'air) et bande basse (Connexions, Température, Alexa, Prises). Soit 9
-  widgets visibles sans défilement. Les autres widgets (Journal,
-  Programmations, Commande rapide, Scènes, Historique, Météo) restent
-  disponibles dans le catalogue « Ajouter ».
-- **Web / PC (≥ 1600 px)** : plan à gauche, puis les 15 widgets en trois
-  colonnes (Vue d'ensemble / Éclairage / Scènes, Air / Prises / Historique…,
-  Climatisation / Connexions / Qualité de l'air…).
+- **Tablette (< 1600 px)** — mode confort : plan à gauche, colonne centrale
+  (Vue d'ensemble, Climatisation, Air & climat), grande colonne Éclairage et
+  bande basse (Alexa, Prises). Soit 6 widgets visibles sans défilement, avec
+  des cartes plus grandes.
+- **Web / PC (≥ 1600 px)** : plan à gauche, puis 12 widgets en trois colonnes
+  (Vue d'ensemble / Éclairage / Scènes, Air / Prises / Historique / Météo /
+  Programmations, Climatisation / Alexa / Commande rapide / Journal).
+
+Les widgets retirés de ces dispositions (Journal, Programmations, Commande
+rapide, Scènes, Historique, Météo, Qualité de l'air, État des connexions,
+Température d'une pièce) restent disponibles dans le catalogue « Ajouter ».
 
 - **Déplacer** : glisser un widget par sa poignée (les petits points à gauche du
   titre) sur un autre widget échange leurs places. La disposition est enregistrée
