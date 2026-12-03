@@ -161,11 +161,12 @@ export const initialDevices = {
     kasaId: true,
   },
 
-  // ---- Ensemble TV (TP-Link Kasa HS110) — meuble TV, mur nord ----
-  // Pour l'instant, cette prise alimente la cave à vin (usage final prévu :
-  // l'ensemble TV). L'icône reste sur le meuble TV, son emplacement final.
+  // ---- Cave à vin (TP-Link Kasa HS110) — meuble TV, mur nord ----
+  // Prise Kasa « Ensemble TV » renommée temporairement « Cave à vin » : elle
+  // alimente la cave à vin pour l'instant. À remettre « Prise Ensemble TV »
+  // quand elle alimentera réellement la TV. L'id reste `tplink-tv`.
   'tplink-tv': {
-    id: 'tplink-tv', name: 'Prise Ensemble TV', type: DEVICE_TYPES.TPLINK, room: 'sejour',
+    id: 'tplink-tv', name: 'Prise Cave à vin', type: DEVICE_TYPES.TPLINK, room: 'sejour',
     x: 470, y: 88, on: true, watts: 0, voltage: null, energyKwh: null, hasEmeter: true, color: '#38bdf8',
     kasaId: true,
   },

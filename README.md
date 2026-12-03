@@ -496,7 +496,7 @@ coordonnées absolues sur ce repère et expose une zone tactile élargie
 |---|---|---|
 | 🟠 Rond | orange / vert | Philips Hue (Lumière Salon, Salle à manger, Chambre, Bureau) |
 | 🔴 Rond | bordeaux | Philips Hue Play (TV, Bureau) |
-| 🔺 Triangle | ambre / violet / vert | Prises TP-Link (Verres, Ensemble TV) et climatisation Midea PortaSplit (Clim) |
+| 🔺 Triangle | ambre / violet / vert | Prises TP-Link (Verres, Cave à vin) et climatisation Midea PortaSplit (Clim) |
 | 🔷 Losange | coloré par pièce | Assistant Amazon Alexa (Salon, Cuisine, Chambre, SDB, Bureau) |
 | 🟦 Trait | RGB dynamique | Ruban Yeelight (LED TV, LED Salon) |
 
