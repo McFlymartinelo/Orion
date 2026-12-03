@@ -161,6 +161,15 @@ export const initialDevices = {
     kasaId: true,
   },
 
+  // ---- Ensemble TV (TP-Link Kasa HS110) — meuble TV, mur nord ----
+  // Alimente la TV et ses périphériques (la prise physique est encore près de
+  // la cave à vin, mais on la représente à son usage final).
+  'tplink-tv': {
+    id: 'tplink-tv', name: 'Prise Ensemble TV', type: DEVICE_TYPES.TPLINK, room: 'sejour',
+    x: 470, y: 88, on: true, watts: 0, voltage: null, energyKwh: null, hasEmeter: true, color: '#38bdf8',
+    kasaId: true,
+  },
+
   // ---- Cuisine ----
   // Alexa entre le libellé (haut) et le bouton lumières pièce (coin haut droit ≈ 402,358)
   'alexa-cuisine': {
@@ -326,6 +335,7 @@ export const scenes = [
     deviceStates: {
       ...ALL_LIGHTS_OFF,
       'tplink-verres': { on: false },
+      'tplink-tv': { on: false },
       'clim-mobile': { on: false },
       'tplink-clim': { on: false },
     },

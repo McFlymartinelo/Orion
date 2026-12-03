@@ -335,7 +335,7 @@ Vous obtenez une liste `[{ host, alias, model }]`. Notez l'`host` de
 Dans `.env` :
 
 ```bash
-KASA_DEVICES=tplink-verres:192.168.1.50
+KASA_DEVICES=tplink-verres:192.168.1.50,tplink-tv:192.168.1.51
 ```
 
 Plusieurs prises : `id1:ip1,id2:ip2`. L'`id` doit correspondre à la clé du
@@ -496,7 +496,7 @@ coordonnées absolues sur ce repère et expose une zone tactile élargie
 |---|---|---|
 | 🟠 Rond | orange / vert | Philips Hue (Lumière Salon, Salle à manger, Chambre, Bureau) |
 | 🔴 Rond | bordeaux | Philips Hue Play (TV, Bureau) |
-| 🔺 Triangle | ambre / violet / vert | Prise TP-Link (Verres) et climatisation Midea PortaSplit (Clim) |
+| 🔺 Triangle | ambre / violet / vert | Prises TP-Link (Verres, Ensemble TV) et climatisation Midea PortaSplit (Clim) |
 | 🔷 Losange | coloré par pièce | Assistant Amazon Alexa (Salon, Cuisine, Chambre, SDB, Bureau) |
 | 🟦 Trait | RGB dynamique | Ruban Yeelight (LED TV, LED Salon) |
 
