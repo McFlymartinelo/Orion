@@ -48,10 +48,15 @@ export default function Dashboard() {
   const widgets = useLayoutStore((s) => s.widgets);
   const heroFrac = useLayoutStore((s) => s.heroFrac);
   const mockup = useLayoutStore((s) => s.theme) === 'mockup';
+  // Ultrawide (21:9, 32:9…) : le plan prend toute la hauteur à gauche, les
+  // widgets s'organisent sur plusieurs colonnes à droite.
+  const ultrawide = Boolean(size.w && size.h && size.w >= 2400 && size.w / size.h >= 2.05);
   // Le plan grandit avec la hauteur disponible, sans prendre toute la place des widgets.
   // Plafond plus haut sur PC : le plan profite de la hauteur des grands écrans.
   const heroH = size.h
-    ? Math.round(Math.max(HERO_H[mockup ? 'mockup' : 'orion'] * 0.9, Math.min(760, size.h * 0.58)))
+    ? ultrawide
+      ? size.h
+      : Math.round(Math.max(HERO_H[mockup ? 'mockup' : 'orion'] * 0.9, Math.min(760, size.h * 0.58)))
     : HERO_H[mockup ? 'mockup' : 'orion'];
   // Lignes / gouttières plus généreuses quand l'écran est grand (PC, 1440p…).
   const density = useMemo(() => gridDensity(size.h), [size.h]);
@@ -74,7 +79,19 @@ export default function Dashboard() {
     return () => observer.disconnect();
   }, [isMobile]);
 
-  const heroW = size.w ? clampHeroWidth(size.w, heroFrac) : 0;
+  // Le plan garde une largeur raisonnable par rapport à sa hauteur : le reste
+  // de la largeur profite aux widgets au lieu d'étirer le plan.
+  const maxPlanW = Math.round(heroH * (ultrawide ? 1.05 : 2.1));
+  const heroW = size.w ? clampHeroWidth(size.w, heroFrac, maxPlanW) : 0;
+  const heroPct = size.w
+    ? (() => {
+        const b = heroBounds(size.w, maxPlanW);
+        return {
+          min: Math.round((b.min / size.w) * 100),
+          max: Math.round((b.max / size.w) * 100),
+        };
+      })()
+    : { min: 42, max: 75 };
   const metrics = useMemo(
     () =>
       !isMobile && size.w
@@ -173,11 +190,11 @@ export default function Dashboard() {
   /* ───── Séparateur plan / widgets ───── */
   const moveHero = (target) => {
     const width = size.w;
-    const { min, max } = heroBounds(width);
+    const { min, max } = heroBounds(width, maxPlanW);
     const goal = clamp(Math.round(target), min, max);
     const store = useLayoutStore.getState();
     const metricsAt = (w) => computeMetrics({ width, height: size.h, heroW: w, heroH, ...density });
-    let cur = clampHeroWidth(width, store.heroFrac);
+    let cur = clampHeroWidth(width, store.heroFrac, maxPlanW);
     const validate = pack(store.widgets, metricsAt(cur), WIDGET_TYPES).ok;
     let blocked = false;
     while (cur !== goal) {
@@ -361,8 +378,8 @@ export default function Dashboard() {
               role="separator"
               aria-orientation="vertical"
               aria-label="Largeur du plan et des widgets"
-              aria-valuemin={42}
-              aria-valuemax={75}
+              aria-valuemin={heroPct.min}
+              aria-valuemax={heroPct.max}
               aria-valuenow={Math.round((100 * heroW) / size.w)}
               tabIndex={0}
               title="Glisser pour redimensionner · double-clic pour réinitialiser"

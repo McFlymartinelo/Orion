@@ -150,9 +150,8 @@ export default function App() {
         <div className="absolute -bottom-40 right-0 h-[480px] w-[480px] rounded-full bg-purple-500/10 blur-[120px]" />
       </div>
 
-      {/* L’interface occupe l’écran sur tablette et ordinateur, sans cadre fixe.
-          Sur grand écran PC, la scène s’élargit jusqu’à 2560 px pour profiter de la place. */}
-      <div className="orion-frame relative flex h-full w-full max-w-[2560px] flex-col overflow-hidden">
+      {/* L’interface occupe toute la largeur de l’écran, sans cadre fixe. */}
+      <div className="orion-frame relative flex h-full w-full flex-col overflow-hidden">
         <Header />
         {page === 'rooms' ? <RoomsPage /> : page === 'energy' ? <EnergyPage /> : <Dashboard />}
       </div>

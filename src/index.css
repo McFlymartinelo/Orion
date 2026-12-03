@@ -205,13 +205,8 @@ html[data-theme='mockup'] .orion-ambient {
   display: none;
 }
 
-/* Cadre arrondi quand l'écran est plus grand que la tablette (comme la maquette). */
-@media (min-width: 1300px) and (min-height: 820px) {
-  html[data-theme='mockup'] .orion-frame {
-    border-radius: 22px;
-    box-shadow: 0 0 0 1px #ffffff18, 0 30px 90px #000c;
-  }
-}
+/* L'interface est désormais plein écran : plus de cadre arrondi avec ombre,
+   qui laissait apparaître des marges sur les grands écrans. */
 
 /* ── Cartes widgets ── */
 html[data-theme='mockup'] .orion-card {

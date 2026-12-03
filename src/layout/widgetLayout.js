@@ -36,14 +36,20 @@ export function gridDensity(height) {
   return { row, gap: Math.round(row * 1.1) };
 }
 
-/** Bornes de largeur du plan (px) selon la largeur disponible. */
-export function heroBounds(width) {
-  const min = Math.round(width * 0.42);
-  return { min, max: Math.max(min, width - SPLITTER_W - 300) };
+/**
+ * Bornes de largeur du plan (px) selon la largeur disponible. `maxPlanW`
+ * plafonne le plan sur les très grands écrans (ultrawide) pour qu'il ne
+ * devienne pas une bande vide : au-delà, l'espace part aux widgets.
+ */
+export function heroBounds(width, maxPlanW = Infinity) {
+  const baseMin = Math.round(width * 0.42);
+  const max = Math.min(width - SPLITTER_W - 300, Math.round(maxPlanW));
+  const min = Math.min(baseMin, Math.round(maxPlanW * 0.9));
+  return { min: Math.max(0, Math.min(min, max)), max: Math.max(0, max) };
 }
 
-export function clampHeroWidth(width, frac) {
-  const b = heroBounds(width);
+export function clampHeroWidth(width, frac, maxPlanW = Infinity) {
+  const b = heroBounds(width, maxPlanW);
   return clamp(Math.round(frac * width), b.min, b.max);
 }
 
@@ -147,9 +153,11 @@ function sizeIn(widget, type, regionName, region, forceMin) {
   const minRows = rowsFor(type.minH, region.row, region.gap);
   if (!minSpan || minRows > region.rows) return null;
 
-  // Largeur par défaut : toute la colonne de droite, quatre widgets par rangée
-  // dans la bande du bas (3 sur tablette, 4 sur très grand écran PC).
-  const defaultSpan = regionName === 'right' ? COLS : region.W >= 2200 ? 3 : 4;
+  // Largeur par défaut : toute la colonne de droite, sauf sur ultrawide où elle
+  // est assez large pour trois widgets côte à côte. Bande du bas : 4 par rangée,
+  // 3 sur très grand écran.
+  const defaultSpan =
+    regionName === 'right' ? (region.W >= 1500 ? COLS / 3 : COLS) : region.W >= 2200 ? 3 : 4;
   const span = forceMin ? minSpan : clamp(widget.w ?? defaultSpan, minSpan, COLS);
 
   const autoRows = regionName === 'right' ? region.autoRows ?? region.rows : region.rows;
@@ -252,13 +260,21 @@ export function freeRect(rects, metrics, types) {
     const spot = findSpot(rects, region, minSpan, minRows, maxStartRow);
     if (!spot) continue;
 
+    // Le bouton « Ajouter » reste compact : il ne s’étire pas sur toute la
+    // largeur d’un écran ultrawide.
+    const maxSpan = region.W >= 2200 ? 3 : region.W >= 1500 ? 4 : 6;
+    const maxRows = Math.min(MAX_PLACEHOLDER_ROWS, region.W >= 1500 ? 10 : 16);
     let span = minSpan;
-    while (spot.col + span < COLS && isFree(rects, region, spot.row, spot.col + span, 1, minRows)) {
+    while (
+      span < maxSpan &&
+      spot.col + span < COLS &&
+      isFree(rects, region, spot.row, spot.col + span, 1, minRows)
+    ) {
       span += 1;
     }
     let rows = minRows;
     while (
-      rows < MAX_PLACEHOLDER_ROWS &&
+      rows < maxRows &&
       spot.row + rows < region.rows &&
       isFree(rects, region, spot.row + rows, spot.col, span, 1)
     ) {

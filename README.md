@@ -15,8 +15,9 @@ L'interface choisit automatiquement l'un des trois paliers suivants :
 | Tablette portrait | `768 – 1023 px` | Plan pleine largeur + widgets sur deux colonnes |
 | Tablette paysage / PC | `≥ 1024 px` en paysage | Tableau fixe : plan à gauche, widgets dans l'espace en « L » |
 
-Sur PC, la scène s'élargit jusqu'à 2560 px et la grille des widgets gagne en
-hauteur (lignes de 10 à 16 px) pour rester lisible sur un grand écran. La
+Sur PC, la scène occupe toute la largeur de l'écran (y compris les ultrawide) :
+le plan est plafonné pour rester lisible, l'espace restant profite aux widgets,
+et la grille gagne en hauteur (lignes de 10 à 16 px) sur les grands écrans. La
 disposition des widgets est mémorisée par appareil (localStorage), chaque
 support garde donc ses propres réglages.
 
