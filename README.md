@@ -158,12 +158,13 @@ npm run server   # proxy Netatmo/Hue/Tuya seul (http://localhost:4000)
 npm run dev      # frontend seul
 ```
 
-Le header affiche un petit indicateur (point vert 🟢 = données Netatmo réelles,
-gris = mode simulation) et le nom du module Netatmo utilisé au survol. En cas
-d'échec (identifiants absents, token expiré, station hors ligne…), l'app
-retombe automatiquement sur les valeurs simulées de `mockData.js` sans jamais
-planter. Le rafraîchissement automatique a lieu toutes les 5 minutes (Netatmo
-ne met de toute façon à jour ses capteurs que toutes les 5-10 minutes).
+La pastille de services de l’en-tête indique l’état des intégrations (point vert
+🟢 = données Netatmo réelles, gris = mode simulation) ; le popover « Réseau »
+affiche le détail et un bouton « Réessayer ». En cas d’échec (identifiants
+absents, token expiré, station hors ligne…), l’app retombe automatiquement sur
+les valeurs simulées de `mockData.js` sans jamais planter. Le rafraîchissement
+automatique a lieu toutes les 5 minutes (Netatmo ne met de toute façon à jour
+ses capteurs que toutes les 5-10 minutes).
 
 ## Connexion à la clim Midea PortaSplit (LAN local)
 
@@ -465,7 +466,7 @@ src/
     useEnergyStore.js            Historique de puissance (fusion serveur + localStorage)
     useEnergyLayoutStore.js      Disposition persistée des cartes de la page Énergie
   components/
-    Header.jsx                   En-tête "ORION" : horloge, date, météo Netatmo, statut connexion
+    AppHeader.jsx                En-tête commun : logo, navigation, services, horloge, réglages
     FloorPlanSVG.jsx              Plan 2D SVG interactif de l'appartement (pivoté paysage)
     DeviceShapes.jsx              Pictogrammes SVG (rond, triangle, losange, ruban, TV statique)
     SidePanel.jsx                 Panneau contextuel droit (30%)

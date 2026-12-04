@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import Header from './components/Header';
+import AppHeader from './components/AppHeader';
 import Dashboard from './components/Dashboard';
 import HomeScreen from './components/home/HomeScreen';
 import RoomsPage from './components/RoomsPage';
@@ -124,7 +124,7 @@ export default function App() {
         className="orion-frame relative flex h-full w-full flex-col overflow-hidden"
         inert={idle || undefined}
       >
-        {!isPhone && !(page === 'home' && homeMode === 'simple') && <Header />}
+        {!isPhone && <AppHeader />}
         <div className="flex min-h-0 flex-1 flex-col">
           {page === 'home' && homeMode === 'simple' ? (
             <HomeScreen />
