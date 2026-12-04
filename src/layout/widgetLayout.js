@@ -30,10 +30,14 @@ export const rowsFor = (px, row = ROW, gap = GAP) => Math.ceil((px + gap) / row)
  * Densité de la grille selon la hauteur de la scène : les lignes restent
  * confortables sur PC (écran plus grand = lignes plus hautes), sans changer
  * le rendu de la tablette 1280×800.
+ *
+ * `airy` (web / PC) élargit la gouttière : les cartes respirent nettement en
+ * haut et en bas au lieu de se toucher. La tablette garde la gouttière serrée
+ * pour conserver toutes ses cartes à l'écran.
  */
-export function gridDensity(height) {
+export function gridDensity(height, airy = false) {
   const row = Math.round(clamp((height || 800) / 90, ROW, 16));
-  return { row, gap: Math.round(row * 1.1) };
+  return { row, gap: Math.round(row * (airy ? 1.8 : 1.1)) };
 }
 
 /**
@@ -116,16 +120,17 @@ export function spanFor(region, px) {
 }
 
 /**
- * Emprise visible d'une cellule (gouttière exclue) : sert aux tests de
- * collision. On utilise la taille réellement dessinée pour que deux cellules
- * voisines ne se chevauchent pas à cause des arrondis flottants.
+ * Emprise d'une cellule pour les tests de collision. On utilise la cellule
+ * entière (gouttière comprise) et non la taille visible : sinon un widget
+ * pourrait démarrer une ligne plus tôt et manger la gouttière, ce qui collait
+ * les cartes verticalement malgré un `gap` généreux.
  */
 function footprint(region, row, col, span, rows) {
   return {
     left: region.ox + col * (region.cw + region.gap),
     top: region.oy + row * region.row,
     width: span * region.cw + (span - 1) * region.gap,
-    height: rows * region.row - region.gap,
+    height: rows * region.row,
   };
 }
 

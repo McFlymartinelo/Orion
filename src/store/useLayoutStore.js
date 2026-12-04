@@ -14,11 +14,23 @@ export const DEFAULT_HERO_FRAC = WIDE_VIEWPORT ? 0.34 : 0.28;
 const DEFAULT_WIDGETS = WIDE_VIEWPORT ? DEFAULT_WIDGETS_WIDE : DEFAULT_WIDGETS_COMPACT;
 export const DEFAULT_THEME = 'mockup';
 export const PAGES = ['home', 'rooms', 'energy'];
+export const HOME_MODES = [
+  { id: 'simple', label: 'Simplifié', description: 'Résumé, scènes et rendu' },
+  { id: 'widgets', label: 'Widgets personnalisables', description: 'Grille de widgets' },
+];
 export const THEMES = [
   { id: 'orion', label: 'Classique' },
   { id: 'mockup', label: 'Maquette' },
 ];
 const MAX_ROWS = 80;
+
+// Lien profond depuis l'accueil ou une notification : `?piece=sejour`
+// (et éventuellement `&lampe=hue-salon-1`). On démarre directement sur la
+// fiche pièce, la page elle-même valide l'identifiant et l'URL.
+const INITIAL_PIECE =
+  typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('piece')
+    : null;
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
@@ -52,11 +64,32 @@ const useLayoutStore = create(
       widgets: DEFAULT_WIDGETS,
       heroFrac: DEFAULT_HERO_FRAC,
       theme: DEFAULT_THEME,
+      // Accueil affiché : « simple » (résumé hiérarchisé) ou « widgets » (ancienne grille).
+      homeMode: 'simple',
+      // Veille : délai d'inactivité en minutes (0 = jamais), verrouillage de
+      // l'écran allumé et plage horaire pendant laquelle l'écran s'assombrit.
+      standbyMinutes: 3,
+      standbyKeepAwake: false,
+      standbyNightStart: 22,
+      standbyNightEnd: 7,
       // Page affichée ('home' | 'rooms' | 'energy') : volontairement hors persistance, on démarre sur la maison.
-      page: 'home',
+      page: INITIAL_PIECE ? 'rooms' : 'home',
+      // Pièce sélectionnée sur la page « Pièces » (hors persistance, comme la page).
+      selectedRoomId: INITIAL_PIECE || 'sejour',
 
       setPage: (page) => set({ page: PAGES.includes(page) ? page : 'home' }),
       setTheme: (theme) => set({ theme: THEMES.some((t) => t.id === theme) ? theme : DEFAULT_THEME }),
+      setHomeMode: (homeMode) =>
+        set({ homeMode: HOME_MODES.some((m) => m.id === homeMode) ? homeMode : 'simple' }),
+      // 0 = jamais (veille désactivée).
+      setStandbyMinutes: (minutes) =>
+        set({ standbyMinutes: clamp(Math.round(Number(minutes) || 0), 0, 60) }),
+      setStandbyKeepAwake: (keepAwake) => set({ standbyKeepAwake: Boolean(keepAwake) }),
+      setStandbyNightStart: (hour) =>
+        set({ standbyNightStart: clamp(Math.round(Number(hour) || 0), 0, 23) }),
+      setStandbyNightEnd: (hour) =>
+        set({ standbyNightEnd: clamp(Math.round(Number(hour) || 0), 0, 23) }),
+      setSelectedRoomId: (selectedRoomId) => set({ selectedRoomId }),
       addWidget: (widget) => set((s) => ({ widgets: [...s.widgets, widget] })),
       removeWidget: (id) => set((s) => ({ widgets: s.widgets.filter((w) => w.id !== id) })),
       updateWidget: (id, patch) =>
@@ -82,16 +115,26 @@ const useLayoutStore = create(
     }),
     {
       name: 'orion-layout-v1',
-      version: 4,
-      // v4 : disposition « confort » — 6 widgets sur tablette, 12 sur PC, avec
-      // des cartes plus grandes. On réinitialise une fois sur chaque appareil
-      // pour appliquer les nouveaux gabarits, puis tout est conservé.
+      version: 5,
+      // v5 : nouvelle disposition web/PC (3 colonnes, 13 widgets, cartes plus
+      // aérées) et demi-largeur pour Température + Qualité de l'air. On
+      // réinitialise une fois sur chaque appareil pour l'appliquer, puis tout
+      // est conservé.
       migrate: (persisted) => ({
         ...persisted,
         widgets: DEFAULT_WIDGETS,
         heroFrac: DEFAULT_HERO_FRAC,
       }),
-      partialize: (s) => ({ widgets: s.widgets, heroFrac: s.heroFrac, theme: s.theme }),
+      partialize: (s) => ({
+        widgets: s.widgets,
+        heroFrac: s.heroFrac,
+        theme: s.theme,
+        homeMode: s.homeMode,
+        standbyMinutes: s.standbyMinutes,
+        standbyKeepAwake: s.standbyKeepAwake,
+        standbyNightStart: s.standbyNightStart,
+        standbyNightEnd: s.standbyNightEnd,
+      }),
       merge: (persisted, current) => {
         const widgets = Array.isArray(persisted?.widgets)
           ? persisted.widgets.map(sanitizeWidget).filter(Boolean)
@@ -108,6 +151,22 @@ const useLayoutStore = create(
             ? clamp(persisted.heroFrac, 0.28, 0.85)
             : current.heroFrac,
           theme: THEMES.some((t) => t.id === persisted?.theme) ? persisted.theme : current.theme,
+          homeMode: HOME_MODES.some((m) => m.id === persisted?.homeMode)
+            ? persisted.homeMode
+            : current.homeMode,
+          standbyMinutes: Number.isFinite(persisted?.standbyMinutes)
+            ? clamp(Math.round(persisted.standbyMinutes), 0, 60)
+            : current.standbyMinutes,
+          standbyKeepAwake:
+            typeof persisted?.standbyKeepAwake === 'boolean'
+              ? persisted.standbyKeepAwake
+              : current.standbyKeepAwake,
+          standbyNightStart: Number.isInteger(persisted?.standbyNightStart)
+            ? clamp(persisted.standbyNightStart, 0, 23)
+            : current.standbyNightStart,
+          standbyNightEnd: Number.isInteger(persisted?.standbyNightEnd)
+            ? clamp(persisted.standbyNightEnd, 0, 23)
+            : current.standbyNightEnd,
         };
       },
     }

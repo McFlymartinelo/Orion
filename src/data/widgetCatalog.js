@@ -140,7 +140,7 @@ export const WIDGET_TYPES = {
     icon: Gauge,
     desc: 'Indice lisible et seuils CO₂',
     group: 'existing',
-    minW: 240,
+    minW: 190,
     minH: 100,
     defR: 14,
   },
@@ -149,7 +149,7 @@ export const WIDGET_TYPES = {
     icon: Thermometer,
     desc: 'Capteur et confort d’une pièce',
     group: 'existing',
-    minW: 220,
+    minW: 190,
     minH: 100,
     defR: 13,
     room: true,
@@ -167,32 +167,38 @@ export const WIDGET_TYPES = {
 };
 
 /**
- * Disposition par défaut (tableau de bord « board »), reproduisant la maquette :
- *   colonne A : Vue d'ensemble, Éclairage, Scènes rapides
- *   colonne B : Air & climat, Prises, Historique, Météo, Température, Programmations
- *   colonne C : Climatisation, Connexions, Qualité de l'air, Alexa, Commande rapide, Journal
+ * Disposition par défaut du tableau de bord « web / PC » : reproduit la
+ * maquette large validée (plan à gauche, 3 colonnes de widgets à droite).
  *
- * `col` (0, 1, 2) fixe la colonne quand la zone est assez large pour 3 colonnes ;
- * en dessous, le moteur répartit automatiquement. `h` est en lignes de 10 px
- * (la densité réelle agrandit proportionnellement sur grand écran).
+ *   colonne A : Vue d'ensemble, Éclairage d'une pièce, Scènes rapides
+ *   colonne B : Air & climat, Prises, Historique, Météo, Journal
+ *   colonne C : Climatisation, Alexa, Température + Qualité de l'air,
+ *               Programmations
+ *
+ * `col` (0, 1, 2) fixe la colonne quand la zone est assez large pour 3
+ * colonnes ; en dessous, le moteur répartit automatiquement. `h` est en lignes
+ * de 10 px (la densité réelle agrandit proportionnellement sur grand écran).
  * L'ordre dans une colonne = l'ordre d'empilement.
  */
-// Ordre = ordre de lecture (ligne par ligne). Il sert aussi de priorité quand
-// l'écran est trop étroit pour respecter les 3 colonnes : les widgets du haut
-// sont placés en premier, les plus secondaires sont masqués en dernier.
+// Ordre = ordre de placement (il garantit les colonnes ci-dessus). Il sert
+// aussi de priorité quand l'écran est trop étroit pour respecter les 3
+// colonnes : les widgets du haut sont placés en premier, les plus secondaires
+// sont masqués en dernier.
 export const DEFAULT_WIDGETS_WIDE = [
   { id: 'w-summary', type: 'summary', room: 'all', col: 0, h: 14 },
-  { id: 'w-air', type: 'air', room: 'all', col: 1, h: 21 },
-  { id: 'w-climate', type: 'climate', room: 'all', col: 2, h: 21 },
-  { id: 'w-lights', type: 'lights', room: 'sejour', col: 0, h: 55 },
-  { id: 'w-plugs', type: 'plugs', room: 'all', col: 1, h: 15 },
+  { id: 'w-air', type: 'air', room: 'all', col: 1, h: 14 },
+  { id: 'w-climate', type: 'climate', room: 'all', col: 2, h: 14 },
+  { id: 'w-lights', type: 'lights', room: 'all', col: 0, h: 51 },
+  { id: 'w-plugs', type: 'plugs', room: 'all', col: 1, h: 20 },
   { id: 'w-history', type: 'history', room: 'all', col: 1, h: 15 },
   { id: 'w-weather', type: 'weather', room: 'all', col: 1, h: 15 },
-  { id: 'w-alexa', type: 'alexa', room: 'all', col: 2, h: 15 },
-  { id: 'w-scenes', type: 'scenes', room: 'all', col: 0, h: 14 },
-  { id: 'w-shortcut', type: 'shortcut', room: 'all', col: 2, h: 14 },
-  { id: 'w-schedule', type: 'schedule', room: 'all', col: 1, h: 15 },
-  { id: 'w-activity', type: 'activity', room: 'all', col: 2, h: 14 },
+  { id: 'w-alexa', type: 'alexa', room: 'all', col: 2, h: 20 },
+  { id: 'w-scenes', type: 'scenes', room: 'all', col: 0, h: 17 },
+  // Température + Qualité de l'air se partagent la largeur d'une colonne.
+  { id: 'w-roomtemp', type: 'roomtemp', room: 'sejour', col: 2, w: 2, h: 15 },
+  { id: 'w-airquality', type: 'airquality', room: 'all', col: 2, w: 2, h: 15 },
+  { id: 'w-schedule', type: 'schedule', room: 'all', col: 2, h: 17 },
+  { id: 'w-activity', type: 'activity', room: 'all', col: 1, h: 18 },
 ];
 
 /**

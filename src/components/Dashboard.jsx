@@ -85,7 +85,12 @@ export default function Dashboard() {
         : Math.round(Math.max(HERO_H[mockup ? 'mockup' : 'orion'] * 0.9, Math.min(760, size.h * 0.58)))
     : HERO_H[mockup ? 'mockup' : 'orion'];
   // Lignes / gouttières plus généreuses quand l'écran est grand (PC, 1440p…).
-  const density = useMemo(() => gridDensity(size.h), [size.h]);
+  // En web/PC on élargit aussi la gouttière pour bien séparer les cartes en
+  // haut et en bas ; la tablette conserve sa densité compacte.
+  const density = useMemo(
+    () => gridDensity(size.h, !compactBoard),
+    [size.h, compactBoard]
+  );
 
   const showToast = useCallback((message) => {
     setToast(message);
