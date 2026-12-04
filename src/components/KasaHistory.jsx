@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { fetchKasaHistory, fetchKasaTotalHistory } from '../services/kasaApi';
+import usePolling from '../hooks/usePolling';
 import { formatCost, formatEnergy } from '../data/energy';
 
 const DAY_LABEL = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit' });
@@ -48,11 +49,9 @@ export default function KasaHistory({
     pickerOptions.find((option) => option.id === effectiveSelection)?.label ?? 'Toutes les prises';
 
   // Le compteur ajoute un point par jour : on relit toutes les 30 min pour
-  // recalculer la prédiction sans recharger la page.
-  useEffect(() => {
-    const id = setInterval(() => setRefreshKey((key) => key + 1), 30 * 60 * 1000);
-    return () => clearInterval(id);
-  }, []);
+  // recalculer la prédiction sans recharger la page. `usePolling` suspend la
+  // lecture quand l'onglet est caché (aucun appel /api en arrière-plan).
+  usePolling(() => setRefreshKey((key) => key + 1), 30 * 60 * 1000);
 
   useEffect(() => {
     let cancelled = false;
