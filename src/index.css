@@ -1,9 +1,55 @@
 @import 'tailwindcss';
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
 
-@theme {
-  --font-sans: 'Inter', system-ui, sans-serif;
+/* ───────── Charte cible (refonte 2026) ─────────
+   Tokens disponibles pour la refonte. Les alias Tailwind permettent déjà
+   d'écrire `bg-surface`, `text-muted`, `border-border`, `rounded-card`, etc.
+   Les valeurs actives des écrans restent inchangées : les surcharges
+   historiques de `:root` / `html[data-theme='mockup']` sont conservées plus bas. */
+@theme static {
+  --font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
   --font-display: 'Orbitron', system-ui, sans-serif;
+
+  /* Couleurs */
+  --color-bg: #0d0b1a;
+  --color-surface: #17142b;
+  --color-surface-2: #211c3d;
+  --color-border: #2a2547;
+  --color-text: #ece9f6;
+  --color-muted: #b7b1d3;
+  --color-muted-2: #a49fc0;
+  --color-accent: #7c5cff;
+  --color-accent-hover: #9d85ff;
+  --color-on: #f5b453;
+  --color-cold: #7dd3fc;
+
+  /* Rayons cible exposés en utilitaires dédiés (rounded-field/card/panel). */
+  --radius-field: 12px;
+  --radius-card: 16px;
+  --radius-panel: 22px;
+
+  /* Ombres */
+  --shadow-on: 0 0 10px var(--orion-on);
+  --shadow-accent: 0 0 10px #7c5cff;
+
+  /* Variables CSS brutes de la charte. --orion-bg est volontairement
+     surchargé plus bas par la palette historique pour ne rien changer visuellement. */
+  --orion-bg: #0d0b1a;
+  --orion-halo: #221b44;
+  --orion-surface: #17142b;
+  --orion-surface-2: #211c3d;
+  --orion-border: #2a2547;
+  --orion-text: #ece9f6;
+  --orion-text-2: #b7b1d3;
+  --orion-text-3: #a49fc0;
+  --orion-accent: #7c5cff;
+  --orion-accent-hover: #9d85ff;
+  --orion-on: #f5b453;
+  --orion-cold: #7dd3fc;
+
+  /* Rayons de la charte cible. */
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
 }
 
 :root {
@@ -62,6 +108,14 @@ body {
   border-radius: 10px;
 }
 
+/* Rangée de pastilles défilante (fiche pièce sur téléphone) : pas de barre. */
+.orion-hscroll {
+  scrollbar-width: none;
+}
+.orion-hscroll::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes orion-pulse-glow {
   0%,
   100% {
@@ -106,6 +160,21 @@ body {
   animation: orion-slide-in 0.22s ease-out;
 }
 
+@keyframes orion-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.orion-sheet-up {
+  animation: orion-sheet-up 0.22s ease-out;
+}
+
 canvas {
   display: block;
   touch-action: none;
@@ -147,6 +216,16 @@ canvas {
   --plan-wall-gap: rgba(5, 6, 8, 0.9);
 }
 
+/* Compatibilité visuelle provisoire : les composants existants utilisent encore
+   `rounded-lg` avec l'ancienne échelle Tailwind (8 px). On garde donc les rayons
+   historiques tant que la refonte n'a pas migré vers `rounded-field/card/panel`.
+   À retirer avec les surcharges de couleurs ci-dessus. */
+:root {
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+}
+
 .orion-root {
   background: var(--orion-bg);
 }
@@ -163,7 +242,7 @@ html[data-theme='mockup'] {
   --orion-card-to: #161729;
   --orion-modal: #141a2b;
   --orion-handle: #19182d;
-  --font-display: 'Inter', system-ui, sans-serif;
+  --font-display: 'Inter Variable', 'Inter', system-ui, sans-serif;
 
   /* Accent : rose (remplace sky) */
   --color-sky-50: #fff0f8;
@@ -488,4 +567,75 @@ html .orion-compact .orion-chip {
 }
 html .orion-compact .orion-plan-legend {
   display: none;
+}
+
+/* ───────── Accueil simplifié (refonte 2026) ─────────
+   Halo radial de la charte cible, indépendant du thème actif : l'accueil
+   garde la même lisibilité en « Maquette » comme en « Classique ». */
+.orion-home {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% -10%, #221b44 0%, transparent 62%),
+    #0d0b1a;
+}
+
+@keyframes orion-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.orion-skeleton {
+  background: linear-gradient(90deg, #211c3d 25%, #2f2853 50%, #211c3d 75%);
+  background-size: 200% 100%;
+  animation: orion-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Largeurs de l'accueil : la colonne droite passe à 520 px et les pièces à
+   3 colonnes sur les grands PC (≥ 1600 px). Classes dédiées pour garantir
+   l'ordre des media queries, quel que soit l'ordre des utilitaires Tailwind. */
+.orion-home-aside {
+  width: 100%;
+}
+@media (min-width: 1024px) {
+  .orion-home-aside {
+    width: 420px;
+  }
+}
+@media (min-width: 1600px) {
+  .orion-home-aside {
+    width: 520px;
+  }
+}
+
+.orion-home-rooms {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 1600px) {
+  .orion-home-rooms {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.orion-home-quick {
+  height: 124px;
+}
+@media (min-width: 1600px) {
+  .orion-home-quick {
+    height: 132px;
+  }
+}
+
+/* Respecte la préférence système : plus d'animations ni de transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

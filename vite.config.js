@@ -48,6 +48,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Inclure les polices locales dans le precache : l'app doit être lisible
+        // en mode avion après un premier chargement (Inter + Orbitron).
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         // Ne pas mettre en cache les appels API (toujours frais)
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/models\//],
