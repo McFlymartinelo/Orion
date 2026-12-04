@@ -77,6 +77,22 @@ npm run build    # build de production dans dist/
 npm run preview  # prévisualisation du build
 ```
 
+## Installer sur la tablette
+
+La tablette murale (OnePlus Pad Lite) affiche Orion en plein écran depuis son
+icône, sans barre d’adresse ni barre système :
+
+1. Ouvrir Orion dans **Chrome** à l’adresse du serveur (HTTPS requis pour une
+   vraie PWA).
+2. Ouvrir le menu **⋮** de Chrome, puis choisir **« Ajouter à l’écran
+   d’accueil »** (ou **« Installer l’application »**).
+3. Confirmer, puis ouvrir **Orion** depuis l’icône ajoutée à l’écran d’accueil.
+
+Le manifeste PWA déclare `display: fullscreen` (repli `standalone`) et
+`orientation: landscape`. Android applique un facteur d’échelle ≈ 1,75 : le
+viewport CSS utile est d’environ **1100 × 640 px**, et un peu moins tant que
+l’application n’est pas lancée en plein écran.
+
 ## Déploiement Docker
 
 Une image multi-stage compile le frontend Vite puis lance Express, qui sert à

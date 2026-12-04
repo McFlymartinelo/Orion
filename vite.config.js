@@ -22,9 +22,8 @@ export default defineConfig({
         background_color: '#050608',
         display: 'fullscreen',
         display_override: ['fullscreen', 'standalone'],
-        // Laisse le téléphone en portrait (la mise en page s'adapte) et la tablette
-        // en paysage, sans forcer la rotation.
-        orientation: 'any',
+        // Paysage sur la tablette murale ; l'interface téléphone s'adapte déjà.
+        orientation: 'landscape',
         start_url: '/',
         scope: '/',
         lang: 'fr',
