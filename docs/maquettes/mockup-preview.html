@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ORION · Maquette tablette 10″</title>
+<style>
+  html,body{height:100%}
+  body{margin:0;background:#07070f;display:grid;place-items:center;overflow:hidden;font:12px Inter,system-ui,sans-serif;color:#9699ba}
+  #wrap{position:relative;transform-origin:center center}
+  iframe{width:1280px;height:800px;border:0;display:block;background:#07070f;box-shadow:0 30px 90px #000c}
+  #hint{position:fixed;left:12px;bottom:10px;font-size:11px}
+</style>
+</head>
+<body>
+<div id="wrap"><iframe id="f" src="./mockup-tablette-dense.html" title="Maquette tablette"></iframe></div>
+<div id="hint">Maquette 1280 × 800 · OnePlus Pad Lite</div>
+<script>
+  const wrap = document.getElementById('wrap');
+  function fit() {
+    const s = Math.min(innerWidth / 1312, innerHeight / 832, 1);
+    wrap.style.transform = `scale(${s})`;
+  }
+  addEventListener('resize', fit);
+  fit();
+</script>
+</body>
+</html>
