@@ -11,10 +11,10 @@ import useEnergyLayoutStore from '../store/useEnergyLayoutStore';
 import { APARTMENT_NAME, APARTMENT_REF, DEVICE_TYPES } from '../data/mockData';
 import {
   ELECTRICITY_PRICE_PER_KWH,
+  estimateConsumption,
   formatCost,
   formatEnergy,
   formatWatts,
-  measuredWatts,
 } from '../data/energy';
 import { useIsMobile, useIsPhone } from '../hooks/useMediaQuery';
 import { PERIODS, analyse, formatDuration, useNow } from './energy/energyUtils';
@@ -60,11 +60,10 @@ export default function EnergyPage() {
     () => allPlugs.filter((d) => !d.offline && !d.pending),
     [allPlugs]
   );
-  const nowWatts = measuredWatts(devices);
-  const measuredIds = new Set(allPlugs.map((d) => d.id));
-  const unmeasured = Object.values(devices).filter(
-    (d) => !d.hiddenOnMap && !d.offline && !d.pending && !measuredIds.has(d.id)
-  ).length;
+  // Puissance mesurée (prises) + estimation des équipements non instrumentés
+  // (lumières, Alexa) + socle : sert au total du logement et à la carte Par pièce.
+  const estimate = useMemo(() => estimateConsumption(devices), [devices]);
+  const nowWatts = estimate.measuredW;
 
   const from = now - period.ms;
   const points = useMemo(() => samples.filter(([t]) => t >= from), [samples, from]);
@@ -73,16 +72,7 @@ export default function EnergyPage() {
   const partial = points.length > 1 && coverage < 0.9;
   const firstSample = samples[0]?.[0];
   const counterKwh = plugs.reduce((sum, d) => sum + (d.energyKwh || 0), 0);
-
-  const byRoom = useMemo(() => {
-    const totals = new Map();
-    for (const d of plugs) totals.set(d.room, (totals.get(d.room) || 0) + (d.on ? d.watts || 0 : 0));
-    return [...totals.entries()]
-      .map(([id, watts]) => ({ name: rooms.find((r) => r.id === id)?.name ?? id, watts }))
-      .sort((a, b) => b.watts - a.watts);
-  }, [plugs, rooms]);
   const maxPlug = Math.max(1, ...plugs.map((d) => (d.on ? d.watts || 0 : 0)));
-  const maxRoom = Math.max(1, ...byRoom.map((r) => r.watts));
 
   const energy = {
     periodId,
@@ -102,10 +92,9 @@ export default function EnergyPage() {
     maxPlug,
     selectDevice,
     toggleDevice,
-    byRoom,
-    maxRoom,
+    byRoom: estimate.byRoom,
     counterKwh,
-    unmeasured,
+    estimate,
   };
 
   const resetButton = !isMobile && (
@@ -157,12 +146,18 @@ export default function EnergyPage() {
         </div>
       )}
 
-      <div className="grid shrink-0 grid-cols-2 gap-2 md:grid-cols-4 lg:flex lg:gap-2.5">
+      <div className="grid shrink-0 grid-cols-2 gap-2 md:grid-cols-3 lg:flex lg:gap-2.5">
         <Stat
           label="Puissance actuelle"
           value={formatWatts(nowWatts)}
           sub={`${plugs.filter((d) => d.on).length}/${plugs.length} prises allumées`}
           tone="text-sky-300"
+        />
+        <Stat
+          label="Total estimé"
+          value={formatWatts(estimate.totalW)}
+          sub={`dont ${formatWatts(estimate.estimatedW)} estimés`}
+          tone="text-emerald-300"
         />
         <Stat
           label={`Consommé · ${period.label}`}

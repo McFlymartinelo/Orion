@@ -35,7 +35,7 @@ export const ENERGY_WIDGET_TYPES = {
   'energy-rooms': {
     name: 'Par pièce',
     icon: PieChart,
-    desc: 'Répartition de la puissance par pièce',
+    desc: 'Puissance par pièce et total estimé du logement',
     group: 'energy',
     minW: 300,
     minH: 160,
