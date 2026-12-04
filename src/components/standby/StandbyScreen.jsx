@@ -8,15 +8,18 @@ import {
   Moon,
   Snowflake,
   Thermometer,
+  Wind,
   Zap,
 } from 'lucide-react';
 import RenduView from '../RenduView';
 import useOrionStore from '../../store/useOrionStore';
+import useAirData from '../../hooks/useAirData';
 import useScheduleStore from '../../store/useScheduleStore';
 import useWeatherStore from '../../store/useWeatherStore';
 import { LIGHT_DEVICE_TYPES } from '../../data/mockData';
 import { estimateConsumption } from '../../data/energy';
 import { formatTemp } from '../../utils/format';
+import { co2Level } from '../../utils/airQuality';
 
 const FADE_MS = 600;
 const CLOCK_MS = 15 * 1000;
@@ -133,7 +136,11 @@ export default function StandbyScreen({ active, onWake, nightStart = 22, nightEn
   const previousFocusRef = useRef(null);
 
   const devices = useOrionStore((s) => s.devices);
-  const netatmoIndoor = useOrionStore((s) => s.netatmo.indoorTemp);
+  const netatmoIndoorRaw = useOrionStore((s) => s.netatmo.indoorTemp);
+  const air = useAirData();
+  const netatmoIndoor = air.data?.indoorTemp ?? netatmoIndoorRaw;
+  const airCo2 = air.data?.co2;
+  const co2Info = co2Level(airCo2);
   const weatherData = useWeatherStore((s) => s.data);
   const syncWeather = useWeatherStore((s) => s.syncWeather);
   const schedules = useScheduleStore((s) => s.schedules);
@@ -276,7 +283,7 @@ export default function StandbyScreen({ active, onWake, nightStart = 22, nightEn
 
   const dateLabel = DATE_FORMAT.format(now);
   const dateDisplay = dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1);
-  const showMeasures = weatherTemp != null || hours.length > 0 || netatmoIndoor != null;
+  const showMeasures = weatherTemp != null || hours.length > 0 || netatmoIndoor != null || airCo2 != null;
 
   if (!mounted) return null;
 
@@ -424,7 +431,9 @@ export default function StandbyScreen({ active, onWake, nightStart = 22, nightEn
             </div>
           )}
 
-          {(weatherTemp != null || hours.length > 0) && netatmoIndoor != null && <Separator />}
+          {(weatherTemp != null || hours.length > 0) && (netatmoIndoor != null || airCo2 != null) && (
+            <Separator />
+          )}
 
           {netatmoIndoor != null && (
             <div className="flex items-center gap-3">
@@ -439,6 +448,31 @@ export default function StandbyScreen({ active, onWake, nightStart = 22, nightEn
                   {formatTemp(netatmoIndoor)}
                 </p>
                 <p className="mt-1.5 text-[14px] text-[#a49fc0]">Intérieur</p>
+              </div>
+            </div>
+          )}
+
+          {netatmoIndoor != null && airCo2 != null && <Separator />}
+
+          {airCo2 != null && (
+            <div className="flex items-center gap-3">
+              <Wind
+                size={30}
+                strokeWidth={1.7}
+                aria-hidden="true"
+                className="text-[#7dd3fc]"
+              />
+              <div>
+                <p className="text-[30px] font-medium leading-none tabular-nums">
+                  {Math.round(airCo2)}
+                  <span className="ml-1 text-[14px] text-[#a49fc0]">ppm</span>
+                </p>
+                <p
+                  className="mt-1.5 text-[14px]"
+                  style={{ color: co2Info?.color ?? '#a49fc0' }}
+                >
+                  {co2Info?.label ?? 'CO₂'}
+                </p>
               </div>
             </div>
           )}

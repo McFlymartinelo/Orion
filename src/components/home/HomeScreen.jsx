@@ -5,6 +5,8 @@ import FloorPlan3DBoundary from '../FloorPlan3DBoundary';
 import RenduView from '../RenduView';
 import DeviceOverlay from '../DeviceOverlay';
 import HomeHeaderSummary from './HomeHeaderSummary';
+import AirStrip from './AirStrip';
+import AirAlertBanner from './AirAlertBanner';
 import SceneBar from './SceneBar';
 import RenduHotspots from './RenduHotspots';
 import RoomTiles from './RoomTiles';
@@ -168,10 +170,12 @@ export default function HomeScreen() {
   if (isPhone) {
     return (
       <div className="orion-home relative flex h-full min-h-0 w-full flex-col overflow-hidden text-text">
+        <AirAlertBanner />
         <HomeHeaderSummary variant="compact" />
 
         <div className="orion-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pb-4">
           <MobileStats />
+          <AirStrip variant="phone" />
 
           <div className="px-4">
             <button
@@ -226,7 +230,11 @@ export default function HomeScreen() {
 
   return (
     <div className="orion-home relative flex h-full min-h-0 w-full flex-col overflow-hidden text-text">
-      <HomeHeaderSummary />
+      <AirAlertBanner />
+      <div className="orion-home-top flex shrink-0 flex-col">
+        <HomeHeaderSummary />
+        <AirStrip />
+      </div>
       <SceneBar />
 
       <div className="orion-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4 lg:flex-row lg:overflow-hidden">

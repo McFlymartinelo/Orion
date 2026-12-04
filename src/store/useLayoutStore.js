@@ -13,7 +13,7 @@ const WIDE_VIEWPORT = typeof window !== 'undefined' && window.innerWidth >= 1600
 export const DEFAULT_HERO_FRAC = WIDE_VIEWPORT ? 0.34 : 0.28;
 const DEFAULT_WIDGETS = WIDE_VIEWPORT ? DEFAULT_WIDGETS_WIDE : DEFAULT_WIDGETS_COMPACT;
 export const DEFAULT_THEME = 'mockup';
-export const PAGES = ['home', 'rooms', 'energy'];
+export const PAGES = ['home', 'rooms', 'air', 'energy'];
 export const HOME_MODES = [
   { id: 'simple', label: 'Simplifié', description: 'Résumé, scènes et rendu' },
   { id: 'widgets', label: 'Widgets personnalisables', description: 'Grille de widgets' },
@@ -72,7 +72,10 @@ const useLayoutStore = create(
       standbyKeepAwake: false,
       standbyNightStart: 22,
       standbyNightEnd: 7,
-      // Page affichée ('home' | 'rooms' | 'energy') : volontairement hors persistance, on démarre sur la maison.
+      // Alertes air (CO₂, humidité, température basse) : pastille sur l'onglet
+      // et notification discrète sur l'accueil. Persisté avec la disposition.
+      airAlertsEnabled: true,
+      // Page affichée ('home' | 'rooms' | 'air' | 'energy') : volontairement hors persistance, on démarre sur la maison.
       page: INITIAL_PIECE ? 'rooms' : 'home',
       // Pièce sélectionnée sur la page « Pièces » (hors persistance, comme la page).
       selectedRoomId: INITIAL_PIECE || 'sejour',
@@ -89,6 +92,7 @@ const useLayoutStore = create(
         set({ standbyNightStart: clamp(Math.round(Number(hour) || 0), 0, 23) }),
       setStandbyNightEnd: (hour) =>
         set({ standbyNightEnd: clamp(Math.round(Number(hour) || 0), 0, 23) }),
+      setAirAlertsEnabled: (enabled) => set({ airAlertsEnabled: Boolean(enabled) }),
       setSelectedRoomId: (selectedRoomId) => set({ selectedRoomId }),
       addWidget: (widget) => set((s) => ({ widgets: [...s.widgets, widget] })),
       removeWidget: (id) => set((s) => ({ widgets: s.widgets.filter((w) => w.id !== id) })),
@@ -134,6 +138,7 @@ const useLayoutStore = create(
         standbyKeepAwake: s.standbyKeepAwake,
         standbyNightStart: s.standbyNightStart,
         standbyNightEnd: s.standbyNightEnd,
+        airAlertsEnabled: s.airAlertsEnabled,
       }),
       merge: (persisted, current) => {
         const widgets = Array.isArray(persisted?.widgets)
@@ -167,6 +172,10 @@ const useLayoutStore = create(
           standbyNightEnd: Number.isInteger(persisted?.standbyNightEnd)
             ? clamp(persisted.standbyNightEnd, 0, 23)
             : current.standbyNightEnd,
+          airAlertsEnabled:
+            typeof persisted?.airAlertsEnabled === 'boolean'
+              ? persisted.airAlertsEnabled
+              : current.airAlertsEnabled,
         };
       },
     }

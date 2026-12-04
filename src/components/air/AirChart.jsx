@@ -1,0 +1,425 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { formatPctFr, formatTempFr } from '../../utils/airQuality';
+
+const PAD = { top: 12, right: 10, bottom: 22, left: 38 };
+const RANGE_MS = { '24h': 24 * 3_600_000, '7d': 7 * 24 * 3_600_000 };
+const GAP_MS = { '24h': 75 * 60_000, '7d': 6 * 3_600_000 };
+const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' });
+
+const toNumber = (value) => {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+function useElementSize(ref) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    const update = () => {
+      setSize({ width: element.clientWidth, height: element.clientHeight });
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return size;
+}
+
+function formatValue(metric, value) {
+  if (value == null) return '—';
+  if (metric === 'indoorTemp' || metric === 'outdoorTemp') return formatTempFr(value);
+  if (metric === 'indoorHumidity') return formatPctFr(value);
+  return `${Math.round(value)}\u00A0ppm`;
+}
+
+function formatTick(metric, value) {
+  if (value == null) return '';
+  if (metric === 'indoorTemp' || metric === 'outdoorTemp') {
+    return Number(value).toFixed(1).replace('.', ',');
+  }
+  return String(Math.round(value));
+}
+
+function domainFor(metric, values) {
+  const finite = values.filter((value) => value != null);
+  if (metric === 'co2') {
+    const max = finite.length ? Math.max(...finite) : 1000;
+    return { min: 400, max: Math.max(1000, Math.ceil((max + 100) / 100) * 100) };
+  }
+  if (metric === 'indoorHumidity') {
+    const min = finite.length ? Math.min(20, ...finite) : 20;
+    const max = finite.length ? Math.max(80, ...finite) : 80;
+    return { min: Math.floor(min / 10) * 10, max: Math.ceil(max / 10) * 10 };
+  }
+  if (!finite.length) return { min: 15, max: 25 };
+  const min = Math.min(...finite);
+  const max = Math.max(...finite);
+  if (Math.abs(max - min) < 0.5) return { min: min - 1, max: max + 1 };
+  return { min: min - 1, max: max + 1 };
+}
+
+function segmentsOf(points, gapMs) {
+  const valid = points
+    .map((point) => ({
+      at: typeof point.at === 'number' ? point.at : Date.parse(point.at),
+      value: toNumber(point.value),
+    }))
+    .filter((point) => Number.isFinite(point.at))
+    .sort((a, b) => a.at - b.at);
+
+  const segments = [];
+  let current = [];
+  let previousAt = null;
+  for (const point of valid) {
+    if (point.value == null) {
+      if (current.length) segments.push(current);
+      current = [];
+      previousAt = null;
+      continue;
+    }
+    if (previousAt != null && point.at - previousAt > gapMs && current.length) {
+      segments.push(current);
+      current = [];
+    }
+    current.push(point);
+    previousAt = point.at;
+  }
+  if (current.length) segments.push(current);
+  return segments;
+}
+
+/**
+ * Graphique SVG fait main (aucune dépendance) : courbes, seuils, bande de
+ * confort, légende et valeur au toucher. Les trous de mesure interrompent la
+ * courbe au lieu de la relier.
+ * @param {{
+ *   series: Array<{id: string, label: string, color: string, points: Array}>,
+ *   metric: 'indoorTemp'|'outdoorTemp'|'co2'|'indoorHumidity',
+ *   range: '24h'|'7d',
+ *   status?: 'idle'|'loading'|'ready'|'error',
+ *   error?: string|null
+ * }} props
+ */
+export default function AirChart({ series = [], metric, range = '24h', status = 'ready', error = null }) {
+  const wrapRef = useRef(null);
+  const svgRef = useRef(null);
+  const size = useElementSize(wrapRef);
+  const [activeAt, setActiveAt] = useState(null);
+  const width = Math.max(260, size.width || 600);
+  const height = Math.max(120, size.height || 220);
+  const now = Date.now();
+  const rangeMs = RANGE_MS[range] ?? RANGE_MS['24h'];
+  const t0 = now - rangeMs;
+  const t1 = now;
+  const gapMs = GAP_MS[range] ?? GAP_MS['24h'];
+
+  const prepared = useMemo(
+    () =>
+      series.map((item) => ({
+        ...item,
+        segments: segmentsOf(item.points ?? [], gapMs),
+      })),
+    [series, gapMs]
+  );
+
+  const allValues = useMemo(
+    () =>
+      series.flatMap((item) =>
+        (item.points ?? []).map((point) => toNumber(point.value)).filter((value) => value != null)
+      ),
+    [series]
+  );
+  const domain = useMemo(() => domainFor(metric, allValues), [metric, allValues]);
+
+  const plotW = Math.max(1, width - PAD.left - PAD.right);
+  const plotH = Math.max(1, height - PAD.top - PAD.bottom);
+  const xOf = (at) => PAD.left + Math.min(1, Math.max(0, (at - t0) / (t1 - t0))) * plotW;
+  const yOf = (value) =>
+    PAD.top + (1 - (value - domain.min) / Math.max(0.0001, domain.max - domain.min)) * plotH;
+
+  const hasPoints = allValues.length > 0;
+
+  const xLabels = useMemo(() => {
+    if (range === '7d') {
+      return [0, 1 / 3, 2 / 3, 1].map((fraction) =>
+        fraction === 1
+          ? 'Maint.'
+          : WEEKDAY.format(new Date(t0 + fraction * rangeMs)).replace('.', '')
+      );
+    }
+    return ['0\u00A0h', '8\u00A0h', '16\u00A0h', 'Maintenant'];
+  }, [range, t0, rangeMs]);
+
+  const activeValues = useMemo(() => {
+    if (activeAt == null) return null;
+    return prepared
+      .map((item) => {
+        let best = null;
+        let bestGap = Infinity;
+        for (const segment of item.segments) {
+          for (const point of segment) {
+            const gap = Math.abs(point.at - activeAt);
+            if (gap < bestGap) {
+              bestGap = gap;
+              best = point;
+            }
+          }
+        }
+        if (!best || bestGap > 3 * gapMs) return null;
+        return { ...item, value: best.value, at: best.at };
+      })
+      .filter(Boolean);
+  }, [activeAt, prepared, gapMs]);
+
+  const handlePointer = (event) => {
+    const element = svgRef.current;
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left - PAD.left) / plotW));
+    setActiveAt(t0 + ratio * (t1 - t0));
+  };
+
+  const activeX = activeAt != null ? xOf(activeAt) : null;
+  const bubbleWidth = 112;
+  const bubbleX =
+    activeX == null ? 0 : activeX + 8 + bubbleWidth > width - 4 ? activeX - bubbleWidth - 8 : activeX + 8;
+  const bubbleHeight = activeValues ? activeValues.length * 14 + 10 : 0;
+
+  return (
+    <div ref={wrapRef} className="flex h-full min-h-0 w-full flex-col">
+      <div className="relative min-h-0 flex-1">
+        <svg
+          ref={svgRef}
+          width="100%"
+          height="100%"
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label={`Graphique ${metric} sur ${range === '7d' ? '7 jours' : '24 heures'}`}
+          className="block touch-pan-y select-none"
+          onPointerDown={handlePointer}
+          onPointerMove={handlePointer}
+          onPointerLeave={(event) => {
+            if (event.pointerType !== 'touch') setActiveAt(null);
+          }}
+        >
+          {/* Bande de confort 40–60 % (humidité). */}
+          {metric === 'indoorHumidity' && (
+            <rect
+              x={PAD.left}
+              y={yOf(60)}
+              width={plotW}
+              height={Math.max(1, yOf(40) - yOf(60))}
+              fill="#4ade80"
+              opacity="0.12"
+            />
+          )}
+
+          {/* Grille horizontale discrète. */}
+          {[0, 0.5, 1].map((fraction) => {
+            const value = domain.min + (domain.max - domain.min) * fraction;
+            const y = yOf(value);
+            return (
+              <g key={fraction}>
+                <line
+                  x1={PAD.left}
+                  x2={width - PAD.right}
+                  y1={y}
+                  y2={y}
+                  stroke="#2a2547"
+                  strokeWidth="1"
+                />
+                <text
+                  x={PAD.left - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  fontSize="9"
+                  fill="#a49fc0"
+                >
+                  {formatTick(metric, value)}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Seuils CO₂. */}
+          {metric === 'co2' && (
+            <>
+              <line
+                x1={PAD.left}
+                x2={width - PAD.right}
+                y1={yOf(800)}
+                y2={yOf(800)}
+                stroke="#facc15"
+                strokeDasharray="4 4"
+                strokeWidth="1"
+                opacity="0.8"
+              />
+              <text x={width - PAD.right} y={yOf(800) - 4} textAnchor="end" fontSize="8" fill="#facc15">
+                800 ppm
+              </text>
+              <line
+                x1={PAD.left}
+                x2={width - PAD.right}
+                y1={yOf(1000)}
+                y2={yOf(1000)}
+                stroke="#fb923c"
+                strokeDasharray="4 4"
+                strokeWidth="1"
+                opacity="0.85"
+              />
+              <text x={width - PAD.right} y={yOf(1000) - 4} textAnchor="end" fontSize="8" fill="#fb923c">
+                1 000 ppm
+              </text>
+            </>
+          )}
+
+          {/* Courbes, interrompues sur les trous de mesure. */}
+          {prepared.map((item) =>
+            item.segments.map((segment, index) => {
+              if (segment.length === 1) {
+                return (
+                  <circle
+                    key={`${item.id}-${index}`}
+                    cx={xOf(segment[0].at)}
+                    cy={yOf(segment[0].value)}
+                    r="2"
+                    fill={item.color}
+                  />
+                );
+              }
+              const path = segment
+                .map((point, pointIndex) => {
+                  const command = pointIndex === 0 ? 'M' : 'L';
+                  return `${command}${xOf(point.at).toFixed(1)} ${yOf(point.value).toFixed(1)}`;
+                })
+                .join(' ');
+              return (
+                <path
+                  key={`${item.id}-${index}`}
+                  d={path}
+                  fill="none"
+                  stroke={item.color}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              );
+            })
+          )}
+
+          {/* Repère tactile. */}
+          {activeX != null && (
+            <>
+              <line
+                x1={activeX}
+                x2={activeX}
+                y1={PAD.top}
+                y2={height - PAD.bottom}
+                stroke="#ece9f6"
+                strokeDasharray="3 3"
+                strokeWidth="1"
+                opacity="0.55"
+              />
+              {activeValues?.map((item) => (
+                <circle
+                  key={item.id}
+                  cx={xOf(item.at)}
+                  cy={yOf(item.value)}
+                  r="3"
+                  fill={item.color}
+                  stroke="#17142b"
+                  strokeWidth="2"
+                />
+              ))}
+              {activeValues && activeValues.length > 0 && (
+                <g>
+                  <rect
+                    x={bubbleX}
+                    y={PAD.top}
+                    width={bubbleWidth}
+                    height={bubbleHeight}
+                    rx="7"
+                    fill="#17142b"
+                    stroke="#2a2547"
+                  />
+                  {activeValues.map((item, index) => (
+                    <text
+                      key={item.id}
+                      x={bubbleX + 8}
+                      y={PAD.top + 15 + index * 14}
+                      fontSize="10"
+                      fill="#ece9f6"
+                    >
+                      {item.label} · {formatValue(metric, item.value)}
+                    </text>
+                  ))}
+                </g>
+              )}
+            </>
+          )}
+
+          {/* Axe X : quatre repères. */}
+          {xLabels.map((label, index) => {
+            const x = PAD.left + (plotW * index) / 3;
+            return (
+              <text
+                key={label + index}
+                x={x}
+                y={height - 5}
+                textAnchor={index === 0 ? 'start' : index === 3 ? 'end' : 'middle'}
+                fontSize="9"
+                fill="#a49fc0"
+              >
+                {label}
+              </text>
+            );
+          })}
+
+          {/* Axe Y. */}
+          <line
+            x1={PAD.left}
+            x2={PAD.left}
+            y1={PAD.top}
+            y2={height - PAD.bottom}
+            stroke="#2a2547"
+            strokeWidth="1"
+          />
+        </svg>
+
+        {(!hasPoints || status === 'loading' || status === 'error') && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <p className="rounded-full border border-border bg-surface/90 px-3 py-1.5 text-[11px] text-muted">
+              {status === 'loading'
+                ? 'Chargement de l’historique…'
+                : status === 'error'
+                  ? error || 'Historique indisponible'
+                  : 'Pas encore assez de mesures'}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-1 flex min-h-4 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] text-muted-2">
+        {series.map((item) => (
+          <span key={item.id} className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-3 rounded-full"
+              style={{ background: item.color }}
+            />
+            {item.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

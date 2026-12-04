@@ -1,4 +1,5 @@
 import useOrionStore from '../../../store/useOrionStore';
+import { trendArrow } from '../../../utils/airQuality';
 import { clampRatio, fmtPct, fmtTemp } from './bodyUtils';
 
 /**
@@ -41,8 +42,7 @@ export default function RoomTempBody({ widget, bh }) {
       <div className="flex min-w-0 items-end gap-2">
         <p className="orion-watts font-display text-xl font-bold leading-6 tabular-nums text-white">
           {fmtTemp(temp)}
-          {netatmo.tempTrend === 'up' && <span className="ml-1 text-[10px] text-amber-300">↑</span>}
-          {netatmo.tempTrend === 'down' && <span className="ml-1 text-[10px] text-sky-300">↓</span>}
+          <span className="ml-1 text-[10px] text-amber-300">{trendArrow(netatmo.tempTrend)}</span>
         </p>
         <div className="min-w-0 pb-0.5">
           <p className={`truncate text-[10px] font-semibold ${tone}`}>{comfort}</p>

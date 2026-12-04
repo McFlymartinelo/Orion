@@ -221,12 +221,12 @@ export default function HomeHeaderSummary({ variant = 'full' }) {
   }
 
   return (
-    <div className="shrink-0 px-4 pb-2 pt-2 lg:pb-1.5 lg:pt-1">
+    <div className="orion-home-title-wrap shrink-0 px-4 pb-2 pt-2 lg:pb-1.5 lg:pt-1">
       <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-text sm:text-[30px]">
         {greeting(now.getHours())} — {statusTitle}
       </h1>
       {segments.length > 0 ? (
-        <p className="mt-1 flex flex-wrap items-center text-[13px] leading-5 text-muted sm:text-[15px]">
+        <p className="orion-home-summary mt-1 flex flex-wrap items-center text-[13px] leading-5 text-muted sm:text-[15px]">
           {segments.map((segment, index) => (
             <Fragment key={segment.key}>
               {index > 0 && (
@@ -239,7 +239,10 @@ export default function HomeHeaderSummary({ variant = 'full' }) {
           ))}
         </p>
       ) : (
-        <div className="mt-2 h-4 w-[min(460px,70%)] rounded-full orion-skeleton" aria-hidden="true" />
+        <div
+          className="orion-home-summary mt-2 h-4 w-[min(460px,70%)] rounded-full orion-skeleton"
+          aria-hidden="true"
+        />
       )}
     </div>
   );

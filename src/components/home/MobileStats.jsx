@@ -1,5 +1,6 @@
 import { Lightbulb, Thermometer, Zap } from 'lucide-react';
 import useOrionStore from '../../store/useOrionStore';
+import useAirData from '../../hooks/useAirData';
 import { estimateConsumption } from '../../data/energy';
 import { LIGHT_DEVICE_TYPES } from '../../data/mockData';
 import { formatTemp } from '../../utils/format';
@@ -25,7 +26,8 @@ function Stat({ icon: Icon, label, value, unit, tone = 'text-text' }) {
  */
 export default function MobileStats() {
   const devices = useOrionStore((s) => s.devices);
-  const indoorTemp = useOrionStore((s) => s.netatmo.indoorTemp);
+  const air = useAirData();
+  const indoorTemp = air.data?.indoorTemp;
 
   const lightsOn = Object.values(devices).filter(
     (device) => LIGHT_DEVICE_TYPES.has(device.type) && device.on
@@ -41,7 +43,11 @@ export default function MobileStats() {
         unit={lightsOn === 1 ? 'allumée' : 'allumées'}
         tone="text-on"
       />
-      <Stat icon={Thermometer} label="Intérieur" value={formatTemp(indoorTemp)} />
+      <Stat
+        icon={Thermometer}
+        label="Intérieur"
+        value={indoorTemp != null ? formatTemp(indoorTemp) : 'Non mesuré'}
+      />
       <Stat
         icon={Zap}
         label="Puissance"

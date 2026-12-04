@@ -589,6 +589,75 @@ html .orion-compact .orion-plan-legend {
     #0d0b1a;
 }
 
+/* Téléphone : quatre pastilles distinctes dans une rangée défilante. */
+.orion-airstrip-phone {
+  gap: 0;
+  border: 0;
+  background: transparent;
+}
+.orion-airstrip-phone .orion-airstrip-cell {
+  min-height: 56px;
+  margin-right: 8px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  background: var(--color-surface);
+}
+.orion-airstrip-phone .orion-airstrip-cell:last-child {
+  margin-right: 0;
+}
+
+/* Tablette murale (hauteur < 760 px) : le bandeau Air remplace le résumé et
+   s'aligne à droite du titre. Il ne coûte donc aucune hauteur supplémentaire. */
+@media (max-height: 760px) and (min-width: 768px) {
+  .orion-home-top {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    padding-right: 16px;
+  }
+  .orion-home-top .orion-home-title-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-right: 0;
+  }
+  .orion-home-top .orion-home-summary {
+    display: none;
+  }
+  .orion-home-top .orion-airstrip {
+    flex: 0 0 clamp(360px, 48vw, 560px);
+    height: 44px;
+    margin: 8px 0 0 auto;
+  }
+  .orion-airstrip .orion-airstrip-label,
+  .orion-airstrip .orion-airstrip-sub {
+    display: none;
+  }
+  .orion-airstrip .orion-airstrip-cell {
+    gap: 6px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .orion-airstrip .orion-airstrip-value {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .orion-airstrip .orion-airstrip-bar {
+    margin-top: 2px;
+  }
+  .orion-airstrip .orion-airstrip-bar > div {
+    height: 3px;
+  }
+  .orion-airstrip .orion-airstrip-bar > span {
+    height: 8px;
+    width: 3px;
+  }
+  .orion-airstrip .orion-airstrip-chevron {
+    width: 28px;
+  }
+}
+
 @keyframes orion-shimmer {
   0% {
     background-position: 200% 0;

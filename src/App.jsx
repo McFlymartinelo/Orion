@@ -3,6 +3,7 @@ import AppHeader from './components/AppHeader';
 import Dashboard from './components/Dashboard';
 import HomeScreen from './components/home/HomeScreen';
 import RoomsPage from './components/RoomsPage';
+import AirPage from './components/AirPage';
 import EnergyPage from './components/EnergyPage';
 import FullscreenPrompt from './components/FullscreenPrompt';
 import StandbyScreen from './components/standby/StandbyScreen';
@@ -133,6 +134,8 @@ export default function App() {
             <HomeScreen />
           ) : page === 'rooms' ? (
             <RoomsPage />
+          ) : page === 'air' ? (
+            <AirPage />
           ) : page === 'energy' ? (
             <EnergyPage />
           ) : (

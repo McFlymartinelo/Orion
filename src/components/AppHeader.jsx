@@ -3,6 +3,8 @@ import { Check, Maximize2, Minimize2, RefreshCw, Settings } from 'lucide-react';
 import useOrionStore from '../store/useOrionStore';
 import useLayoutStore, { HOME_MODES, THEMES } from '../store/useLayoutStore';
 import useWeatherStore from '../store/useWeatherStore';
+import useAirData from '../hooks/useAirData';
+import { triggeredAirAlerts } from '../utils/airAdvice';
 import StandbySettings from './standby/StandbySettings';
 import {
   enterBrowserFullscreen,
@@ -21,6 +23,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
 const NAV = [
   { id: 'home', label: 'Maison' },
   { id: 'rooms', label: 'Pièces' },
+  { id: 'air', label: 'Air' },
   { id: 'energy', label: 'Énergie' },
   { id: 'network', label: 'Réseau' },
 ];
@@ -53,7 +56,7 @@ function StatusDot({ state }) {
   return <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone}`} aria-hidden="true" />;
 }
 
-function NavSegmented({ page, onNavigate, className = '' }) {
+function NavSegmented({ page, onNavigate, className = '', airAlert = false }) {
   return (
     <nav
       aria-label="Pages"
@@ -67,13 +70,20 @@ function NavSegmented({ page, onNavigate, className = '' }) {
             type="button"
             onClick={() => onNavigate(tab)}
             aria-current={active ? 'page' : undefined}
-            className={`min-w-0 flex-1 rounded-[10px] px-2.5 text-[12px] font-medium transition-colors duration-150 sm:px-3.5 ${
+            aria-label={tab.id === 'air' && airAlert ? 'Air, alerte en cours' : undefined}
+            className={`relative min-w-0 flex-1 rounded-[10px] px-2.5 text-[12px] font-medium transition-colors duration-150 sm:px-3.5 ${
               active
                 ? 'bg-accent text-white shadow-[0_0_16px_rgba(124,92,255,0.45)]'
                 : 'text-muted hover:bg-surface-2 hover:text-text'
             }`}
           >
             <span className="whitespace-nowrap">{tab.label}</span>
+            {tab.id === 'air' && airAlert && (
+              <span
+                aria-hidden="true"
+                className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#f5b453] shadow-[0_0_8px_#f5b453]"
+              />
+            )}
           </button>
         );
       })}
@@ -102,6 +112,9 @@ export default function AppHeader() {
   const setHomeMode = useLayoutStore((s) => s.setHomeMode);
   const theme = useLayoutStore((s) => s.theme);
   const setTheme = useLayoutStore((s) => s.setTheme);
+  const airAlertsEnabled = useLayoutStore((s) => s.airAlertsEnabled);
+  const air = useAirData();
+  const airAlert = airAlertsEnabled && triggeredAirAlerts(air.data).length > 0;
   const weatherStatus = useWeatherStore((s) => s.status);
   const weatherError = useWeatherStore((s) => s.error);
   const syncWeather = useWeatherStore((s) => s.syncWeather);
@@ -257,6 +270,7 @@ export default function AppHeader() {
         <NavSegmented
           page={popover === 'network' ? 'network' : page}
           onNavigate={navigate}
+          airAlert={airAlert}
           className="order-2 w-full lg:order-2 lg:w-auto"
         />
       </div>

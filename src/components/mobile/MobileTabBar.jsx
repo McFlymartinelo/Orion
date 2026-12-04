@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Check, Home, LayoutGrid, Settings, X, Zap } from 'lucide-react';
+import { Check, Home, LayoutGrid, Settings, Wind, X, Zap } from 'lucide-react';
 import useLayoutStore, { HOME_MODES, THEMES } from '../../store/useLayoutStore';
+import useAirData from '../../hooks/useAirData';
+import { triggeredAirAlerts } from '../../utils/airAdvice';
 import StandbySettings from '../standby/StandbySettings';
 
 const TABS = [
   { id: 'home', label: 'Maison', icon: Home },
   { id: 'rooms', label: 'Pièces', icon: LayoutGrid },
+  { id: 'air', label: 'Air', icon: Wind },
   { id: 'energy', label: 'Énergie', icon: Zap },
 ];
 
@@ -20,6 +23,9 @@ export default function MobileTabBar() {
   const setHomeMode = useLayoutStore((s) => s.setHomeMode);
   const theme = useLayoutStore((s) => s.theme);
   const setTheme = useLayoutStore((s) => s.setTheme);
+  const airAlertsEnabled = useLayoutStore((s) => s.airAlertsEnabled);
+  const air = useAirData();
+  const airAlert = airAlertsEnabled && triggeredAirAlerts(air.data).length > 0;
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
@@ -37,7 +43,7 @@ export default function MobileTabBar() {
         aria-label="Navigation principale"
         className="relative z-50 shrink-0 border-t border-border bg-[#0d0b1a]/95 backdrop-blur-md"
       >
-        <div className="grid grid-cols-4 px-1 pb-[calc(4px+var(--safe-bottom))] pt-1">
+        <div className="grid grid-cols-5 px-1 pb-[calc(4px+var(--safe-bottom))] pt-1">
           {TABS.map(({ id, label, icon: Icon }) => {
             const active = page === id;
             return (
@@ -46,12 +52,19 @@ export default function MobileTabBar() {
                 type="button"
                 onClick={() => setPage(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-field text-[11px] font-medium transition-colors ${
+                aria-label={id === 'air' && airAlert ? 'Air, alerte en cours' : undefined}
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-field text-[11px] font-medium transition-colors ${
                   active ? 'text-accent-hover' : 'text-muted-2 hover:text-text'
                 }`}
               >
                 <Icon size={22} strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
                 <span>{label}</span>
+                {id === 'air' && airAlert && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-3 top-2 h-1.5 w-1.5 rounded-full bg-[#f5b453] shadow-[0_0_8px_#f5b453]"
+                  />
+                )}
               </button>
             );
           })}

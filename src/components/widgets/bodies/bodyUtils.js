@@ -1,4 +1,19 @@
 import { formatTemp } from '../../../utils/format';
+import { co2Level, formatPctFr } from '../../../utils/airQuality';
+
+const CO2_TONES = {
+  good: 'text-emerald-300',
+  fair: 'text-amber-300',
+  poor: 'text-orange-300',
+  bad: 'text-rose-300',
+};
+
+const CO2_ADVICE = {
+  good: 'Air frais',
+  fair: 'Air correct',
+  poor: 'Aérer la pièce',
+  bad: 'Aérer maintenant',
+};
 
 /**
  * Température formatée (point décimal → virgule française).
@@ -12,7 +27,8 @@ export const fmtTemp = (value) => formatTemp(value);
  * @param {number|null|undefined} value
  * @returns {string}
  */
-export const fmtPct = (value) => (value != null ? `${Math.round(value)}%` : '--');
+export const fmtPct = (value) =>
+  value != null && Number.isFinite(Number(value)) ? formatPctFr(value) : '--';
 
 /**
  * Netatmo ne pousse ses mesures que toutes les ~5–10 min.
@@ -54,10 +70,9 @@ export function feelsLike(tempC, humidityPct) {
  * @returns {{ text: string, tone: string }}
  */
 export function co2Label(ppm) {
-  if (ppm == null) return { text: '—', tone: 'text-slate-400' };
-  if (ppm < 1000) return { text: 'Bon', tone: 'text-emerald-300' };
-  if (ppm < 1500) return { text: 'Moyen', tone: 'text-amber-300' };
-  return { text: 'Élevé', tone: 'text-rose-300' };
+  const level = co2Level(ppm);
+  if (!level) return { text: 'Inconnu', tone: 'text-slate-400' };
+  return { text: level.label, tone: CO2_TONES[level.id] };
 }
 
 /**
@@ -66,13 +81,15 @@ export function co2Label(ppm) {
  * @returns {{ text: string, tone: string, advice: string }}
  */
 export function airQualityLabel(ppm) {
-  if (ppm == null) {
+  const level = co2Level(ppm);
+  if (!level) {
     return { text: 'Inconnu', tone: 'text-slate-400', advice: 'Capteur indisponible' };
   }
-  if (ppm < 800) return { text: 'Excellent', tone: 'text-emerald-300', advice: 'Air frais' };
-  if (ppm < 1000) return { text: 'Bon', tone: 'text-emerald-300', advice: 'Air correct' };
-  if (ppm < 1500) return { text: 'Moyen', tone: 'text-amber-300', advice: 'Aérer la pièce' };
-  return { text: 'Élevé', tone: 'text-rose-300', advice: 'Aérer maintenant' };
+  return {
+    text: level.label,
+    tone: CO2_TONES[level.id],
+    advice: CO2_ADVICE[level.id],
+  };
 }
 
 /**

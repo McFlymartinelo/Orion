@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Power, Sparkles } from 'lucide-react';
 import useOrionStore from '../store/useOrionStore';
 import useLayoutStore from '../store/useLayoutStore';
+import useAirData from '../hooks/useAirData';
 import { DEVICE_TYPES, LIGHT_DEVICE_TYPES } from '../data/mockData';
 import { formatTemp } from '../utils/format';
+import { co2Level } from '../utils/airQuality';
 import { useIsMobile } from '../hooks/useMediaQuery';
 import RoomNav from './rooms/RoomNav';
 import LightCard from './rooms/LightCard';
@@ -15,13 +17,6 @@ import RoomTvCard from './rooms/RoomTvCard';
 
 const EMPTY = [];
 const LIGHT_TYPES = LIGHT_DEVICE_TYPES;
-
-function co2Quality(ppm) {
-  if (ppm < 800) return 'air bon';
-  if (ppm < 1000) return 'air correct';
-  if (ppm < 1500) return 'air moyen';
-  return 'air élevé';
-}
 
 function surfaceLabel(surface) {
   return `${Number(surface).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}\u00A0m²`;
@@ -37,6 +32,7 @@ export default function RoomsPage() {
   const rooms = useOrionStore((s) => s.rooms);
   const scenes = useOrionStore((s) => s.scenes);
   const netatmo = useOrionStore((s) => s.netatmo);
+  const air = useAirData();
   const activeScene = useOrionStore((s) => s.activeScene);
   const applyScene = useOrionStore((s) => s.applyScene);
   const setRoomLights = useOrionStore((s) => s.setRoomLights);
@@ -98,14 +94,13 @@ export default function RoomsPage() {
         : `${lightOn} lumière${lightOn > 1 ? 's' : ''} allumée${lightOn > 1 ? 's' : ''} sur ${lightTotal}`;
 
   const roomTemp =
-    room.id === 'sejour' ? netatmo.indoorTemp : climate?.currentTemp ?? null;
-  const context = [
+    room.id === 'sejour' ? air.data?.indoorTemp ?? netatmo.indoorTemp : climate?.currentTemp ?? null;
+  const co2Info =
+    room.id === 'sejour' && air.data?.co2 != null ? co2Level(air.data.co2) : null;
+  const contextParts = [
     surfaceLabel(room.surface),
     lightSummary,
     roomTemp != null ? formatTemp(roomTemp) : null,
-    room.id === 'sejour' && netatmo.co2 != null
-      ? `CO₂ ${Math.round(netatmo.co2)}\u00A0ppm (${co2Quality(netatmo.co2)})`
-      : null,
   ].filter(Boolean);
 
   // Lien profond : la pièce (et éventuellement la lampe) peut venir de l'URL.
@@ -222,7 +217,28 @@ export default function RoomsPage() {
               <h1 className="text-[30px] font-semibold leading-9 tracking-[-0.02em] text-text">
                 {room.name}
               </h1>
-              <p className="mt-1 text-[12px] leading-5 text-muted">{context.join(' · ')}</p>
+              <p className="mt-1 text-[12px] leading-5 text-muted">
+                {contextParts.map((part, index) => (
+                  <Fragment key={part + index}>
+                    {index > 0 && ' · '}
+                    {part}
+                  </Fragment>
+                ))}
+                {co2Info && (
+                  <>
+                    {contextParts.length > 0 && ' · '}
+                    <button
+                      type="button"
+                      onClick={() => setPage('air')}
+                      aria-label={`CO₂ ${Math.round(air.data.co2)}\u00A0ppm, ${co2Info.label.toLowerCase()} : voir la page Air`}
+                      className="-my-3 inline-flex min-h-11 items-center rounded-field px-1 text-accent-hover underline decoration-accent-hover/40 underline-offset-2 transition-colors hover:text-text"
+                    >
+                      CO₂ {Math.round(air.data.co2)}
+                      {'\u00A0'}ppm ({co2Info.label.toLowerCase()})
+                    </button>
+                  </>
+                )}
+              </p>
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
