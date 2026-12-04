@@ -19,6 +19,7 @@ dist-ssr
 server/.netatmo-token.json
 server/.midea-token.json
 server/.alexa-cookie.json
+server/.philips-tv-token.json
 server/.energy-samples.json
 
 # Editor directories and files

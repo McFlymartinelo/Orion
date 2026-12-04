@@ -175,6 +175,17 @@ body {
   animation: orion-sheet-up 0.22s ease-out;
 }
 
+/* Télécommande TV : feuille qui monte sur téléphone, glisse depuis la droite
+   sur tablette/PC. */
+.orion-tv-panel {
+  animation: orion-sheet-up 0.22s ease-out;
+}
+@media (min-width: 640px) {
+  .orion-tv-panel {
+    animation: orion-slide-in 0.22s ease-out;
+  }
+}
+
 canvas {
   display: block;
   touch-action: none;

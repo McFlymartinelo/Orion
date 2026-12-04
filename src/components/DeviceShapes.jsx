@@ -211,20 +211,40 @@ export function ClimBadge({ device, selected }) {
   );
 }
 
-function TvFixture({ fixture }) {
+/** Écran de TV pilotable (remplace l'ancien mobilier statique). */
+export function TvScreen({ device, selected }) {
+  const on = Boolean(device.on);
+  const color = device.color || '#38bdf8';
   return (
-    <g transform={`translate(${fixture.x}, ${fixture.y})`}>
+    <g style={glowStyle(on, color, 0.9)}>
+      {selected && (
+        <rect
+          x={-44}
+          y={-14}
+          width={88}
+          height={28}
+          rx={5}
+          fill="none"
+          stroke="#38bdf8"
+          strokeWidth={2}
+          strokeDasharray="4 3"
+          className="orion-pulse"
+        />
+      )}
+      {/* Zone tactile élargie (le cadre est fin sur le plan). */}
+      <rect x={-44} y={-16} width={88} height={32} fill="transparent" />
       <rect
-        x={-fixture.w / 2}
-        y={-fixture.h / 2}
-        width={fixture.w}
-        height={fixture.h}
+        x={-40}
+        y={-9}
+        width={80}
+        height={18}
         rx={3}
         fill="#0b0d12"
-        stroke="rgba(148,163,184,0.4)"
+        stroke={on ? color : 'rgba(148,163,184,0.4)'}
         strokeWidth={1.5}
       />
-      <rect x={-fixture.w / 2 + 4} y={-fixture.h / 2 + 4} width={fixture.w - 8} height={fixture.h - 10} fill="#1e293b" />
+      <rect x={-36} y={-5} width={72} height={10} fill={on ? '#0f2b45' : '#1e293b'} />
+      {on && <rect x={-36} y={2} width={72} height={3} fill="rgba(56,189,248,0.35)" />}
     </g>
   );
 }
@@ -359,7 +379,6 @@ function ToiletFixture({ fixture }) {
 }
 
 const FIXTURE_COMPONENTS = {
-  tv: TvFixture,
   kitchen: KitchenFixture,
   bathtub: BathtubFixture,
   sink: SinkFixture,
@@ -412,6 +431,9 @@ export function DeviceIcon({ device, selected }) {
       break;
     case DEVICE_TYPES.CLIM_MOBILE:
       icon = <ClimBadge device={shaped} selected={selected} />;
+      break;
+    case DEVICE_TYPES.TV:
+      icon = <TvScreen device={shaped} selected={selected} />;
       break;
     default:
       return null;

@@ -5,23 +5,24 @@ import ClimateControlWidget from './ClimateControlWidget';
 import PlugControlWidget from './PlugControlWidget';
 import LightControlWidget from './LightControlWidget';
 import AssistantWidget from './AssistantWidget';
+import TvControlWidget from './TvControlWidget';
 
 function DeviceOverlayHeader({ device, onBack }) {
   const roomName = useOrionStore((s) => s.rooms.find((r) => r.id === device.room)?.name);
   return (
-    <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-3">
+    <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
       <button
         type="button"
         onClick={onBack}
-        className="flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 text-slate-100 transition hover:bg-white/10 active:scale-95"
+        className="flex h-11 items-center gap-2 rounded-full border border-border bg-surface-2 px-3.5 text-text transition hover:bg-[#2a2547] active:scale-95"
         aria-label="Retour"
       >
         <ArrowLeft size={18} />
         <span className="text-sm font-medium">Retour</span>
       </button>
       <div className="min-w-0">
-        <p className="text-[11px] uppercase tracking-wider text-slate-500">{roomName || 'Orion'}</p>
-        <h2 className="truncate text-base font-semibold text-white">{device.name}</h2>
+        <p className="text-[11px] text-muted-2">{roomName || 'Orion'}</p>
+        <h2 className="truncate text-base font-semibold text-text">{device.name}</h2>
       </div>
     </div>
   );
@@ -40,9 +41,11 @@ function deviceWidget(device) {
       return <LightControlWidget deviceId={device.id} />;
     case DEVICE_TYPES.ALEXA:
       return <AssistantWidget deviceId={device.id} />;
+    case DEVICE_TYPES.TV:
+      return <TvControlWidget deviceId={device.id} />;
     default:
       return (
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-slate-400">
+        <div className="rounded-card border border-border bg-surface p-5 text-sm text-muted">
           Pas de contrôle pour cet équipement.
         </div>
       );
@@ -59,10 +62,21 @@ export default function DeviceOverlay() {
   const clearSelection = useOrionStore((s) => s.clearSelection);
   if (!device) return null;
 
+  // La télécommande TV est une feuille latérale sur tablette/PC et une feuille
+  // qui monte du bas sur téléphone (les autres équipements gardent le panneau
+  // plein écran existant).
+  const isTv = device.type === DEVICE_TYPES.TV;
+
   return (
-    <div className="orion-slide-in absolute inset-y-0 right-0 z-40 flex w-full flex-col border-l border-white/10 bg-[var(--orion-overlay)] max-lg:fixed max-lg:z-50 lg:w-1/2">
+    <div
+      className={`orion-slide-in absolute right-0 z-40 flex w-full flex-col border-l border-white/10 bg-[var(--orion-overlay)] ${
+        isTv
+          ? 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:z-50 max-lg:max-h-[92dvh] max-lg:rounded-t-panel max-lg:border-t max-lg:border-l-0 lg:inset-y-0 lg:w-[560px]'
+          : 'inset-y-0 max-lg:fixed max-lg:z-50 lg:w-1/2'
+      }`}
+    >
       <DeviceOverlayHeader device={device} onBack={clearSelection} />
-      <div className="orion-scroll min-h-0 flex-1 overflow-y-auto p-4">{deviceWidget(device)}</div>
+      <div className="orion-scroll min-h-0 flex-1 overflow-y-auto p-3">{deviceWidget(device)}</div>
     </div>
   );
 }

@@ -137,7 +137,7 @@ export function applyHueLightsToDevices(devices, lights) {
  */
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-const INTEGRATION_KEYS = ['kasaId', 'mideaId', 'hueId', 'yeelightId', 'alexaId'];
+const INTEGRATION_KEYS = ['kasaId', 'mideaId', 'hueId', 'yeelightId', 'alexaId', 'tvId'];
 
 /**
  * Indique si un équipement possède au moins une intégration serveur.

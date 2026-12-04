@@ -29,6 +29,11 @@ function groupInfo(devices, groupe) {
 function toggleGroup(groupe) {
   const state = useOrionStore.getState();
   const appareils = RENDU_GROUPES[groupe].appareils;
+  // La TV n'utilise pas `toggleDevice` (intégration dédiée jointSPACE).
+  if (appareils.length === 1 && state.devices[appareils[0]]?.tvId) {
+    state.toggleTvPower();
+    return;
+  }
   const allumer = !appareils.some((id) => state.devices[id]?.on);
   appareils.forEach((id) => {
     if (Boolean(state.devices[id]?.on) !== allumer) state.toggleDevice(id);
@@ -104,6 +109,7 @@ export default function RenduHotspots() {
         if (!hotspot) return null;
         const { on, brightness, color } = groupInfo(devices, groupe);
         const libelle = groupeData.libelle;
+        const isTv = groupeData.appareils.some((id) => devices[id]?.tvId);
         const tipVisible = tip === groupe;
 
         return (
@@ -129,15 +135,29 @@ export default function RenduHotspots() {
                   }
                 }
               }}
-              aria-label={`${libelle}, ${on ? `allumée à ${Math.round(brightness)}\u00A0%` : 'éteinte'}. Toucher pour ${on ? 'éteindre' : 'allumer'}, appui long pour régler.`}
+              aria-label={
+                isTv
+                  ? `${libelle}, ${on ? 'allumée' : 'éteinte'}. Toucher pour ${on ? 'mettre en veille' : 'allumer'}, appui long pour ouvrir la télécommande.`
+                  : `${libelle}, ${on ? `allumée à ${Math.round(brightness)}\u00A0%` : 'éteinte'}. Toucher pour ${on ? 'éteindre' : 'allumer'}, appui long pour régler.`
+              }
               aria-pressed={on}
-              title={on ? `${libelle} · ${Math.round(brightness)}\u00A0%` : `${libelle} · éteint`}
+              title={
+                isTv
+                  ? `${libelle} · ${on ? 'allumée' : 'éteinte'}`
+                  : on
+                    ? `${libelle} · ${Math.round(brightness)}\u00A0%`
+                    : `${libelle} · éteint`
+              }
               className="group flex h-11 w-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80"
             >
               <span
                 aria-hidden="true"
                 className={`block rounded-full border-2 transition-all duration-200 ${
-                  on ? 'h-5 w-5' : 'h-4 w-4 border-white/70 bg-black/35 group-hover:bg-black/55'
+                  on
+                    ? 'h-5 w-5'
+                    : isTv
+                      ? 'h-4 w-4 border-[#a49fc0] bg-black/35 group-hover:bg-black/55'
+                      : 'h-4 w-4 border-white/70 bg-black/35 group-hover:bg-black/55'
                 }`}
                 style={
                   on
@@ -156,7 +176,7 @@ export default function RenduHotspots() {
                 role="status"
                 className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-field border border-border bg-surface-2/95 px-2.5 py-1.5 text-[11px] font-medium text-text shadow-xl"
               >
-                {libelle} · {on ? `${Math.round(brightness)}\u00A0%` : 'éteint'}
+                {libelle} · {isTv ? (on ? 'allumée' : 'éteinte') : on ? `${Math.round(brightness)}\u00A0%` : 'éteint'}
               </span>
             )}
           </div>

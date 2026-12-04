@@ -11,6 +11,7 @@ import LightTuner from './rooms/LightTuner';
 import RoomClimateCard from './rooms/RoomClimateCard';
 import RoomAlexaCard from './rooms/RoomAlexaCard';
 import RoomPlugsCard from './rooms/RoomPlugsCard';
+import RoomTvCard from './rooms/RoomTvCard';
 
 const EMPTY = [];
 const LIGHT_TYPES = LIGHT_DEVICE_TYPES;
@@ -74,6 +75,7 @@ export default function RoomsPage() {
   );
   const climate = roomDevices.find((device) => device.type === DEVICE_TYPES.CLIM_MOBILE);
   const alexa = roomDevices.find((device) => device.type === DEVICE_TYPES.ALEXA);
+  const tv = roomDevices.find((device) => device.type === DEVICE_TYPES.TV);
   const selectedLamp = lights.find((device) => device.id === selectedLampId) ?? null;
 
   const roomScene = useMemo(() => {
@@ -192,6 +194,7 @@ export default function RoomsPage() {
   };
 
   const equipment = [];
+  if (tv) equipment.push(<RoomTvCard key="tv" device={tv} />);
   if (climate) equipment.push(<RoomClimateCard key="climate" device={climate} />);
   if (alexa) equipment.push(<RoomAlexaCard key="alexa" device={alexa} />);
   if (plugs.length) equipment.push(<RoomPlugsCard key="plugs" devices={plugs} />);

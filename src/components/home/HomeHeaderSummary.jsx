@@ -118,6 +118,7 @@ export default function HomeHeaderSummary({ variant = 'full' }) {
   );
   const estimate = useMemo(() => estimateConsumption(devices), [devices]);
   const clim = devices['clim-mobile'];
+  const tvDevice = devices['tv'];
 
   const outdoorTemp = weatherData?.current?.temp ?? netatmo.outdoorTemp;
   const rainHour = useMemo(() => {
@@ -147,6 +148,9 @@ export default function HomeHeaderSummary({ variant = 'full' }) {
       key: 'clim',
       node: <span>{clim.on ? 'Clim en marche' : 'Clim en veille'}</span>,
     });
+  }
+  if (tvDevice?.on) {
+    segments.push({ key: 'tv', node: <span>TV allumée</span> });
   }
   if (outdoorTemp != null) {
     segments.push({

@@ -58,7 +58,7 @@ Chaque appareil garde sa propre disposition (localStorage).
 - [Lucide React](https://lucide.dev/) pour les icônes
 - Un petit serveur [Express](https://expressjs.com/) (`/server`) faisant office de
   proxy OAuth2 sécurisé vers l'API Netatmo, le bridge Hue, la clim Midea
-  (LAN local), Tuya Cloud et Kasa
+  (LAN local), Tuya Cloud, Kasa, Yeelight, Alexa et la TV Philips (jointSPACE).
 
 ## Démarrage rapide (sans Netatmo)
 
@@ -450,6 +450,78 @@ appareils qu’elle alimente.
 > authentifié) ne sont pas supportés par `tplink-smarthome-api`. Les classiques
 > HS1xx / KP1xx fonctionnent en général sans compte.
 
+## Connexion à la TV Philips (jointSPACE local)
+
+La TV (`65OLED760/12` ou modèle Philips compatible jointSPACE) est pilotée en
+**local**, sans cloud, via l'API jointSPACE v6 (HTTPS `1926`, repli HTTP `1925`).
+Orion expose uniquement `/api/tv/*` ; les identifiants restent côté serveur.
+
+### 1. Activer le réseau et Wake-on-LAN
+
+Dans les réglages de la TV :
+
+- **Accueil → Réglages → Sans fil et réseaux → Wired or Wi-Fi → Switch On with
+  Wi-Fi (WoWLAN) → On** (ou **Switch On with LAN** si la TV est en Ethernet).
+- Si l'option existe : **Réglages → Système → Mode veille → Rapide** (le mode
+  Éco coupe la veille réseau et empêche le réveil).
+
+Sans ces options, la TV s'éteint correctement via Orion mais ne peut pas être
+rallumée à froid. Orion affiche un message explicite si le réveil échoue.
+
+### 2. Appairer la TV (une seule fois)
+
+TV allumée, sur le même LAN que la machine Orion :
+
+```bash
+npm run tv:auth
+```
+
+Le script détecte la TV, déclenche l'affichage d'un **code PIN à 4 chiffres** à
+l'écran, puis enregistre les identifiants dans
+`server/.philips-tv-token.json` (jamais commité ; `ORION_DATA_DIR` en Docker).
+
+Variables optionnelles dans `.env` :
+
+```bash
+# Obligatoire : adresse IP fixe de la TV (bail DHCP réservé conseillé).
+PHILIPS_TV_HOST=192.168.1.50
+# Pour l'allumage à froid (Wake-on-LAN), sinon récupérée via ARP.
+PHILIPS_TV_MAC=aa:bb:cc:dd:ee:ff
+# PHILIPS_TV_PORT=1926
+# PHILIPS_TV_SCHEME=https
+```
+
+Sans `PHILIPS_TV_HOST`, Orion affiche un message explicite : renseigne
+l'adresse IP de la TV dans `.env` (ou via l'appairage, qui la mémorise).
+
+L'appairage peut aussi se faire **depuis Orion** : ouvrir la TV sur le plan →
+« Appairer la TV » → saisir le PIN affiché à l'écran.
+
+En Docker, exécutez l'appairage **dans le conteneur** pour que le fichier
+atterrisse dans le volume `orion-data` :
+
+```bash
+docker compose exec orion node server/philips-tv-auth.js
+```
+
+### 3. Vérifier
+
+```bash
+curl http://localhost:4000/api/tv/status
+curl -X POST http://localhost:4000/api/tv/key -H "Content-Type: application/json" -d "{\"key\":\"VolumeUp\"}"
+curl -X PUT http://localhost:4000/api/tv/power -H "Content-Type: application/json" -d "{\"on\":false}"
+```
+
+Dans Orion, la TV du plan (séjour) devient cliquable et ouvre un panneau de
+contrôle : marche/veille, volume/mute, D-pad, sources, Ambilight (marche/arrêt,
+suivi vidéo ou couleur fixe) et saisie de texte.
+
+> **Limites selon le firmware** : les TV Philips récentes (plateforme Linux /
+> Titan OS) n'exposent pas toujours la liste d'applications ni le changement de
+> source par intent. Orion détecte les capacités annoncées par la TV et masque
+> les sections correspondantes. Les touches, le volume, l'état et l'Ambilight
+> restent disponibles. L'allumage à froid dépend du Wake-on-LAN.
+
 ## Structure du projet
 
 ```
@@ -464,6 +536,8 @@ server/
   get-midea-token.js              Appairage one-shot Midea (npm run midea:auth)
   tuyaClient.js                   Tuya Cloud OpenAPI (HMAC) — clim DrPrepare (secours)
   kasaClient.js                   TP-Link Kasa local (prises)
+  philipsTvClient.js              TV Philips locale (jointSPACE v6, digest + PIN, WoL)
+  philips-tv-auth.js              Appairage one-shot TV (npm run tv:auth)
 
 src/
   App.jsx                        Layout principal (grille 70/30 + header) + polling Netatmo/Tuya/Kasa
@@ -477,8 +551,9 @@ src/
     mideaApi.js                  Client clim Midea (/api/midea)
     tuyaApi.js                   Client clim Tuya (/api/tuya)
     kasaApi.js                   Client prises Kasa (/api/kasa)
+    tvApi.js                     Client TV Philips (/api/tv)
   store/
-    useOrionStore.js             Store Zustand : équipements, Netatmo, Tuya, Kasa, actions
+    useOrionStore.js             Store Zustand : équipements, Netatmo, Tuya, Kasa, TV, actions
     useEnergyStore.js            Historique de puissance (fusion serveur + localStorage)
     useEnergyLayoutStore.js      Disposition persistée des cartes de la page Énergie
   components/
@@ -494,6 +569,7 @@ src/
     energy/                       Corps des cartes Énergie (courbe, prises, historique, pièces)
     LightControlWidget.jsx        Variateur + couleur/Kelvin (Hue, Hue Play, Yeelight)
     AssistantWidget.jsx           Contrôle rapide des assistants Alexa
+    TvControlWidget.jsx           Panneau TV Philips (power, volume, D-pad, Ambilight)
     SceneBar.jsx                  Scènes globales 1-tap (Cinéma, Nuit, Départ, Réveil)
 ```
 

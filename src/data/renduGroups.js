@@ -24,6 +24,15 @@ export const RENDU_GROUPES = {
     hotspot: { x: 69.1, y: 27 },
   },
   ruban_tv: { libelle: 'Ruban TV', appareils: ['yeelight-tv'], hotspot: { x: 74.5, y: 21.9 } },
+  // Écran du séjour : toucher = allumer/veille, appui long = télécommande.
+  // La TV n'a pas de calque Blender dédié (sansCalque) : seules la pastille et
+  // sa couleur comptent, pas une zone lumineuse sur le rendu.
+  tv: {
+    libelle: 'TV',
+    appareils: ['tv'],
+    hotspot: { x: 72.4, y: 25.4 },
+    sansCalque: true,
+  },
   hueplay_tv: {
     libelle: 'Hue Play TV',
     appareils: ['hueplay-tv-gauche', 'hueplay-tv-droite'],

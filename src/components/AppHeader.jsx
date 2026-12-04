@@ -95,6 +95,7 @@ export default function AppHeader() {
   const tuya = useOrionStore((s) => s.tuya);
   const yeelight = useOrionStore((s) => s.yeelight);
   const alexa = useOrionStore((s) => s.alexa);
+  const tv = useOrionStore((s) => s.tv);
   const page = useLayoutStore((s) => s.page);
   const setPage = useLayoutStore((s) => s.setPage);
   const homeMode = useLayoutStore((s) => s.homeMode);
@@ -156,6 +157,7 @@ export default function AppHeader() {
       { id: 'tuya', label: 'Clim Tuya', service: tuya },
       { id: 'yeelight', label: 'Yeelight', service: yeelight },
       { id: 'alexa', label: 'Alexa', service: alexa },
+      { id: 'tv', label: 'TV Philips', service: { connected: tv.available, syncing: tv.syncing, error: tv.error } },
       {
         id: 'weather',
         label: 'Météo',
@@ -166,7 +168,7 @@ export default function AppHeader() {
         },
       },
     ],
-    [netatmo, hue, kasa, midea, tuya, yeelight, alexa, weatherStatus, weatherError]
+    [netatmo, hue, kasa, midea, tuya, yeelight, alexa, tv, weatherStatus, weatherError]
   );
 
   const onlineCount = services.filter((s) => s.service.connected).length;
@@ -205,6 +207,7 @@ export default function AppHeader() {
       store.syncTuyaStatus,
       store.syncYeelightStatus,
       store.syncAlexaStatus,
+      store.syncTvStatus,
     ].forEach((sync) => {
       try {
         sync?.();

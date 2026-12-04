@@ -27,7 +27,7 @@ const brightnessTimers = new Map();
  * @param {Function} set  Setter Zustand.
  * @param {Function} get  Getter Zustand.
  * @returns {Object} Fonctions `syncHue`, `syncClimate`, `syncKasa`,
- *   `syncYeelight`, `syncAlexa` et `scheduleBrightnessSync`.
+ *   `syncYeelight`, `syncAlexa`, `syncTv` et `scheduleBrightnessSync`.
  */
 export function createDeviceSync(set, get) {
   const applyResult = (id, patch) => applyDevicePatch(set, id, patch);
@@ -35,6 +35,20 @@ export function createDeviceSync(set, get) {
   const syncKasaDevice = (device, patch) => syncKasa(device, patch, applyResult);
   const syncYeelightDevice = (device, patch) => syncYeelight(device, patch, applyResult);
   const syncAlexaDevice = (device, patch) => syncAlexa(device, patch, applyResult);
+
+  /**
+   * Applique un patch de scène à la TV Philips : `on`, `volumePercent` et
+   * `ambilight` ({ power, mode, color }). Les actions du slice TV gèrent
+   * l'optimisme, le journal et la resynchro.
+   * @param {Object} device
+   * @param {{on?: boolean, volumePercent?: number, ambilight?: Object}} patch
+   */
+  const syncTvDevice = (device, patch) => {
+    if (!device?.tvId || !patch) return;
+    if (typeof patch.on === 'boolean') get().setTvPower(patch.on);
+    if (patch.volumePercent != null) get().setTvVolumePercent(patch.volumePercent);
+    if (patch.ambilight) get().setTvAmbilight(patch.ambilight);
+  };
 
   const scheduleBrightnessSync = (device, value, on) => {
     const pending = brightnessTimers.get(device.id);
@@ -63,6 +77,7 @@ export function createDeviceSync(set, get) {
     syncKasa: syncKasaDevice,
     syncYeelight: syncYeelightDevice,
     syncAlexa: syncAlexaDevice,
+    syncTv: syncTvDevice,
     scheduleBrightnessSync,
   };
 }

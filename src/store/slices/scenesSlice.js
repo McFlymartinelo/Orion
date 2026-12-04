@@ -43,6 +43,7 @@ export function createScenesSlice(set, get, sync) {
           sync.syncClimate(device, patch);
           sync.syncKasa(device, patch);
           sync.syncYeelight(device, patch);
+          sync.syncTv(device, patch);
         });
         return { devices, activeScene: turningOff ? null : sceneId };
       }),

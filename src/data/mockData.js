@@ -43,7 +43,6 @@ export const rooms = [
 
 // --- Éléments statiques (non pilotables) reproduits pour le contexte visuel -
 export const staticFixtures = [
-  { id: 'tv',             kind: 'tv',      x: 390, y: 60,  w: 80,  h: 18 },
   // Cuisine : plaques centrées en bas (centre pièce X = 280, bas = 460)
   { id: 'kitchen-counter',kind: 'kitchen', x: 280, y: 448, w: 70,  h: 22 },
   // Baignoire verticale (capsule), calée à droite de la SDB
@@ -62,6 +61,7 @@ export const DEVICE_TYPES = {
   YEELIGHT_STRIP: 'yeelight-strip',
   YEELIGHT: 'yeelight',
   CLIM_MOBILE: 'clim-mobile',
+  TV: 'tv',
 };
 
 /** Types pilotables par le bouton « lumières de la pièce ». */
@@ -82,6 +82,13 @@ export const LIGHT_DEVICE_TYPES = new Set([
 // hueId: identifiant numérique du luminaire sur le Hue Bridge (null = non mappé).
 //   → GET http://localhost:4000/api/hue/lights pour obtenir les IDs de ton bridge.
 export const initialDevices = {
+  // ---- TV Philips 65OLED760 — pilotée en local via jointSPACE (`npm run tv:auth`) ----
+  'tv': {
+    id: 'tv', name: 'TV Philips 65"', type: DEVICE_TYPES.TV, room: 'sejour',
+    x: 390, y: 60, on: false, color: '#38bdf8',
+    tvId: true,
+  },
+
   // ---- Séjour : zone TV — mur nord, centré dans le séjour (x=130-650, centre=390) ----
   // yeelightId: true = pilotée via LAN (YEELIGHT_DEVICES=… dans .env). Activer « Contrôle LAN » dans l'app Yeelight.
   'yeelight-tv': {
@@ -312,7 +319,7 @@ export const scenes = [
     label: 'Mode Cinéma',
     emoji: '🎬',
     icon: 'clapperboard',
-    description: 'Hue Play rouges, plafond éteint',
+    description: 'TV allumée, Ambilight vidéo, Hue Play rouges',
     deviceStates: {
       'hue-salon-1': { on: false },
       'hue-salon-2': { on: false },
@@ -323,6 +330,8 @@ export const scenes = [
       'hueplay-tv-droite': { on: true, brightness: 45, color: '#7e1616' },
       'yeelight-tv': { on: true, brightness: 40, color: '#1e293b' },
       'yeelight-sejour': { on: false },
+      // Ambilight en mode « suivre la vidéo ».
+      tv: { on: true, ambilight: { power: 'On', mode: 'internal' } },
     },
   },
   {
@@ -330,10 +339,11 @@ export const scenes = [
     label: 'Mode Nuit',
     emoji: '🌙',
     icon: 'moon',
-    description: 'Tout éteint, prises coupées',
+    description: 'Tout éteint, TV et prises coupées',
     deviceStates: {
       ...ALL_LIGHTS_OFF,
       'tplink-verres': { on: false },
+      tv: { on: false },
     },
   },
   {
@@ -341,14 +351,15 @@ export const scenes = [
     label: 'Départ',
     emoji: '🏃',
     icon: 'footprints',
-    description: 'Lumières, prises et clim',
-    // Tout éteint (lumières + prises + clim + prise clim) — plus large que « Lumières off »
+    description: 'Lumières, TV, prises et clim',
+    // Tout éteint (lumières + TV + prises + clim + prise clim) — plus large que « Lumières off »
     deviceStates: {
       ...ALL_LIGHTS_OFF,
       'tplink-verres': { on: false },
       'tplink-tv': { on: false },
       'clim-mobile': { on: false },
       'tplink-clim': { on: false },
+      tv: { on: false },
     },
   },
   {

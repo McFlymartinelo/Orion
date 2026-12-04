@@ -8,6 +8,7 @@ import { createLightsSlice } from './slices/lightsSlice';
 import { createPlugsSlice } from './slices/plugsSlice';
 import { createScenesSlice } from './slices/scenesSlice';
 import { createSensorsSlice } from './slices/sensorsSlice';
+import { createTvSlice } from './slices/tvSlice';
 
 /**
  * Store principal d'Orion.
@@ -29,6 +30,7 @@ const useOrionStore = create((set, get) => {
     ...createPlugsSlice(set, get),
     ...createClimateSlice(set, get, sync),
     ...createAlexaSlice(set, get, sync),
+    ...createTvSlice(set, get),
   };
 });
 

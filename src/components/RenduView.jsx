@@ -69,9 +69,15 @@ function couleurGroupe(devices, groupe) {
   return items.reduce((max, it) => (it.poids > max.poids ? it : max)).hex;
 }
 
+// Groupes qui possèdent réellement un calque Blender (la TV n'en a pas : sa
+// pastille suffit, sans zone lumineuse ni masque 404).
+const GROUPES_CALQUES = RENDU_GROUPES_ACTIFS.filter(
+  (groupe) => !RENDU_GROUPES[groupe].sansCalque
+);
+
 /** Teinte d'ambiance : moyenne de toutes les lumières allumées du rendu. */
 function couleurAmbiance(devices) {
-  const ids = RENDU_GROUPES_ACTIFS.flatMap((groupe) => RENDU_GROUPES[groupe].appareils);
+  const ids = GROUPES_CALQUES.flatMap((groupe) => RENDU_GROUPES[groupe].appareils);
   return moyenneCouleurs(itemsAllumes(devices, ids)) ?? COULEUR_DEFAUT;
 }
 
@@ -114,7 +120,10 @@ export default function RenduView({
   }, []);
 
   const soir = choix === 'soir' || (choix === 'auto' && estSoir(maintenant));
-  const luminositeAmbiance = Math.max(0, ...RENDU_GROUPES_ACTIFS.map((g) => luminositeGroupe(devices, g)));
+  const luminositeAmbiance = Math.max(
+    0,
+    ...GROUPES_CALQUES.map((g) => luminositeGroupe(devices, g))
+  );
   const couleurAmbiante = couleurAmbiance(devices);
 
   /** Allume tous les appareils du groupe, ou les éteint tous s'ils sont déjà allumés. */
@@ -167,7 +176,7 @@ export default function RenduView({
             transition: `opacity ${FONDU_CALQUE_MS}ms ease, background-color ${FONDU_CALQUE_MS}ms ease`,
           }}
         />
-        {RENDU_GROUPES_ACTIFS.map((groupe) => {
+        {GROUPES_CALQUES.map((groupe) => {
           const masque = `url(${BASE}/calques/${groupe}.webp)`;
           return (
             <div

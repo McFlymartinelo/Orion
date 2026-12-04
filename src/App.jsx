@@ -23,6 +23,7 @@ const MIDEA_POLL_INTERVAL_MS = 30 * 1000; // état clim Midea locale (LAN)
 const KASA_POLL_INTERVAL_MS = 30 * 1000; // prises Kasa locales (on + watts)
 const YEELIGHT_POLL_INTERVAL_MS = 2 * 60 * 1000; // rubans Yeelight (connexion persistante côté serveur)
 const ALEXA_POLL_INTERVAL_MS = 2 * 60 * 1000; // Echo (volume / DND via API Amazon)
+const TV_POLL_INTERVAL_MS = 60 * 1000; // état TV Philips (LAN local, jointSPACE)
 const HUE_POLL_INTERVAL_MS = 30 * 1000; // état réel des lampes Hue (bridge local)
 const ENERGY_SAMPLE_INTERVAL_MS = 30 * 1000; // relevé de l'historique de puissance (page Énergie)
 const ENERGY_FIRST_SAMPLE_DELAY_MS = 8 * 1000; // laisse le temps à la 1re synchro Kasa
@@ -60,6 +61,7 @@ export default function App() {
   const syncAlexaStatus = useOrionStore((s) => s.syncAlexaStatus);
   const syncHueStatus = useOrionStore((s) => s.syncHueStatus);
   const syncHueScenes = useOrionStore((s) => s.syncHueScenes);
+  const syncTvStatus = useOrionStore((s) => s.syncTvStatus);
   const tier = useTier();
   const isPhone = useIsPhone();
 
@@ -108,6 +110,7 @@ export default function App() {
   usePolling(syncAlexaStatus, ALEXA_POLL_INTERVAL_MS, pollOptions);
   usePolling(syncHueStatus, HUE_POLL_INTERVAL_MS, pollOptions);
   usePolling(syncHueScenes, 5 * 60 * 1000, pollOptions);
+  usePolling(syncTvStatus, TV_POLL_INTERVAL_MS, pollOptions);
 
   return (
     <div className="orion-root relative flex h-dvh w-full items-center justify-center overflow-hidden text-slate-100">
