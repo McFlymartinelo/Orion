@@ -1,253 +1,318 @@
-import { useMemo, useState } from 'react';
-import { Lightbulb, Thermometer } from 'lucide-react';
-import DeviceOverlay from './DeviceOverlay';
-import { Row, Switch } from './widgets/WidgetBody';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Power, Sparkles } from 'lucide-react';
 import useOrionStore from '../store/useOrionStore';
 import useLayoutStore from '../store/useLayoutStore';
-import { APARTMENT_NAME, APARTMENT_REF, LIGHT_DEVICE_TYPES, VIEW_BOX } from '../data/mockData';
+import { DEVICE_TYPES, LIGHT_DEVICE_TYPES } from '../data/mockData';
 import { formatTemp } from '../utils/format';
+import { useIsMobile } from '../hooks/useMediaQuery';
+import RoomNav from './rooms/RoomNav';
+import LightCard from './rooms/LightCard';
+import LightTuner from './rooms/LightTuner';
+import RoomClimateCard from './rooms/RoomClimateCard';
+import RoomAlexaCard from './rooms/RoomAlexaCard';
+import RoomPlugsCard from './rooms/RoomPlugsCard';
 
-const CARD =
-  'orion-card rounded-2xl border border-white/10 bg-gradient-to-br from-[var(--orion-card-from)] to-[var(--orion-card-to)]';
+const EMPTY = [];
+const LIGHT_TYPES = LIGHT_DEVICE_TYPES;
 
-const fmtTemp = (v) => formatTemp(v);
-
-/** Équipements visibles d'une pièce, regroupés par id de pièce. */
-function useDevicesByRoom() {
-  const devices = useOrionStore((s) => s.devices);
-  return useMemo(() => {
-    const byRoom = {};
-    for (const d of Object.values(devices)) {
-      if (d.hiddenOnMap || !d.room) continue;
-      (byRoom[d.room] ||= []).push(d);
-    }
-    return byRoom;
-  }, [devices]);
+function co2Quality(ppm) {
+  if (ppm < 800) return 'air bon';
+  if (ppm < 1000) return 'air correct';
+  if (ppm < 1500) return 'air moyen';
+  return 'air élevé';
 }
 
-function lightStats(list = []) {
-  const lights = list.filter((d) => LIGHT_DEVICE_TYPES.has(d.type));
-  return { total: lights.length, on: lights.filter((d) => d.on).length };
-}
-
-function RoomCard({ room, devices, selected, onSelect }) {
-  const toggleRoomLights = useOrionStore((s) => s.toggleRoomLights);
-  const indoorTemp = useOrionStore((s) => s.netatmo.indoorTemp);
-  const lights = lightStats(devices);
-  const anyOn = lights.on > 0;
-
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
-      onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
-      className={`${CARD} flex min-h-[96px] cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition lg:min-h-0 ${
-        selected ? 'border-sky-400/70 shadow-[0_0_18px_rgba(56,189,248,0.18)]' : 'hover:border-white/25'
-      }`}
-    >
-      <div className="min-w-0 flex-1">
-        <h3 className="truncate text-sm font-bold text-white">{room.name}</h3>
-        <p className="mt-0.5 text-[10px] text-slate-500">
-          {room.surface} m² · {devices.length} équipement{devices.length > 1 ? 's' : ''}
-        </p>
-        <div className="mt-2 flex items-center gap-3 text-[11px]">
-          <span className={`flex items-center gap-1 ${anyOn ? 'text-amber-300' : 'text-slate-500'}`}>
-            <Lightbulb size={12} />
-            {lights.total ? `${lights.on}/${lights.total}` : '—'}
-          </span>
-          {room.id === 'sejour' && indoorTemp != null && (
-            <span className="flex items-center gap-1 text-slate-300">
-              <Thermometer size={12} className="text-orange-300" />
-              {fmtTemp(indoorTemp)}
-            </span>
-          )}
-        </div>
-      </div>
-      {lights.total > 0 && (
-        <Switch
-          on={anyOn}
-          label={`Lumières ${room.name}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleRoomLights(room.id);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-/** Mini plan : la pièce choisie est mise en évidence, les équipements allumés brillent. */
-function MiniPlan({ rooms, devices, selectedId, onSelect }) {
-  return (
-    <svg
-      viewBox={`0 0 ${VIEW_BOX.w} ${VIEW_BOX.h}`}
-      className="h-full w-auto shrink-0 select-none"
-      role="img"
-      aria-label="Plan de l’appartement"
-    >
-      {rooms.map((r) => (
-        <rect
-          key={r.id}
-          x={r.x}
-          y={r.y}
-          width={r.w}
-          height={r.h}
-          onClick={() => onSelect(r.id)}
-          className={`cursor-pointer transition ${
-            r.id === selectedId ? 'fill-sky-400/25 stroke-sky-300' : 'fill-white/[0.04] stroke-white/25 hover:fill-white/10'
-          }`}
-          strokeWidth={r.id === selectedId ? 5 : 2.5}
-        />
-      ))}
-      {devices
-        .filter((d) => d.x != null && d.y != null && !d.hiddenOnMap)
-        .map((d) => (
-          <circle
-            key={d.id}
-            cx={d.x}
-            cy={d.y}
-            r={10}
-            className={d.on ? 'fill-amber-300' : 'fill-slate-600'}
-            pointerEvents="none"
-          />
-        ))}
-    </svg>
-  );
-}
-
-function Tile({ label, value, tone = 'text-white' }) {
-  return (
-    <div className="orion-tile min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-      <p className="truncate text-[9px] uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-0.5 truncate font-display text-lg font-bold tabular-nums ${tone}`}>{value}</p>
-    </div>
-  );
-}
-
-function RoomDetail({ room, devices, allDevices, rooms, onSelectRoom }) {
-  const toggleDevice = useOrionStore((s) => s.toggleDevice);
-  const toggleRoomLights = useOrionStore((s) => s.toggleRoomLights);
-  const selectDevice = useOrionStore((s) => s.selectDevice);
-  const indoorTemp = useOrionStore((s) => s.netatmo.indoorTemp);
-  const lights = lightStats(devices);
-  const watts = Math.round(devices.reduce((sum, d) => sum + (d.on ? d.watts || 0 : 0), 0));
-
-  return (
-    <section className={`${CARD} flex min-h-0 flex-col gap-3 p-4`} aria-label={`Détail ${room.name}`}>
-      <div className="flex min-h-[210px] shrink-0 gap-4 lg:h-[236px]">
-        <div className="hidden lg:block">
-          <MiniPlan rooms={rooms} devices={allDevices} selectedId={room.id} onSelect={onSelectRoom} />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500">Pièce sélectionnée</p>
-          <h2 className="mt-1 truncate text-xl font-bold text-white">{room.name}</h2>
-          <p className="mt-0.5 text-[11px] text-slate-400">{room.surface} m²</p>
-          <div className="mt-3 flex gap-2">
-            <Tile label="Lumières" value={lights.total ? `${lights.on}/${lights.total}` : '—'} tone="text-amber-300" />
-            <Tile label="Équipements" value={devices.length} />
-          </div>
-          <div className="mt-2 flex gap-2">
-            <Tile label="Puissance" value={`${watts} W`} tone="text-sky-300" />
-            {room.id === 'sejour' && <Tile label="Température" value={fmtTemp(indoorTemp)} tone="text-orange-300" />}
-          </div>
-          {lights.total > 0 && (
-            <button
-              type="button"
-              onClick={() => toggleRoomLights(room.id)}
-              className="orion-chip mt-auto rounded-xl border border-sky-400/50 bg-sky-400/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-sky-100 transition hover:bg-sky-400/20 active:scale-95"
-            >
-              {lights.on ? 'Éteindre les lumières' : 'Allumer les lumières'}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="min-h-0 flex-1">
-        {devices.length ? (
-          <div className="grid grid-cols-1 content-start gap-x-2 gap-y-1.5 lg:grid-cols-2">
-            {devices.map((d) => (
-              <Row key={d.id} h={30}>
-                <span
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${d.on ? 'bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,0.8)]' : 'bg-slate-600'}`}
-                />
-                <button
-                  type="button"
-                  onClick={() => selectDevice(d.id)}
-                  className="min-w-0 flex-1 truncate text-left text-slate-200"
-                  title="Ouvrir le détail"
-                >
-                  {d.name}
-                </button>
-                {d.on && d.watts > 0 && <span className="text-[9px] text-slate-500">{Math.round(d.watts)} W</span>}
-                <Switch on={d.on} onClick={() => toggleDevice(d.id)} label={d.name} />
-              </Row>
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs text-slate-500">Aucun équipement dans cette pièce.</p>
-        )}
-      </div>
-    </section>
-  );
+function surfaceLabel(surface) {
+  return `${Number(surface).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}\u00A0m²`;
 }
 
 /**
- * Page « Pièces » : une carte par pièce (lumières, équipements, interrupteur général)
- * et, à droite, le détail de la pièce choisie avec ses équipements. Sans défilement.
+ * Fiche pièce tactile : navigation à gauche, lumières et équipements au centre,
+ * réglage de la lampe sélectionnée à droite. La sélection est reflétée dans
+ * l'URL (`?piece=…&lampe=…`) pour permettre les liens profonds depuis l'accueil.
  */
 export default function RoomsPage() {
+  const devices = useOrionStore((s) => s.devices);
   const rooms = useOrionStore((s) => s.rooms);
-  const byRoom = useDevicesByRoom();
-  const allDevices = useMemo(() => Object.values(byRoom).flat(), [byRoom]);
-  const mockup = useLayoutStore((s) => s.theme) === 'mockup';
-  const [selectedId, setSelectedId] = useState('sejour');
-  const room = rooms.find((r) => r.id === selectedId) ?? rooms[0];
+  const scenes = useOrionStore((s) => s.scenes);
+  const netatmo = useOrionStore((s) => s.netatmo);
+  const activeScene = useOrionStore((s) => s.activeScene);
+  const applyScene = useOrionStore((s) => s.applyScene);
+  const setRoomLights = useOrionStore((s) => s.setRoomLights);
+  const toggleDevice = useOrionStore((s) => s.toggleDevice);
+
+  const selectedRoomId = useLayoutStore((s) => s.selectedRoomId);
+  const setSelectedRoomId = useLayoutStore((s) => s.setSelectedRoomId);
+  const setPage = useLayoutStore((s) => s.setPage);
+
+  const isMobile = useIsMobile();
+  const [selectedLampId, setSelectedLampId] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const lampe = new URLSearchParams(window.location.search).get('lampe');
+    return lampe && devices[lampe] && LIGHT_TYPES.has(devices[lampe].type) ? lampe : null;
+  });
+  const skipAutoSelect = useRef(Boolean(selectedLampId));
+
+  const devicesByRoom = useMemo(() => {
+    const byRoom = {};
+    for (const device of Object.values(devices)) {
+      if (!device.room) continue;
+      (byRoom[device.room] ||= []).push(device);
+    }
+    return byRoom;
+  }, [devices]);
+
+  const room = rooms.find((item) => item.id === selectedRoomId) ?? rooms[0];
+  const roomDevices = devicesByRoom[room.id] ?? EMPTY;
+  const lights = useMemo(
+    () => roomDevices.filter((device) => LIGHT_TYPES.has(device.type)),
+    [roomDevices]
+  );
+  const plugs = useMemo(
+    () => roomDevices.filter((device) => device.type === DEVICE_TYPES.TPLINK),
+    [roomDevices]
+  );
+  const climate = roomDevices.find((device) => device.type === DEVICE_TYPES.CLIM_MOBILE);
+  const alexa = roomDevices.find((device) => device.type === DEVICE_TYPES.ALEXA);
+  const selectedLamp = lights.find((device) => device.id === selectedLampId) ?? null;
+
+  const roomScene = useMemo(() => {
+    const roomDeviceIds = new Set(roomDevices.map((device) => device.id));
+    return (
+      scenes.find((scene) => {
+        const ids = Object.keys(scene.deviceStates ?? {});
+        return ids.length > 0 && ids.every((id) => roomDeviceIds.has(id));
+      }) ?? null
+    );
+  }, [scenes, roomDevices]);
+
+  const lightOn = lights.filter((light) => light.on).length;
+  const lightTotal = lights.length;
+  const lightSummary =
+    lightTotal === 0
+      ? 'Aucune lumière pilotable'
+      : lightOn === 0
+        ? `Aucune lumière allumée sur ${lightTotal}`
+        : `${lightOn} lumière${lightOn > 1 ? 's' : ''} allumée${lightOn > 1 ? 's' : ''} sur ${lightTotal}`;
+
+  const roomTemp =
+    room.id === 'sejour' ? netatmo.indoorTemp : climate?.currentTemp ?? null;
+  const context = [
+    surfaceLabel(room.surface),
+    lightSummary,
+    roomTemp != null ? formatTemp(roomTemp) : null,
+    room.id === 'sejour' && netatmo.co2 != null
+      ? `CO₂ ${Math.round(netatmo.co2)}\u00A0ppm (${co2Quality(netatmo.co2)})`
+      : null,
+  ].filter(Boolean);
+
+  // Lien profond : la pièce (et éventuellement la lampe) peut venir de l'URL.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const piece = params.get('piece');
+    const lampe = params.get('lampe');
+    const lampDevice = lampe ? devices[lampe] : null;
+
+    if (lampDevice && LIGHT_TYPES.has(lampDevice.type)) {
+      setSelectedRoomId(lampDevice.room);
+      setSelectedLampId(lampDevice.id);
+    } else if (piece && rooms.some((item) => item.id === piece)) {
+      setSelectedRoomId(piece);
+    }
+    // Uniquement au montage : la suite du composant pilote l'URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sur ordinateur, la première lampe est prête à être réglée. Sur mobile,
+  // le panneau reste fermé tant que l'utilisateur n'a pas touché une carte.
+  useEffect(() => {
+    if (skipAutoSelect.current) {
+      skipAutoSelect.current = false;
+      return;
+    }
+    if (!lights.length) {
+      if (selectedLampId != null) setSelectedLampId(null);
+      return;
+    }
+    if (selectedLampId && lights.some((light) => light.id === selectedLampId)) return;
+    setSelectedLampId(isMobile ? null : lights[0].id);
+  }, [lights, selectedLampId, isMobile]);
+
+  // Maintient l'URL synchronisée avec la pièce et la lampe sélectionnées.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('piece', room.id);
+    if (selectedLampId) url.searchParams.set('lampe', selectedLampId);
+    else url.searchParams.delete('lampe');
+    window.history.replaceState(null, '', url);
+  }, [room.id, selectedLampId]);
+
+  // En quittant la fiche pièce, on retire les paramètres de lien profond.
+  useEffect(
+    () => () => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('piece');
+      url.searchParams.delete('lampe');
+      window.history.replaceState(null, '', url);
+    },
+    []
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const piece = params.get('piece');
+      const lampe = params.get('lampe');
+      const lampDevice = lampe ? devices[lampe] : null;
+      if (lampDevice && LIGHT_TYPES.has(lampDevice.type)) {
+        setSelectedRoomId(lampDevice.room);
+        setSelectedLampId(lampDevice.id);
+      } else if (piece && rooms.some((item) => item.id === piece)) {
+        setSelectedRoomId(piece);
+        setSelectedLampId(null);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [devices, rooms, setSelectedRoomId]);
+
+  // Feuille « Réglage » sur mobile : Échap la referme.
+  useEffect(() => {
+    if (!isMobile || !selectedLamp) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setSelectedLampId(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isMobile, selectedLamp]);
+
+  const selectRoom = (roomId) => {
+    setSelectedRoomId(roomId);
+    setSelectedLampId(null);
+  };
+
+  const equipment = [];
+  if (climate) equipment.push(<RoomClimateCard key="climate" device={climate} />);
+  if (alexa) equipment.push(<RoomAlexaCard key="alexa" device={alexa} />);
+  if (plugs.length) equipment.push(<RoomPlugsCard key="plugs" devices={plugs} />);
+  const equipmentColumns =
+    equipment.length >= 3
+      ? 'sm:grid-cols-2 lg:grid-cols-3'
+      : equipment.length === 2
+        ? 'sm:grid-cols-2'
+        : 'grid-cols-1';
 
   return (
-    <div className={`orion-mobile relative flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 lg:overflow-hidden ${mockup ? 'px-4' : 'px-3'}`}>
-      {mockup ? (
-        <div className="mb-1.5 mt-1 flex h-[50px] shrink-0 flex-col justify-center">
-          <div className="text-[9px] font-extrabold tracking-[1.5px] text-[#a6a8c7]">
-            PIÈCES · {APARTMENT_NAME.toUpperCase()} {APARTMENT_REF}
-          </div>
-          <h1 className="mt-[3px] text-[18px] font-bold tracking-[-0.3px]">Toutes les pièces</h1>
-        </div>
-      ) : (
-        <div className="flex h-9 shrink-0 items-center">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Pièces</h2>
-        </div>
-      )}
-
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div className="grid min-h-0 auto-rows-[minmax(96px,auto)] grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-2 lg:grid-rows-5 lg:auto-rows-auto">
-          {rooms.map((r) => (
-            <RoomCard
-              key={r.id}
-              room={r}
-              devices={byRoom[r.id] ?? []}
-              selected={r.id === room.id}
-              onSelect={() => setSelectedId(r.id)}
-            />
-          ))}
-        </div>
-        <RoomDetail
-          room={room}
-          devices={byRoom[room.id] ?? []}
-          allDevices={allDevices}
+    <div className="orion-home relative flex h-full min-h-0 w-full flex-col overflow-hidden text-text">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row lg:p-4">
+        <RoomNav
           rooms={rooms}
-          onSelectRoom={setSelectedId}
+          devicesByRoom={devicesByRoom}
+          selectedRoomId={room.id}
+          onSelect={selectRoom}
+          onBack={() => setPage('home')}
         />
+
+        <main className="orion-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto lg:overflow-y-hidden">
+          <header className="flex shrink-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <h1 className="text-[30px] font-semibold leading-9 tracking-[-0.02em] text-text">
+                {room.name}
+              </h1>
+              <p className="mt-1 text-[12px] leading-5 text-muted">{context.join(' · ')}</p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {roomScene && (
+                <button
+                  type="button"
+                  onClick={() => applyScene(roomScene.id)}
+                  aria-pressed={activeScene === roomScene.id}
+                  title={roomScene.description || roomScene.label}
+                  className={`flex min-h-11 items-center gap-2 rounded-field border px-3 text-[12px] font-semibold transition-colors ${
+                    activeScene === roomScene.id
+                      ? 'border-accent-hover bg-accent text-white shadow-[0_0_18px_rgba(124,92,255,0.45)]'
+                      : 'border-accent/60 bg-accent/15 text-text hover:bg-accent/25'
+                  }`}
+                >
+                  <Sparkles size={15} aria-hidden="true" />
+                  Ambiance · {roomScene.label}
+                </button>
+              )}
+              {lights.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setRoomLights(room.id, false)}
+                  className="flex min-h-11 items-center gap-2 rounded-field border border-text/20 bg-text px-3 text-[12px] font-semibold text-[#17142b] transition-colors hover:bg-white"
+                >
+                  <Power size={15} aria-hidden="true" />
+                  Tout éteindre
+                </button>
+              )}
+            </div>
+          </header>
+
+          {lights.length > 0 ? (
+            <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+              {lights.map((light) => (
+                <LightCard
+                  key={light.id}
+                  device={light}
+                  selected={light.id === selectedLamp?.id}
+                  onSelect={() => setSelectedLampId(light.id)}
+                  onToggle={toggleDevice}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="flex min-h-[116px] shrink-0 items-center justify-center rounded-card border border-dashed border-border bg-surface/60 px-4 text-center">
+              <p className="text-[12px] text-muted-2">
+                Aucune lumière pilotable dans cette pièce.
+              </p>
+            </div>
+          )}
+
+          {equipment.length > 0 && (
+            <div className={`grid shrink-0 gap-2.5 ${equipmentColumns}`}>{equipment}</div>
+          )}
+        </main>
+
+        <aside
+          aria-label="Réglage"
+          className="orion-scroll hidden w-[300px] shrink-0 flex-col overflow-y-auto rounded-panel border border-border bg-surface p-4 lg:flex"
+        >
+          <div className="mb-3 flex h-7 shrink-0 items-center">
+            <h2 className="text-[15px] font-semibold text-text">Réglage</h2>
+          </div>
+          <div className="min-h-0 flex-1">
+            <LightTuner device={selectedLamp} />
+          </div>
+        </aside>
       </div>
 
-      <DeviceOverlay />
+      {isMobile && selectedLamp && (
+        <>
+          <button
+            type="button"
+            aria-label="Fermer le réglage"
+            onClick={() => setSelectedLampId(null)}
+            className="fixed inset-0 z-40 bg-black/55"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Réglage de ${selectedLamp.name}`}
+            className="orion-sheet-up fixed inset-x-0 bottom-0 z-50 max-h-[76dvh] overflow-y-auto rounded-t-panel border-t border-border bg-surface p-4 pb-[calc(16px+var(--safe-bottom))] shadow-[0_-18px_60px_rgba(0,0,0,0.55)]"
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden="true" />
+            <LightTuner
+              device={selectedLamp}
+              mobile
+              onClose={() => setSelectedLampId(null)}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }
