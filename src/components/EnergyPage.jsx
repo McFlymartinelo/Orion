@@ -119,9 +119,9 @@ export default function EnergyPage() {
 
   return (
     <div
-      className={`orion-mobile relative flex min-h-0 flex-1 flex-col pb-3 ${
+      className={`orion-mobile orion-scroll relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-3 ${
         mockup ? 'px-4' : 'px-3'
-      } ${isMobile ? 'overflow-y-auto' : 'lg:overflow-hidden'}`}
+      }`}
     >
       {mockup ? (
         <div className="mb-1.5 mt-1 flex h-[50px] shrink-0 items-center gap-2">

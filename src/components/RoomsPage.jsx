@@ -213,8 +213,8 @@ export default function RoomsPage() {
           onBack={() => setPage('home')}
         />
 
-        <main className="orion-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto lg:overflow-y-hidden">
-          <header className="flex shrink-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <main className="orion-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
+          <header className="sticky top-0 z-20 flex shrink-0 flex-col gap-3 bg-[#0d0b1a]/95 pb-2 backdrop-blur-md lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
               <h1 className="text-[30px] font-semibold leading-9 tracking-[-0.02em] text-text">
                 {room.name}
@@ -253,7 +253,7 @@ export default function RoomsPage() {
           </header>
 
           {lights.length > 0 ? (
-            <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
               {lights.map((light) => (
                 <LightCard
                   key={light.id}

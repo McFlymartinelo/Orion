@@ -26,7 +26,7 @@ export default function RoomNav({ rooms, devicesByRoom, selectedRoomId, onSelect
         <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-text">Pièces</h2>
       </div>
 
-      <div className="orion-hscroll flex min-h-0 flex-1 gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:pr-1">
+      <div className="orion-scroll orion-hscroll flex min-h-0 flex-1 gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:pr-1">
         {rooms.map((room) => {
           const stats = lightStats(devicesByRoom[room.id] ?? []);
           const selected = room.id === selectedRoomId;
@@ -43,7 +43,7 @@ export default function RoomNav({ rooms, devicesByRoom, selectedRoomId, onSelect
               type="button"
               onClick={() => onSelect(room.id)}
               aria-current={selected ? 'true' : undefined}
-              className={`flex min-h-14 w-[148px] shrink-0 flex-col justify-center rounded-field border px-3 py-1.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent-hover lg:w-full ${
+              className={`orion-room-nav-btn flex min-h-14 w-[148px] shrink-0 flex-col justify-center rounded-field border px-3 py-1.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent-hover lg:w-full ${
                 selected
                   ? 'border-accent bg-[#2c2552]'
                   : 'border-border bg-surface hover:border-accent-hover/50 hover:bg-surface-2'
@@ -51,7 +51,7 @@ export default function RoomNav({ rooms, devicesByRoom, selectedRoomId, onSelect
             >
               <span className="truncate text-[13px] font-semibold text-text">{room.name}</span>
               <span
-                className={`mt-0.5 truncate text-[11px] ${
+                className={`orion-room-nav-status mt-0.5 truncate text-[11px] ${
                   stats.on > 0 ? 'text-on' : 'text-muted-2'
                 }`}
               >

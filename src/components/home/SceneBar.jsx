@@ -71,7 +71,7 @@ export default function SceneBar({ variant = 'full' }) {
   }
 
   return (
-    <div className="shrink-0 px-4 pb-3 pt-1">
+    <div className="orion-scene-bar shrink-0 px-4 pb-3 pt-1">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" aria-label="Scènes">
         {scenes.map((scene) => {
           const Icon = SCENE_ICONS[scene.icon] ?? Sparkles;
@@ -83,7 +83,7 @@ export default function SceneBar({ variant = 'full' }) {
               onClick={() => applyScene(scene.id)}
               aria-pressed={active}
               title={scene.description ? `${scene.label} · ${scene.description}` : scene.label}
-              className={`flex min-h-14 min-w-0 items-center gap-2.5 rounded-field border px-3 py-2 text-left transition-all duration-150 active:scale-[0.98] ${
+              className={`orion-scene-card flex min-h-14 min-w-0 items-center gap-2.5 rounded-field border px-3 py-2 text-left transition-all duration-150 active:scale-[0.98] ${
                 active
                   ? 'border-accent-hover bg-accent text-white shadow-[0_0_20px_rgba(124,92,255,0.55)]'
                   : 'border-border bg-surface text-text hover:border-accent-hover/60 hover:bg-surface-2'
@@ -95,13 +95,13 @@ export default function SceneBar({ variant = 'full' }) {
                 className={`shrink-0 ${active ? 'text-white' : 'text-accent-hover'}`}
                 aria-hidden="true"
               />
-              <span className="min-w-0">
-                <span className="block text-[12px] font-semibold leading-4 sm:text-[13px]">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[12px] font-semibold leading-4 sm:text-[13px]">
                   {scene.label}
                 </span>
                 {scene.description && (
                   <span
-                    className={`mt-0.5 block text-[11px] leading-3.5 sm:text-[12px] ${
+                    className={`orion-scene-desc mt-0.5 block truncate text-[11px] leading-3.5 sm:text-[12px] ${
                       active ? 'text-white/80' : 'text-muted-2'
                     }`}
                   >

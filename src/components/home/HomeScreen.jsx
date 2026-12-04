@@ -46,6 +46,7 @@ function PlanPane({
           choix={dayMode}
           onChoixChange={onDayModeChange}
           dayLayerOpacity={0.38}
+          fit="cover"
         >
           <RenduHotspots />
         </RenduView>
@@ -237,7 +238,7 @@ export default function HomeScreen() {
           className="h-[320px] shrink-0 sm:h-[360px] lg:h-auto lg:min-h-0 lg:flex-1"
         />
 
-        <aside className="orion-home-aside flex shrink-0 flex-col gap-2.5">
+        <aside className="orion-home-aside flex shrink-0 flex-col gap-2.5 overflow-hidden">
           <RoomTiles />
           <div className="orion-home-quick grid shrink-0 grid-cols-2 gap-2.5">
             <QuickClimate />

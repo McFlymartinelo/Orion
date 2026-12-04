@@ -119,10 +119,10 @@ export default function QuickClimate({ variant = 'full' }) {
 
   return (
     <article
-      className="flex h-full min-h-[110px] flex-col rounded-card border border-border bg-surface p-2.5"
+      className="flex h-full min-h-[110px] flex-col rounded-card border border-border bg-surface p-2"
       aria-label="Climatisation"
     >
-      <div className="flex h-11 items-center justify-between gap-1">
+      <div className="orion-quick-head flex h-11 items-center justify-between gap-1">
         <p className="text-[11px] font-semibold text-muted">Climatisation</p>
         <button
           type="button"
@@ -139,7 +139,7 @@ export default function QuickClimate({ variant = 'full' }) {
         </button>
       </div>
 
-      <div className="flex flex-1 items-center justify-between gap-1">
+      <div className="orion-quick-center flex flex-1 items-center justify-between gap-1">
         <button
           type="button"
           onClick={() => adjustTargetTemp(clim.id, -1)}
@@ -170,13 +170,13 @@ export default function QuickClimate({ variant = 'full' }) {
         <button
           type="button"
           onClick={retry}
-          className="mt-0.5 flex min-h-7 items-center gap-1 text-left text-[10px] leading-snug text-[#f5d19b] transition-colors hover:text-[#ffe1b0]"
+          className="orion-quick-foot mt-0 flex min-h-7 items-center gap-1 text-left text-[10px] leading-snug text-[#f5d19b] transition-colors hover:text-[#ffe1b0]"
         >
           <RefreshCw size={11} aria-hidden="true" />
           Clim injoignable · Réessayer
         </button>
       ) : (
-        <p className="mt-0.5 text-[10px] leading-snug text-muted-2">
+        <p className="orion-quick-foot mt-0 text-[10px] leading-snug text-muted-2">
           {modeLabel}
           {current != null ? ` · pièce à ${formatTemp(current)}` : ''}
         </p>

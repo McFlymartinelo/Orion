@@ -146,7 +146,7 @@ export default function RenduView({
           decoding="async"
           draggable={false}
           onError={() => setManquant(true)}
-          className="absolute inset-0 h-full w-full select-none"
+          className={`absolute inset-0 h-full w-full select-none ${fit === 'cover' ? 'object-cover' : ''}`}
           style={{ opacity: soir ? 0 : 1, transition: `opacity ${FONDU_JOUR_SOIR_MS}ms ease` }}
         />
         <img
@@ -154,7 +154,7 @@ export default function RenduView({
           alt=""
           decoding="async"
           draggable={false}
-          className="absolute inset-0 h-full w-full select-none"
+          className={`absolute inset-0 h-full w-full select-none ${fit === 'cover' ? 'object-cover' : ''}`}
           style={{ opacity: soir ? 1 : 0, transition: `opacity ${FONDU_JOUR_SOIR_MS}ms ease` }}
         />
         <div

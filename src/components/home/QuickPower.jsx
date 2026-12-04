@@ -72,7 +72,7 @@ export default function QuickPower() {
         <span className="ml-1 text-[12px] font-semibold text-muted-2">W</span>
       </p>
 
-      <div className="mt-auto flex h-8 items-end">
+      <div className="orion-quick-chart mt-auto flex h-8 items-end">
         {points.length > 1 ? (
           <Sparkline points={points} />
         ) : (
@@ -83,7 +83,7 @@ export default function QuickPower() {
         )}
       </div>
 
-      <p className="mt-0.5 text-[9px] leading-3 text-muted-2">
+      <p className="orion-quick-foot mt-0.5 text-[9px] leading-3 text-muted-2">
         {points.length > 1 ? 'Relevé des 24 dernières heures' : 'Historique en cours de collecte'}
       </p>
     </button>

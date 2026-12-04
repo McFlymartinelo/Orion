@@ -128,7 +128,7 @@ export default function RoomTiles({ variant = 'full' }) {
   }
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col" aria-label="Pièces">
+    <section className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Pièces">
       <div className="mb-2 flex h-6 shrink-0 items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-text">Pièces</h2>
         <button
@@ -142,17 +142,20 @@ export default function RoomTiles({ variant = 'full' }) {
       </div>
 
       {entries.length > 0 ? (
-        <div className="orion-home-rooms grid min-h-0 flex-1 auto-rows-[minmax(84px,1fr)] gap-2.5">
+        <div className="orion-home-rooms orion-scroll grid min-h-0 flex-1 auto-rows-[minmax(84px,1fr)] gap-2.5 overflow-y-auto overscroll-contain pr-0.5">
           {entries.map(({ room, total, on, temp }) => {
             const anyOn = on > 0;
             const status = anyOn
               ? `${on} / ${total} lumière${total > 1 ? 's' : ''} allumée${total > 1 ? 's' : ''}`
               : 'Tout éteint';
+            const compactStatus = anyOn
+              ? `${on}/${total} allumée${on > 1 ? 's' : ''}`
+              : 'Tout éteint';
 
             return (
               <div
                 key={room.id}
-                className={`relative flex min-h-[84px] flex-col overflow-hidden rounded-card border p-3 transition-colors duration-150 ${
+                className={`orion-room-tile relative flex min-h-[84px] flex-col overflow-hidden rounded-card border p-3 transition-colors duration-150 ${
                   anyOn
                     ? 'border-[#4a3a2a] bg-[#241f30]'
                     : 'border-border bg-surface hover:bg-surface-2'
@@ -166,27 +169,35 @@ export default function RoomTiles({ variant = 'full' }) {
                   className="absolute inset-0 z-0 rounded-card outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-hover"
                 />
 
-                <div className="pointer-events-none relative z-10 flex h-full flex-col justify-between gap-1">
-                  <div className="flex min-w-0 items-start gap-2">
+                <div className="pointer-events-none relative z-10 flex h-full min-h-0 flex-col justify-between gap-1">
+                  <div className="flex min-w-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={(event) => {
                         event.stopPropagation();
                         openRoom(room.id);
                       }}
-                      className="pointer-events-auto min-h-11 min-w-0 max-w-full break-words py-2 text-left text-[13px] font-semibold leading-4 text-text transition-colors hover:text-accent-hover"
+                      className="orion-room-name pointer-events-auto min-h-11 min-w-0 max-w-full break-words py-2 text-left text-[13px] font-semibold leading-4 text-text transition-colors hover:text-accent-hover"
                     >
                       {room.name}
                     </button>
+                    <span
+                      className="orion-room-tile-inline-status hidden min-w-0 truncate text-[11px] leading-4"
+                      aria-hidden="true"
+                    >
+                      <span className={anyOn ? 'text-[#f5d19b]' : 'text-muted-2'}>
+                        · {compactStatus}
+                      </span>
+                    </span>
                     {anyOn && (
                       <span
-                        className="mt-2 h-2 w-2 shrink-0 rounded-full bg-on shadow-[0_0_10px_#f5b453]"
+                        className="orion-room-tile-dot ml-auto h-2 w-2 shrink-0 rounded-full bg-on shadow-[0_0_10px_#f5b453]"
                         aria-hidden="true"
                       />
                     )}
                   </div>
 
-                  <div className="flex items-end justify-between gap-2">
+                  <div className="orion-room-tile-bottom flex items-end justify-between gap-2">
                     <p
                       className={`text-[11px] leading-4 ${
                         anyOn ? 'text-[#f5d19b]' : 'text-muted-2'
