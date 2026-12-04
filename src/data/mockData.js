@@ -153,21 +153,21 @@ export const initialDevices = {
     yeelightId: true,
   },
 
-  // ---- Verres (TP-Link Kasa HS110) — coin haut droit du Séjour ----
+  // ---- Verres (TP-Link Kasa HS110) — meuble TV, à gauche de la cave à vin ----
   // kasaId: true = pilotée via LAN (KASA_DEVICES=… dans .env).
   'tplink-verres': {
     id: 'tplink-verres', name: 'TP-Link Verres', type: DEVICE_TYPES.TPLINK, room: 'sejour',
-    x: 590, y: 58, on: true, watts: 42, voltage: null, energyKwh: null, hasEmeter: true, color: '#84cc16',
+    x: 470, y: 88, on: true, watts: 42, voltage: null, energyKwh: null, hasEmeter: true, color: '#84cc16',
     kasaId: true,
   },
 
-  // ---- Cave à vin (TP-Link Kasa HS110) — meuble TV, mur nord ----
+  // ---- Cave à vin (TP-Link Kasa HS110) — coin haut droit du Séjour ----
   // Prise Kasa « Ensemble TV » renommée temporairement « Cave à vin » : elle
   // alimente la cave à vin pour l'instant. À remettre « Prise Ensemble TV »
   // quand elle alimentera réellement la TV. L'id reste `tplink-tv`.
   'tplink-tv': {
     id: 'tplink-tv', name: 'Prise Cave à vin', type: DEVICE_TYPES.TPLINK, room: 'sejour',
-    x: 470, y: 88, on: true, watts: 0, voltage: null, energyKwh: null, hasEmeter: true, color: '#38bdf8',
+    x: 590, y: 58, on: true, watts: 0, voltage: null, energyKwh: null, hasEmeter: true, color: '#38bdf8',
     kasaId: true,
   },
 

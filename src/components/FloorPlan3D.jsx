@@ -297,7 +297,7 @@ function makeWoodMaterial(mesh, wood) {
  *
  * Hue Play TV / Alexa Salon : plateau du meuble TV (y≈0.55, z≈12–18).
  * Yeelight TV : bord supérieur de l'écran mural (y≈1.72).
- * Prises Verres / Cave à vin : coin nord-est du séjour et meuble TV.
+ * Prises Cave à vin / Verres : coin nord-est du séjour et meuble TV (verres à gauche).
  * Clim mobile : dans la pièce, à l'ouest de la TV.
  * Lumière cuisine : globe du lustre/suspension (x≈184, z≈455, y≈0.92).
  * Yeelight séjour : ruban au-dessus du canapé salon (x≈207, z≈300).
@@ -322,8 +322,8 @@ const SNAP_3D_CM = {
   'yeelight-tv':       { x: 213, z: -4, y: 1.72 },
   'yeelight-sejour':    { x: 207, z: 300, y: 1.15 },
   // ── Coins séjour ────────────────────────────────────────────────────────
-  'tplink-verres': { x: 548, z: 22, y: 0.40 },
-  'tplink-tv':     { x: 320, z: 22, y: 0.40 },
+  'tplink-tv':     { x: 548, z: 22, y: 0.40 }, // Cave à vin : coin nord-est
+  'tplink-verres': { x: 320, z: 22, y: 0.40 }, // Verres : à gauche de la cave à vin
   'clim-mobile':   { x:  58, z: 28, y: 0.40 },
   // ── Cuisine / chambre / SDB : Alexa posées ──────────────────────────────
   'alexa-cuisine': { x: 220, z: 400, y: 0.82 },

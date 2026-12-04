@@ -75,10 +75,22 @@ function couleurAmbiance(devices) {
   return moyenneCouleurs(itemsAllumes(devices, ids)) ?? COULEUR_DEFAUT;
 }
 
-export default function RenduView() {
+export default function RenduView({
+  className = '',
+  roundedClass = 'rounded-xl',
+  showControls = true,
+  showPoints = true,
+  choix: choixControle,
+  onChoixChange,
+  dayLayerOpacity = 0,
+  fit = 'contain',
+  children = null,
+}) {
   const devices = useOrionStore((s) => s.devices);
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
-  const [choix, setChoix] = useState('auto');
+  const [choixInterne, setChoixInterne] = useState('auto');
+  const choix = choixControle ?? choixInterne;
+  const setChoix = onChoixChange ?? setChoixInterne;
   const [maintenant, setMaintenant] = useState(() => new Date());
   const [points, setPoints] = useState(null);
   const [manquant, setManquant] = useState(false);
@@ -117,12 +129,16 @@ export default function RenduView() {
 
   return (
     <div
-      className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-[#080914]"
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden ${roundedClass} bg-[#080914] ${className}`}
       style={{ containerType: 'size' }}
     >
       <div
-        className="relative isolate"
-        style={{ width: 'min(100cqw, calc(100cqh * 16 / 9))', aspectRatio: '16 / 9' }}
+        className="relative isolate shrink-0"
+        style={
+          fit === 'cover'
+            ? { width: 'max(100cqw, calc(100cqh * 16 / 9))', aspectRatio: '16 / 9' }
+            : { width: 'min(100cqw, calc(100cqh * 16 / 9))', aspectRatio: '16 / 9' }
+        }
       >
         <img
           src={`${BASE}/jour.webp`}
@@ -147,7 +163,7 @@ export default function RenduView() {
           style={{
             backgroundColor: couleurAmbiante,
             mixBlendMode: MODE_FUSION,
-            opacity: soir ? 0.12 * luminositeAmbiance : 0,
+            opacity: soir ? 0.12 * luminositeAmbiance : 0.08 * luminositeAmbiance * dayLayerOpacity,
             transition: `opacity ${FONDU_CALQUE_MS}ms ease, background-color ${FONDU_CALQUE_MS}ms ease`,
           }}
         />
@@ -166,13 +182,17 @@ export default function RenduView() {
                 maskSize: '100% 100%',
                 WebkitMaskSize: '100% 100%',
                 mixBlendMode: MODE_FUSION,
-                opacity: soir ? luminositeGroupe(devices, groupe) : 0,
+                opacity: soir
+                  ? luminositeGroupe(devices, groupe)
+                  : luminositeGroupe(devices, groupe) * dayLayerOpacity,
                 transition: `opacity ${FONDU_CALQUE_MS}ms ease, background-color ${FONDU_CALQUE_MS}ms ease`,
               }}
             />
           );
         })}
-        {soir &&
+        {children}
+        {showPoints &&
+          soir &&
           points &&
           RENDU_GROUPES_ACTIFS.map((groupe) => {
             const p = points[groupe];
@@ -211,25 +231,27 @@ export default function RenduView() {
           </div>
         )}
       </div>
-      <div
-        role="group"
-        aria-label="Ambiance du rendu"
-        className="absolute bottom-3 left-3 z-20 flex overflow-hidden rounded-xl border border-white/15 bg-black/55 backdrop-blur-md"
-      >
-        {CHOIX.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setChoix(id)}
-            aria-pressed={choix === id}
-            className={`px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide transition md:px-3 ${
-              choix === id ? 'bg-sky-400/20 text-sky-200' : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {showControls && (
+        <div
+          role="group"
+          aria-label="Ambiance du rendu"
+          className="absolute bottom-3 left-3 z-20 flex overflow-hidden rounded-xl border border-white/15 bg-black/55 backdrop-blur-md"
+        >
+          {CHOIX.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setChoix(id)}
+              aria-pressed={choix === id}
+              className={`px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide transition md:px-3 ${
+                choix === id ? 'bg-sky-400/20 text-sky-200' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

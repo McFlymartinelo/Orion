@@ -4,32 +4,39 @@
  * de ses appareils allumés.
  *
  * Limite : le lustre séjour (5 appareils) n'a qu'un seul calque, donc il s'allume dès qu'un de ses
- * appareils est allumé, et prend la couleur du plus lumineux. Hue Play TV et lampes du bureau ont un
- * calque par lampe.
+ * appareils est allumé, et prend la couleur du plus lumineux. Les Hue Play TV et les lampes du
+ * bureau partagent chacune un calque unique (les deux appareils du groupe basculent ensemble).
  *
  * `appareils: []` = pas d'appareil dans Orion : le calque n'est jamais affiché.
  */
 export const RENDU_GROUPES = {
-  plafonnier_cuisine: { libelle: 'Plafonnier cuisine', appareils: ['hue-cuisine'] },
-  plafonnier_entree: { libelle: 'Plafonnier entrée', appareils: ['hue-entree'] },
-  plafonnier_degagement: { libelle: 'Plafonnier dégagement', appareils: ['hue-degagement'] },
-  plafonnier_bureau: { libelle: 'Plafonnier bureau', appareils: ['hue-bureau'] },
-  plafonnier_chambre1: { libelle: 'Plafonnier chambre 1', appareils: ['hue-chambre-1'] },
-  plafonnier_wc: { libelle: 'Plafonnier WC', appareils: ['hue-wc'] },
-  plafonnier_sdb: { libelle: 'Plafonnier salle de bain', appareils: ['yeelight-sdb'] },
+  plafonnier_cuisine: { libelle: 'Plafonnier cuisine', appareils: ['hue-cuisine'], hotspot: { x: 53.7, y: 35.9 } },
+  plafonnier_entree: { libelle: 'Plafonnier entrée', appareils: ['hue-entree'], hotspot: { x: 65.9, y: 47.4 } },
+  plafonnier_degagement: { libelle: 'Plafonnier dégagement', appareils: ['hue-degagement'], hotspot: { x: 54, y: 55.4 } },
+  plafonnier_bureau: { libelle: 'Plafonnier bureau', appareils: ['hue-bureau'], hotspot: { x: 44.6, y: 44.3 } },
+  plafonnier_chambre1: { libelle: 'Plafonnier chambre 1', appareils: ['hue-chambre-1'], hotspot: { x: 33.1, y: 55.7 } },
+  plafonnier_wc: { libelle: 'Plafonnier WC', appareils: ['hue-wc'], hotspot: { x: 54.1, y: 63.9 } },
+  plafonnier_sdb: { libelle: 'Plafonnier salle de bain', appareils: ['yeelight-sdb'], hotspot: { x: 41.1, y: 71.5 } },
   // Ordre des globes = SALON_LUSTRE_IDS de FloorPlan3D.jsx (globe 1 → 5, x croissant)
   lustre_sejour: {
     libelle: 'Lustre séjour',
     appareils: ['hue-salon-1', 'hue-salon-2', 'hue-sam-3', 'hue-sam-2', 'hue-sam-1'],
+    hotspot: { x: 69.1, y: 27 },
   },
-  ruban_tv: { libelle: 'Ruban TV', appareils: ['yeelight-tv'] },
-  hueplay_tv_gauche: { libelle: 'Hue Play TV gauche', appareils: ['hueplay-tv-gauche'] },
-  hueplay_tv_droite: { libelle: 'Hue Play TV droite', appareils: ['hueplay-tv-droite'] },
-  bande_sejour: { libelle: 'Ruban salon', appareils: ['yeelight-sejour'] },
-  cave: { libelle: 'Cave à vin', appareils: [] },
-  lampes_bureau_gauche: { libelle: 'Lampe de bureau gauche', appareils: ['hueplay-bureau-gauche'] },
-  lampes_bureau_droite: { libelle: 'Lampe de bureau droite', appareils: ['hueplay-bureau-droite'] },
-  pc: { libelle: 'PC', appareils: [] },
+  ruban_tv: { libelle: 'Ruban TV', appareils: ['yeelight-tv'], hotspot: { x: 74.5, y: 21.9 } },
+  hueplay_tv: {
+    libelle: 'Hue Play TV',
+    appareils: ['hueplay-tv-gauche', 'hueplay-tv-droite'],
+    hotspot: { x: 73.6, y: 29.6 },
+  },
+  bande_sejour: { libelle: 'Ruban salon', appareils: ['yeelight-sejour'], hotspot: { x: 61.2, y: 36.3 } },
+  cave: { libelle: 'Cave à vin', appareils: [], hotspot: { x: 87.2, y: 41.2 } },
+  lampes_bureau: {
+    libelle: 'Lampes de bureau',
+    appareils: ['hueplay-bureau-gauche', 'hueplay-bureau-droite'],
+    hotspot: { x: 38.2, y: 57.6 },
+  },
+  pc: { libelle: 'PC', appareils: [], hotspot: { x: 36.9, y: 53.1 } },
 };
 
 /** Groupes ayant au moins un appareil : seuls ceux-là ont un calque et un point cliquable. */
