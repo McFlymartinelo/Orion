@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Lightbulb, Power, X } from 'lucide-react';
+import { Lightbulb, Power, RefreshCw, X } from 'lucide-react';
 import useOrionStore from '../../store/useOrionStore';
 import { DEVICE_TYPES } from '../../data/mockData';
 import { hexToRgb } from '../../utils/hueColor';
@@ -42,6 +42,8 @@ export default function LightTuner({ device, onClose, mobile = false }) {
   const setColor = useOrionStore((s) => s.setColor);
   const setKelvin = useOrionStore((s) => s.setKelvin);
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
+  const syncHueStatus = useOrionStore((s) => s.syncHueStatus);
+  const syncYeelightStatus = useOrionStore((s) => s.syncYeelightStatus);
 
   const [kelvin, setKelvinPreview] = useState(device?.kelvin ?? 4000);
   const kelvinTimer = useRef(null);
@@ -81,6 +83,13 @@ export default function LightTuner({ device, onClose, mobile = false }) {
     kelvinTimer.current = setTimeout(() => setKelvin(device.id, value), 150);
   };
 
+  // Relance uniquement la synchronisation de l'intégration de la lampe :
+  // le bouton du bas ne doit jamais basculer une lampe injoignable.
+  const retrySync = () => {
+    if (device.yeelightId) syncYeelightStatus();
+    else syncHueStatus();
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-start justify-between gap-2">
@@ -104,30 +113,34 @@ export default function LightTuner({ device, onClose, mobile = false }) {
         )}
       </div>
 
-      <div className="mt-3 flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
+      <div className="mt-3 flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden">
         <VerticalSlider
           value={brightness}
           onChange={(value) => setBrightness(device.id, value)}
           color={color}
           label={`Intensité de ${device.name}`}
+          disabled={!known}
         />
       </div>
 
-      <div className="mt-3 shrink-0 space-y-1.5">
+      <div className="orion-tuner-presets mt-3 grid shrink-0 grid-cols-1 gap-1.5">
         {BRIGHTNESS_PRESETS.map((preset) => (
           <button
             key={preset.value}
             type="button"
             onClick={() => setBrightness(device.id, preset.value)}
-            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-field border border-border bg-surface-2 px-3 text-[12px] font-medium text-text transition-colors hover:border-accent-hover/60 hover:bg-[#2a2450]"
+            disabled={!known}
+            className="orion-tuner-preset flex min-h-11 w-full items-center justify-between gap-2 rounded-field border border-border bg-surface-2 px-3 text-[12px] font-medium text-text transition-colors hover:border-accent-hover/60 hover:bg-[#2a2450] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>{preset.label}</span>
-            <span className="tabular-nums text-muted">{preset.detail}</span>
+            <span className="orion-tuner-preset-detail tabular-nums text-muted">
+              {preset.detail}
+            </span>
           </button>
         ))}
       </div>
 
-      <div className="mt-3 shrink-0">
+      <div className={`mt-3 shrink-0 ${known ? '' : 'opacity-50'}`}>
         {showColors ? (
           <>
             <p className="mb-2 text-[11px] font-medium text-muted">Couleur</p>
@@ -142,9 +155,10 @@ export default function LightTuner({ device, onClose, mobile = false }) {
                       clearTimeout(kelvinTimer.current);
                       setColor(device.id, preset.value);
                     }}
+                    disabled={!known}
                     aria-label={`Couleur ${preset.label}`}
                     aria-pressed={active}
-                    className={`flex h-11 w-full items-center justify-center rounded-field border transition-transform active:scale-95 ${
+                    className={`flex h-11 w-full items-center justify-center rounded-field border transition-transform active:scale-95 disabled:cursor-not-allowed ${
                       active ? 'border-white/80' : 'border-transparent hover:border-white/30'
                     }`}
                   >
@@ -175,8 +189,9 @@ export default function LightTuner({ device, onClose, mobile = false }) {
               step={100}
               value={kelvin}
               onChange={(event) => handleKelvin(Number(event.target.value))}
+              disabled={!known}
               aria-label={`Température de blanc de ${device.name}`}
-              className="h-11 w-full cursor-pointer"
+              className="h-11 w-full cursor-pointer disabled:cursor-not-allowed"
               style={{
                 accentColor: '#f5b453',
                 background:
@@ -197,15 +212,27 @@ export default function LightTuner({ device, onClose, mobile = false }) {
 
       <button
         type="button"
-        onClick={() => toggleDevice(device.id)}
+        onClick={() => (known ? toggleDevice(device.id) : retrySync())}
         className={`mt-3 flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-field border text-[12px] font-semibold transition-colors ${
-          on
-            ? 'border-border bg-surface-2 text-muted hover:text-text'
-            : 'border-accent bg-accent text-white hover:bg-accent-hover'
+          !known
+            ? 'border-[#f5b45366] bg-[#f5b45314] text-[#f5d19b] hover:bg-[#f5b45324]'
+            : on
+              ? 'border-border bg-surface-2 text-muted hover:text-text'
+              : 'border-accent bg-accent text-white hover:bg-accent-hover'
         }`}
       >
-        <Power size={15} aria-hidden="true" />
-        {on ? 'Éteindre la lampe' : 'Allumer la lampe'}
+        {!known ? (
+          <RefreshCw size={15} aria-hidden="true" />
+        ) : (
+          <Power size={15} aria-hidden="true" />
+        )}
+        {!known
+          ? device.pending
+            ? 'Synchronisation…'
+            : 'Lampe injoignable · Réessayer'
+          : on
+            ? 'Éteindre la lampe'
+            : 'Allumer la lampe'}
       </button>
     </div>
   );

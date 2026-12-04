@@ -46,7 +46,7 @@ export default function RoomPlugsCard({ devices }) {
           return (
             <div
               key={device.id}
-              className="flex min-h-9 items-center gap-2 rounded-field bg-surface-2/60 px-2"
+              className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 rounded-field bg-surface-2/60 px-2 py-1"
             >
               <span
                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${
@@ -58,17 +58,29 @@ export default function RoomPlugsCard({ devices }) {
                 }`}
                 aria-hidden="true"
               />
-              <span className="min-w-0 flex-1 truncate text-[11px] text-text" title={device.name}>
+              <span
+                className="min-w-[96px] flex-1 truncate text-[11px] leading-4 text-text"
+                title={device.name}
+              >
                 {device.name}
               </span>
-              <span className="w-12 shrink-0 text-right text-[10px] tabular-nums text-muted">
-                {!known ? (device.pending ? 'Sync' : '—') : device.on ? `${Math.round(device.watts || 0)}\u00A0W` : '0\u00A0W'}
+              <span className="ml-auto flex shrink-0 items-center gap-2">
+                <span className="w-12 text-right text-[10px] tabular-nums text-muted">
+                  {!known
+                    ? device.pending
+                      ? 'Sync'
+                      : '—'
+                    : device.on
+                      ? `${Math.round(device.watts || 0)}\u00A0W`
+                      : '0\u00A0W'}
+                </span>
+                <Switch44
+                  on={Boolean(device.on)}
+                  disabled={!known}
+                  label={`${device.on ? 'Éteindre' : 'Allumer'} ${device.name}`}
+                  onClick={() => toggleDevice(device.id)}
+                />
               </span>
-              <Switch44
-                on={Boolean(device.on)}
-                label={`${device.on ? 'Éteindre' : 'Allumer'} ${device.name}`}
-                onClick={() => toggleDevice(device.id)}
-              />
             </div>
           );
         })}
