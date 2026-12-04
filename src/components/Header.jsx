@@ -36,6 +36,8 @@ export default function Header() {
   const netatmo = useOrionStore((s) => s.netatmo);
   const theme = useLayoutStore((s) => s.theme);
   const setTheme = useLayoutStore((s) => s.setTheme);
+  const homeMode = useLayoutStore((s) => s.homeMode);
+  const setHomeMode = useLayoutStore((s) => s.setHomeMode);
   const page = useLayoutStore((s) => s.page);
   const setPage = useLayoutStore((s) => s.setPage);
 
@@ -64,6 +66,17 @@ export default function Header() {
         </div>
 
         <div className="flex items-center gap-3 md:order-3 md:gap-6">
+          {homeMode === 'widgets' && (
+            <button
+              type="button"
+              onClick={() => setHomeMode('simple')}
+              className="hidden min-h-11 items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 px-3 text-[11px] font-semibold text-sky-100 transition hover:bg-sky-400/20 lg:flex"
+            >
+              <Home size={13} aria-hidden="true" />
+              Accueil simplifié
+            </button>
+          )}
+
           <div
             role="group"
             aria-label="Thème d’affichage"

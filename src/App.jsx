@@ -1,15 +1,21 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import Header from './components/Header';
 import Dashboard from './components/Dashboard';
+import HomeScreen from './components/home/HomeScreen';
 import RoomsPage from './components/RoomsPage';
 import EnergyPage from './components/EnergyPage';
 import FullscreenPrompt from './components/FullscreenPrompt';
+import StandbyScreen from './components/standby/StandbyScreen';
+import MobileTabBar from './components/mobile/MobileTabBar';
 import useOrionStore from './store/useOrionStore';
 import useLayoutStore from './store/useLayoutStore';
 import useEnergyStore from './store/useEnergyStore';
 import { measuredWatts } from './data/energy';
-import { useTier } from './hooks/useMediaQuery';
+import { useTier, useIsPhone } from './hooks/useMediaQuery';
+import usePolling from './hooks/usePolling';
 import useScheduler from './hooks/useScheduler';
+import useIdle from './hooks/useIdle';
+import useWakeLock from './hooks/useWakeLock';
 
 const NETATMO_POLL_INTERVAL_MS = 5 * 60 * 1000; // Netatmo ne rafraîchit ses capteurs que toutes les ~5-10 min
 const TUYA_POLL_INTERVAL_MS = 2 * 60 * 1000; // état clim Tuya (éviter le rate-limit 412)
@@ -21,9 +27,31 @@ const HUE_POLL_INTERVAL_MS = 30 * 1000; // état réel des lampes Hue (bridge lo
 const ENERGY_SAMPLE_INTERVAL_MS = 30 * 1000; // relevé de l'historique de puissance (page Énergie)
 const ENERGY_FIRST_SAMPLE_DELAY_MS = 8 * 1000; // laisse le temps à la 1re synchro Kasa
 
+// Délai Tuya : si l'API a rate-limité (412), on ralentit fortement le polling.
+const tuyaPollDelay = () => {
+  const { tuya } = useOrionStore.getState();
+  return tuya.error && /412|rate|bloqué|security risk/i.test(tuya.error)
+    ? 15 * 60 * 1000
+    : TUYA_POLL_INTERVAL_MS;
+};
+
+// Relevé de secours de la puissance (mode dev sans serveur). On n'enregistre
+// rien tant que les prises Kasa ne répondent pas : les valeurs seraient simulées.
+const sampleMeasuredWatts = () => {
+  const { devices, kasa } = useOrionStore.getState();
+  if (kasa.connected) useEnergyStore.getState().addSample(Date.now(), measuredWatts(devices));
+};
+
+const fetchServerSamples = () => useEnergyStore.getState().fetchSamples();
+
 export default function App() {
   const theme = useLayoutStore((s) => s.theme);
   const page = useLayoutStore((s) => s.page);
+  const homeMode = useLayoutStore((s) => s.homeMode);
+  const standbyMinutes = useLayoutStore((s) => s.standbyMinutes);
+  const standbyKeepAwake = useLayoutStore((s) => s.standbyKeepAwake);
+  const standbyNightStart = useLayoutStore((s) => s.standbyNightStart);
+  const standbyNightEnd = useLayoutStore((s) => s.standbyNightEnd);
   const syncNetatmo = useOrionStore((s) => s.syncNetatmo);
   const syncTuyaStatus = useOrionStore((s) => s.syncTuyaStatus);
   const syncMideaStatus = useOrionStore((s) => s.syncMideaStatus);
@@ -33,6 +61,13 @@ export default function App() {
   const syncHueStatus = useOrionStore((s) => s.syncHueStatus);
   const syncHueScenes = useOrionStore((s) => s.syncHueScenes);
   const tier = useTier();
+  const isPhone = useIsPhone();
+
+  // Veille : inactivité → écran lisible de loin. `0` désactive tout.
+  const { idle, wake } = useIdle({ timeoutMs: standbyMinutes * 60 * 1000 });
+  // Le verrou d'écran suit l'option « Garder l'écran allumé ».
+  useWakeLock(standbyKeepAwake);
+  const pollOptions = { standby: idle };
 
   useScheduler();
 
@@ -46,99 +81,33 @@ export default function App() {
     document.documentElement.dataset.tier = tier;
   }, [tier]);
 
-  useEffect(() => {
-    syncNetatmo();
-    const id = setInterval(syncNetatmo, NETATMO_POLL_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [syncNetatmo]);
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer = null;
-
-    const tick = async () => {
-      await syncTuyaStatus();
-      if (cancelled) return;
-      // Si Tuya a rate-limité (412), on ralentit fortement le polling.
-      const { tuya } = useOrionStore.getState();
-      const delay =
-        tuya.error && /412|rate|bloqué|security risk/i.test(tuya.error)
-          ? 15 * 60 * 1000
-          : TUYA_POLL_INTERVAL_MS;
-      timer = setTimeout(tick, delay);
-    };
-
-    tick();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [syncTuyaStatus]);
+  // Tous les pollings passent par usePolling : pause onglet caché + reprise
+  // immédiate au retour, pour ne plus consommer le réseau en arrière-plan.
+  usePolling(syncNetatmo, NETATMO_POLL_INTERVAL_MS, pollOptions);
+  usePolling(syncTuyaStatus, tuyaPollDelay, pollOptions);
 
   // Clim Midea (PortaSplit) : LAN local, polling court. Ne fait rien si le
   // device n'est pas marqué `mideaId` (fallback Tuya possible).
-  useEffect(() => {
-    syncMideaStatus();
-    const id = setInterval(syncMideaStatus, MIDEA_POLL_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [syncMideaStatus]);
-
-  useEffect(() => {
-    syncKasaStatus();
-    const id = setInterval(syncKasaStatus, KASA_POLL_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [syncKasaStatus]);
+  usePolling(syncMideaStatus, MIDEA_POLL_INTERVAL_MS, pollOptions);
+  usePolling(syncKasaStatus, KASA_POLL_INTERVAL_MS, pollOptions);
 
   // Historique de puissance : la source fiable est le serveur, qui relève les
   // prises toutes les 30 s et persiste l'historique sur disque (donc pas de
   // trou quand ce navigateur est fermé ni après un rebuild Docker).
-  useEffect(() => {
-    const refresh = () => useEnergyStore.getState().fetchSamples();
-    refresh();
-    const id = setInterval(refresh, ENERGY_SAMPLE_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, []);
+  usePolling(fetchServerSamples, ENERGY_SAMPLE_INTERVAL_MS, pollOptions);
 
   // Historique de puissance : relevé de secours tant que l'appli tourne, utilisé
-  // si l'API /api/energy/samples n'est pas joignable (dev sans serveur). On
-  // n'enregistre rien tant que les prises Kasa ne répondent pas (les valeurs
-  // affichées seraient simulées, pas mesurées).
-  useEffect(() => {
-    const sample = () => {
-      const { devices, kasa } = useOrionStore.getState();
-      if (kasa.connected) useEnergyStore.getState().addSample(Date.now(), measuredWatts(devices));
-    };
-    const first = setTimeout(sample, ENERGY_FIRST_SAMPLE_DELAY_MS);
-    const id = setInterval(sample, ENERGY_SAMPLE_INTERVAL_MS);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, []);
+  // si l'API /api/energy/samples n'est pas joignable (dev sans serveur). Le
+  // premier relevé attend la synchro Kasa.
+  usePolling(sampleMeasuredWatts, ENERGY_SAMPLE_INTERVAL_MS, {
+    ...pollOptions,
+    initialDelayMs: ENERGY_FIRST_SAMPLE_DELAY_MS,
+  });
 
-  useEffect(() => {
-    syncYeelightStatus();
-    const id = setInterval(syncYeelightStatus, YEELIGHT_POLL_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [syncYeelightStatus]);
-
-  useEffect(() => {
-    syncAlexaStatus();
-    const id = setInterval(syncAlexaStatus, ALEXA_POLL_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [syncAlexaStatus]);
-
-  useEffect(() => {
-    syncHueStatus();
-    const id = setInterval(syncHueStatus, HUE_POLL_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [syncHueStatus]);
-
-  useEffect(() => {
-    syncHueScenes();
-    const id = setInterval(syncHueScenes, 5 * 60 * 1000);
-    return () => clearInterval(id);
-  }, [syncHueScenes]);
+  usePolling(syncYeelightStatus, YEELIGHT_POLL_INTERVAL_MS, pollOptions);
+  usePolling(syncAlexaStatus, ALEXA_POLL_INTERVAL_MS, pollOptions);
+  usePolling(syncHueStatus, HUE_POLL_INTERVAL_MS, pollOptions);
+  usePolling(syncHueScenes, 5 * 60 * 1000, pollOptions);
 
   return (
     <div className="orion-root relative flex h-dvh w-full items-center justify-center overflow-hidden text-slate-100">
@@ -151,10 +120,31 @@ export default function App() {
       </div>
 
       {/* L’interface occupe toute la largeur de l’écran, sans cadre fixe. */}
-      <div className="orion-frame relative flex h-full w-full flex-col overflow-hidden">
-        <Header />
-        {page === 'rooms' ? <RoomsPage /> : page === 'energy' ? <EnergyPage /> : <Dashboard />}
+      <div
+        className="orion-frame relative flex h-full w-full flex-col overflow-hidden"
+        inert={idle || undefined}
+      >
+        {!isPhone && !(page === 'home' && homeMode === 'simple') && <Header />}
+        <div className="flex min-h-0 flex-1 flex-col">
+          {page === 'home' && homeMode === 'simple' ? (
+            <HomeScreen />
+          ) : page === 'rooms' ? (
+            <RoomsPage />
+          ) : page === 'energy' ? (
+            <EnergyPage />
+          ) : (
+            <Dashboard />
+          )}
+        </div>
+        {isPhone && <MobileTabBar />}
       </div>
+
+      <StandbyScreen
+        active={idle}
+        onWake={wake}
+        nightStart={standbyNightStart}
+        nightEnd={standbyNightEnd}
+      />
     </div>
   );
 }

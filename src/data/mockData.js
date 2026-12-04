@@ -283,12 +283,16 @@ export const scenes = [
     id: 'lights-off',
     label: 'Lumières off',
     emoji: '💡',
+    icon: 'powerOff',
+    description: 'Coupe les ampoules, garde le reste',
     deviceStates: { ...ALL_LIGHTS_OFF },
   },
   {
     id: 'salon-sam',
     label: 'Salon + SAM',
     emoji: '✨',
+    icon: 'sparkles',
+    description: 'Lustre et rubans du séjour',
     // Clic 1 = allume tout le séjour (ampoules + Hue Play + rubans), reclic = éteint
     toggle: true,
     deviceStates: {
@@ -307,6 +311,8 @@ export const scenes = [
     id: 'cinema',
     label: 'Mode Cinéma',
     emoji: '🎬',
+    icon: 'clapperboard',
+    description: 'Hue Play rouges, plafond éteint',
     deviceStates: {
       'hue-salon-1': { on: false },
       'hue-salon-2': { on: false },
@@ -323,6 +329,8 @@ export const scenes = [
     id: 'nuit',
     label: 'Mode Nuit',
     emoji: '🌙',
+    icon: 'moon',
+    description: 'Tout éteint, prises coupées',
     deviceStates: {
       ...ALL_LIGHTS_OFF,
       'tplink-verres': { on: false },
@@ -332,6 +340,8 @@ export const scenes = [
     id: 'depart',
     label: 'Départ',
     emoji: '🏃',
+    icon: 'footprints',
+    description: 'Lumières, prises et clim',
     // Tout éteint (lumières + prises + clim + prise clim) — plus large que « Lumières off »
     deviceStates: {
       ...ALL_LIGHTS_OFF,
@@ -345,6 +355,8 @@ export const scenes = [
     id: 'reveil',
     label: 'Réveil',
     emoji: '☀️',
+    icon: 'sunrise',
+    description: 'Chambre et séjour en douceur',
     deviceStates: {
       'hue-chambre-1': { on: true, brightness: 35, color: '#ffd9a0' },
       'hue-sam-1': { on: true, brightness: 70, color: '#ffd9a0' },

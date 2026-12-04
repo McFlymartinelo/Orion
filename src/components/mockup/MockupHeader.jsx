@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Settings } from 'lucide-react';
 import useOrionStore from '../../store/useOrionStore';
-import useLayoutStore, { THEMES } from '../../store/useLayoutStore';
+import useLayoutStore, { HOME_MODES, THEMES } from '../../store/useLayoutStore';
+import StandbySettings from '../standby/StandbySettings';
 
 // Maison, Pièces et Énergie ouvrent une vraie page ; Réseau reste un aperçu.
 const TABS = [
@@ -35,6 +36,8 @@ export default function MockupHeader() {
   );
   const theme = useLayoutStore((s) => s.theme);
   const setTheme = useLayoutStore((s) => s.setTheme);
+  const homeMode = useLayoutStore((s) => s.homeMode);
+  const setHomeMode = useLayoutStore((s) => s.setHomeMode);
   const page = useLayoutStore((s) => s.page);
   const setPage = useLayoutStore((s) => s.setPage);
   const [note, setNote] = useState('');
@@ -65,7 +68,11 @@ export default function MockupHeader() {
   const date = DATE_FORMATTER.format(now);
 
   return (
-    <header className="mx-3 flex shrink-0 flex-col border-b border-[#ffffff12] md:mx-4 md:h-[52px] md:flex-row md:items-center md:gap-[26px]">
+    <header
+      className={`mx-3 flex shrink-0 flex-col border-b border-[#ffffff12] md:mx-4 md:h-[52px] md:flex-row md:items-center md:gap-[26px] ${
+        menuOpen ? 'z-[90]' : ''
+      }`}
+    >
       <div className="flex h-[48px] items-center gap-2.5 md:contents">
         <div className="flex items-center gap-2.5 md:min-w-[150px]">
           <div
@@ -133,10 +140,34 @@ export default function MockupHeader() {
             {menuOpen && (
               <div
                 role="menu"
-                aria-label="Thème d’affichage"
-                className="orion-fade-in absolute right-0 top-[42px] z-[70] w-44 rounded-xl border border-[#43516b] bg-[#141a2b] p-1.5 shadow-2xl"
+                aria-label="Réglages"
+                className="orion-fade-in absolute right-0 top-[42px] z-[70] max-h-[calc(100dvh-110px)] w-72 overflow-y-auto rounded-xl border border-[#43516b] bg-[#141a2b] p-1.5 shadow-2xl"
               >
-                <p className="px-2.5 pb-1 pt-1.5 text-[9px] font-bold uppercase tracking-[1.5px] text-[#9699ba]">Thème</p>
+                <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold text-[#9699ba]">
+                  Accueil
+                </p>
+                {HOME_MODES.map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={homeMode === mode.id}
+                    onClick={() => {
+                      setHomeMode(mode.id);
+                      setMenuOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[11px] text-[#e4e6f4] hover:bg-white/10"
+                  >
+                    <span className="min-w-0">
+                      <span className="block">{mode.label}</span>
+                      <span className="block text-[9px] text-[#9699ba]">{mode.description}</span>
+                    </span>
+                    {homeMode === mode.id && <Check size={13} className="shrink-0 text-[#ff6fb9]" />}
+                  </button>
+                ))}
+                <p className="px-2.5 pb-1 pt-2 text-[10px] font-semibold text-[#9699ba]">
+                  Thème
+                </p>
                 {THEMES.map((t) => (
                   <button
                     key={t.id}
@@ -153,6 +184,7 @@ export default function MockupHeader() {
                     {theme === t.id && <Check size={13} className="text-[#ff6fb9]" />}
                   </button>
                 ))}
+                <StandbySettings />
               </div>
             )}
           </div>
