@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, RefreshCw, Settings } from 'lucide-react';
+import { Check, Maximize2, Minimize2, RefreshCw, Settings } from 'lucide-react';
 import useOrionStore from '../store/useOrionStore';
 import useLayoutStore, { HOME_MODES, THEMES } from '../store/useLayoutStore';
 import useWeatherStore from '../store/useWeatherStore';
 import StandbySettings from './standby/StandbySettings';
+import {
+  enterBrowserFullscreen,
+  exitBrowserFullscreen,
+  isBrowserFullscreen,
+  isStandalonePwa,
+} from '../utils/fullscreen';
 
 const TIME_FORMAT = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
@@ -100,6 +106,26 @@ export default function AppHeader() {
   const syncWeather = useWeatherStore((s) => s.syncWeather);
 
   const [popover, setPopover] = useState(null);
+  const [fullscreen, setFullscreen] = useState(() => isBrowserFullscreen());
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(isBrowserFullscreen());
+    document.addEventListener('fullscreenchange', onChange);
+    document.addEventListener('webkitfullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      document.removeEventListener('webkitfullscreenchange', onChange);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (fullscreen) await exitBrowserFullscreen();
+      else await enterBrowserFullscreen();
+    } catch {
+      /* refusé par le navigateur : la PWA installée reste la solution */
+    }
+  };
 
   useEffect(() => {
     syncWeather();
@@ -251,6 +277,18 @@ export default function AppHeader() {
           </p>
           <p className="mt-1 hidden text-[11px] text-muted-2 sm:block">{dateDisplay}</p>
         </div>
+
+        {!isStandalonePwa() && (
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label={fullscreen ? 'Quitter le plein écran' : 'Passer en plein écran'}
+            title={fullscreen ? 'Quitter le plein écran' : 'Passer en plein écran'}
+            className="flex h-11 w-11 items-center justify-center rounded-field border border-border bg-surface text-muted transition-colors hover:border-accent-hover/70 hover:text-text"
+          >
+            {fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          </button>
+        )}
 
         <div data-home-popover className="relative">
           <button

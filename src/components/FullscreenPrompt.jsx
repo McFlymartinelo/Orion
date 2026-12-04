@@ -1,39 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
-
-function isInstalledPwa() {
-  if (typeof window === 'undefined') return false;
-  const standaloneMq = window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
-  // iOS Safari (Add to Home Screen)
-  const iosStandalone = window.navigator.standalone === true;
-  return standaloneMq || iosStandalone;
-}
-
-function isBrowserFullscreen() {
-  return Boolean(
-    document.fullscreenElement ||
-      document.webkitFullscreenElement ||
-      document.msFullscreenElement
-  );
-}
-
-async function enterBrowserFullscreen() {
-  const el = document.documentElement;
-  const req =
-    el.requestFullscreen ||
-    el.webkitRequestFullscreen ||
-    el.webkitRequestFullScreen ||
-    el.msRequestFullscreen;
-  if (!req) return false;
-  await req.call(el);
-  try {
-    // Tablette : on garde l'orientation paysage. Téléphone : on laisse libre.
-    if (window.innerWidth >= 1024) await screen.orientation?.lock?.('landscape');
-  } catch {
-    // Orientation lock non supporté / refusé — ignore
-  }
-  return true;
-}
+import {
+  enterBrowserFullscreen,
+  isBrowserFullscreen,
+  isStandalonePwa,
+} from '../utils/fullscreen';
 
 /**
  * Sur tablette en navigateur : propose le vrai plein écran (API Fullscreen).
@@ -44,7 +15,7 @@ export default function FullscreenPrompt() {
   const [hint, setHint] = useState('');
 
   const recompute = useCallback(() => {
-    if (isInstalledPwa() || isBrowserFullscreen()) {
+    if (isStandalonePwa() || isBrowserFullscreen()) {
       setVisible(false);
       return;
     }
