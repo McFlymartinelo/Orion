@@ -59,6 +59,7 @@ const round = (value) => (value == null ? null : Math.round(Number(value) * 10) 
 
 let cache = { key: null, payload: null, fetchedAt: 0 };
 let inFlight = null;
+let lastPosition = null;
 
 function coord(value) {
   if (value == null || value === '') return null;
@@ -72,22 +73,33 @@ async function resolvePosition() {
     const climate = await getCachedIndoorOutdoorTemperatures();
     place = climate?.place ?? null;
   } catch {
-    // Netatmo indisponible : on tente les coordonnées du fichier .env.
+    // Netatmo indisponible : on réutilise la dernière position connue, puis les
+    // coordonnées du fichier .env.
   }
 
-  const latitude = coord(place?.latitude) ?? coord(process.env.WEATHER_LAT);
-  const longitude = coord(place?.longitude) ?? coord(process.env.WEATHER_LON);
+  const location = Array.isArray(place?.location) ? place.location : [];
+  // L'API Netatmo renvoie `location: [longitude, latitude]` (et non
+  // `latitude`/`longitude`). On accepte les deux formes.
+  const placeLatitude = coord(place?.latitude ?? location[1]);
+  const placeLongitude = coord(place?.longitude ?? location[0]);
+
+  const latitude = placeLatitude ?? lastPosition?.latitude ?? coord(process.env.WEATHER_LAT);
+  const longitude =
+    placeLongitude ?? lastPosition?.longitude ?? coord(process.env.WEATHER_LON);
+
   if (latitude == null || longitude == null) {
     throw new Error(
       'Position météo indisponible : connectez Netatmo ou renseignez WEATHER_LAT / WEATHER_LON.'
     );
   }
-  return {
+
+  lastPosition = {
     latitude,
     longitude,
-    city: place?.city ?? null,
-    country: place?.country ?? null,
+    city: place?.city ?? lastPosition?.city ?? null,
+    country: place?.country ?? lastPosition?.country ?? null,
   };
+  return lastPosition;
 }
 
 async function requestForecast(position) {
@@ -180,23 +192,32 @@ function normalize(json, position) {
 
 /** Prévisions normalisées pour le widget Météo (cache 15 min, appels mutualisés). */
 export async function getWeatherForecast() {
-  const position = await resolvePosition();
-  const key = `${position.latitude},${position.longitude}`;
-  if (cache.key === key && cache.payload && Date.now() - cache.fetchedAt < CACHE_TTL_MS) {
-    return cache.payload;
-  }
-  if (inFlight) return inFlight;
-
-  inFlight = (async () => {
-    try {
-      const json = await requestForecast(position);
-      const payload = normalize(json, position);
-      cache = { key, payload, fetchedAt: Date.now() };
-      return payload;
-    } finally {
-      inFlight = null;
+  try {
+    const position = await resolvePosition();
+    const key = `${position.latitude},${position.longitude}`;
+    if (cache.key === key && cache.payload && Date.now() - cache.fetchedAt < CACHE_TTL_MS) {
+      return cache.payload;
     }
-  })();
+    if (inFlight) return inFlight;
 
-  return inFlight;
+    inFlight = (async () => {
+      try {
+        const json = await requestForecast(position);
+        const payload = normalize(json, position);
+        cache = { key, payload, fetchedAt: Date.now() };
+        return payload;
+      } finally {
+        inFlight = null;
+      }
+    })();
+
+    return await inFlight;
+  } catch (err) {
+    // Netatmo ou Open-Meteo peut hoqueter : on garde les dernières prévisions
+    // plutôt que de renvoyer un 502 et vider le widget.
+    if (cache.payload) {
+      return { ...cache.payload, stale: true, error: err.message };
+    }
+    throw err;
+  }
 }
