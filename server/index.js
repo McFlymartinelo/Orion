@@ -250,7 +250,7 @@ app.post('/api/tv/pair/request', async (_req, res) => {
     res.json({ ok: true, host: pendingTvPairing.host });
   } catch (err) {
     console.error('[tv]', err.message);
-    res.status(502).json({ error: err.message, errorId: err.errorId ?? null });
+    res.status(tvErrorStatus(err)).json({ error: err.message, errorId: err.errorId ?? null });
   }
 });
 

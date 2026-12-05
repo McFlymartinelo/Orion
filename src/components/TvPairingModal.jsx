@@ -7,11 +7,17 @@ const PIN_LENGTH = 4;
 function pairingMessage(error) {
   if (!error) return null;
   if (/expir/i.test(error)) return 'La demande a expiré. Relancez l’appairage.';
+  if (/aucune demande|perdue/i.test(error)) {
+    return 'La demande d’appairage a été perdue (serveur redémarré). Relancez l’appairage.';
+  }
   if (/pin|refus|invalide/i.test(error)) {
     return 'Code PIN invalide. Vérifiez les 4 chiffres affichés sur la TV.';
   }
-  if (/injoignable|réseau|network/i.test(error)) {
-    return 'TV injoignable. Vérifiez qu’elle est allumée et sur le même réseau.';
+  if (/502|bad gateway/i.test(error)) {
+    return 'Le serveur Orion ne répond pas (502). Vérifiez que l’API est démarrée (npm run dev), puis réessayez.';
+  }
+  if (/injoignable|réseau|network|fetch|failed to fetch/i.test(error)) {
+    return 'TV ou serveur injoignable. Vérifiez qu’elle est allumée, sur le même réseau, et que l’API Orion tourne.';
   }
   return error;
 }
@@ -68,7 +74,8 @@ export default function TvPairingModal({ open, onClose }) {
   useEffect(() => {
     if (pairing.phase === 'pin' || pairing.phase === 'submitting') setStep('pin');
     else if (pairing.phase === 'done') setStep('done');
-  }, [pairing.phase]);
+    else if (pairing.phase === 'idle' && pairing.error) setStep('intro');
+  }, [pairing.phase, pairing.error]);
 
   useEffect(() => {
     if (open && step === 'pin') inputs.current[0]?.focus();

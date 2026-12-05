@@ -132,10 +132,14 @@ export function createTvSlice(set, get) {
         logActivity('TV Philips · appairée');
         await get().syncTvStatus();
       } catch (err) {
+        const message = err.message ?? 'Code PIN refusé';
+        // 409/410 : la demande en mémoire a disparu (serveur redémarré) ou a
+        // expiré. Le PIN affiché n'est plus valable : on revient à l'étape 1.
+        const lost = /aucune demande|expir|perdue|409|410/i.test(message);
         set({
           tvPairing: {
-            phase: 'pin',
-            error: err.message ?? 'Code PIN refusé',
+            phase: lost ? 'idle' : 'pin',
+            error: message,
           },
         });
       }

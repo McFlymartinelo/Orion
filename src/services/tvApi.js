@@ -14,7 +14,15 @@ async function request(method, path, body) {
     }
     const res = await fetch(path, init);
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+    if (!res.ok) {
+      const fallback =
+        res.status === 502
+          ? 'Serveur Orion indisponible (502)'
+          : res.status === 503
+            ? 'Service TV indisponible (503)'
+            : `HTTP ${res.status}`;
+      throw new Error(json.error ?? fallback);
+    }
     return json;
   } finally {
     clearTimeout(timer);
