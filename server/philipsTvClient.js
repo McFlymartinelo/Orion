@@ -325,6 +325,7 @@ function parseChallenge(header = '') {
 // Cache du challenge digest (realm/nonce/opaque) par utilisateur.
 let challengeCache = null;
 let authNc = 0;
+let challengePrimedFor = null;
 
 // Toutes les requêtes authentifiées passent par une file de concurrence 1 :
 // plusieurs 401 simultanés réinitialiseraient `authNc` et feraient rejouer un
@@ -393,6 +394,30 @@ function rememberChallenge(header, username) {
 }
 
 /**
+ * Obtient un challenge digest sans toucher aux endpoints fragiles.
+ * Sur Titan OS, `screenstate` peut couper la connexion avant le 401 ; on
+ * utilise `audio/volume` pour amorcer le challenge, puis on envoie le digest
+ * directement sur les requêtes suivantes.
+ * @param {string} username
+ */
+async function ensureChallenge(username) {
+  if (!username || challengeCache?.username === username || challengePrimedFor === username) {
+    return;
+  }
+  challengePrimedFor = username;
+  try {
+    const uri = `/${API_VERSION()}/audio/volume`;
+    const res = await rawWithFallback(uri, { method: 'GET' });
+    if (res.status === 401) {
+      rememberChallenge(res.headers['www-authenticate'], username);
+    }
+  } catch {
+    // La requête principale tentera son propre challenge.
+    challengePrimedFor = null;
+  }
+}
+
+/**
  * Requête authentifiée vers l'API JointSpace.
  * @param {string} endpoint Chemin relatif (ex. `status`, `input/key`).
  * @param {{method?: string, body?: any, username?: string, password?: string}} [options]
@@ -406,6 +431,7 @@ async function request(endpoint, options = {}) {
   const uri = `/${API_VERSION()}/${endpoint}`;
 
   return withAuthQueue(async () => {
+    await ensureChallenge(username);
     const doCall = async () => {
       const authHeader = buildAuthHeader({ username, password, method, uri });
       const res = await rawWithFallback(uri, { method, body: options.body, authHeader });
@@ -737,21 +763,21 @@ export async function getStatus() {
   // Sonde API séquentielle : un échec réseau signifie « TV injoignable »
   // (veille profonde, câble débranché) et non une panne serveur : on renvoie un
   // 200 explicite au frontend plutôt qu'un 503.
-  let screen = null;
-  let powerState = null;
+  // On utilise `audio/volume`, endpoint authentifié fiable : `screenstate`
+  // peut couper la connexion avant même le challenge digest sur Titan OS.
+  let volume = null;
   let apiReachable = false;
   let apiError = null;
   try {
-    screen = await request('screenstate');
+    volume = await request('audio/volume');
     apiReachable = true;
   } catch (err) {
     apiError = err;
     if (err?.status === 401) throw err; // vrais identifiants invalides → 503
-    // Uniquement si l'endpoint n'existe pas : on tente `powerstate` sans
-    // doubler le délai d'attente d'une TV réellement injoignable.
     if (err?.status === 404 || err?.status === 405) {
-      powerState = await softGet('powerstate');
-      apiReachable = powerState != null;
+      // Endpoint absent sur certains firmwares : lecture d'activité.
+      const probe = await softGet('activities/current');
+      apiReachable = probe != null;
     }
   }
 
@@ -798,21 +824,29 @@ export async function getStatus() {
   }
 
   // Le reste des appels est volontairement séquentiel (même file digest).
-  if (powerState == null) powerState = await softGet('powerstate');
   const system = await getCachedSystem();
-  const volume = await softGet('audio/volume');
   const activity = await softGet('activities/tv');
   const ambiPower = await softGet('ambilight/power');
   const ambiMode = await softGet('ambilight/mode');
   const ambiTopology = await getCachedAmbilightTopology();
 
+  // Ces deux endpoints sont inutiles — et fragiles — quand le Cast donne
+  // l'état d'alimentation.
+  let screenState = null;
+  let apiPower = null;
+  if (castOn == null) {
+    const powerState = await softGet('powerstate');
+    const screen = await softGet('screenstate');
+    screenState = screen?.screenstate ?? null;
+    apiPower =
+      powerState?.powerstate != null
+        ? powerState.powerstate === 'On'
+        : screen?.screenstate != null
+          ? screen.screenstate === 'On'
+          : null;
+  }
+
   const features = system?.featuring?.jsonfeatures ?? {};
-  const apiPower =
-    powerState?.powerstate != null
-      ? powerState.powerstate === 'On'
-      : screen?.screenstate != null
-        ? screen.screenstate === 'On'
-        : null;
   // Le Cast est prioritaire : c'est le seul signal fiable sur Titan OS.
   const power = castOn === true ? true : castOn === false ? false : apiPower;
   const powerSource = castOn == null ? 'api' : 'cast';
@@ -831,7 +865,7 @@ export async function getStatus() {
     power,
     powerSource,
     castOn,
-    screenState: screen?.screenstate ?? null,
+    screenState,
     volume:
       volume == null
         ? null
