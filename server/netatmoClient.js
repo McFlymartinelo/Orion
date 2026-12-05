@@ -289,6 +289,60 @@ export async function getCachedIndoorOutdoorTemperatures() {
   return climateInFlight;
 }
 
+/**
+ * Normalise le `body` de `getmeasure`. Netatmo le renvoie sous deux formes :
+ *   - historique : [[timestamp, [valeur]], …]
+ *   - optimisé   : [{ beg_time, step_time, value: [[valeur], …] }, …]
+ * L'API utilisée par Orion renvoie aujourd'hui la seconde, d'où l'historique
+ * vide quand on ne lisait que la première.
+ * @param {unknown} body
+ * @returns {{ at: string, value: number }[]}
+ */
+export function parseMeasureBody(body) {
+  const rows = Array.isArray(body) ? body : body ? [body] : [];
+  const points = [];
+  // Netatmo peut renvoyer null pour un pas manquant : Number(null) vaut 0,
+  // il faut donc écarter explicitement les valeurs absentes.
+  const toNumber = (value) => {
+    if (value == null || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  for (const row of rows) {
+    if (Array.isArray(row)) {
+      const timestamp = toNumber(row[0]);
+      const values = row[1];
+      const value = toNumber(Array.isArray(values) ? values[0] : values);
+      if (timestamp != null && value != null) {
+        points.push({
+          at: new Date(timestamp * 1000).toISOString(),
+          value,
+        });
+      }
+      continue;
+    }
+
+    if (!row || typeof row !== 'object') continue;
+
+    const begTime = toNumber(row.beg_time);
+    const stepTime = toNumber(row.step_time);
+    if (begTime == null || stepTime == null || stepTime <= 0) continue;
+
+    const series = Array.isArray(row.value) ? row.value : [];
+    series.forEach((raw, index) => {
+      const value = toNumber(Array.isArray(raw) ? raw[0] : raw);
+      if (value == null) return;
+      points.push({
+        at: new Date((begTime + index * stepTime) * 1000).toISOString(),
+        value,
+      });
+    });
+  }
+
+  return points.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
 export async function getClimateHistory(range = '24h', metric = 'indoorTemp') {
   const rangeConfig = RANGE_CONFIG[range];
   const metricConfig = METRIC_CONFIG[metric];
@@ -357,24 +411,7 @@ export async function getClimateHistory(range = '24h', metric = 'indoorTemp') {
   }
 
   const json = await res.json();
-  const rows = json.body || [];
-
-  const points = rows
-    .map((row) => {
-      const timestamp = Array.isArray(row) ? row[0] : null;
-      const values = Array.isArray(row) ? row[1] : null;
-      const value = Array.isArray(values) ? values[0] : null;
-
-      if (typeof timestamp !== 'number' || typeof value !== 'number') {
-        return null;
-      }
-
-      return {
-        at: new Date(timestamp * 1000).toISOString(),
-        value,
-      };
-    })
-    .filter(Boolean);
+  const points = parseMeasureBody(json.body);
 
   return {
     available: true,
