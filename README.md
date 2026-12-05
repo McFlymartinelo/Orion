@@ -496,6 +496,8 @@ PHILIPS_TV_MAC=aa:bb:cc:dd:ee:ff
 # PHILIPS_TV_SCHEME=https
 # Titan OS : seul le port Cast indique fiablement si la TV est allumée.
 # PHILIPS_TV_CAST_PORT=8009
+# Espacement des requêtes (ms) pour ne pas bloquer JointSpace. 0 = désactivé.
+# PHILIPS_TV_REQUEST_GAP_MS=500
 ```
 
 Sans `PHILIPS_TV_HOST`, Orion affiche un message explicite : renseigne

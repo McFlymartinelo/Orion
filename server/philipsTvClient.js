@@ -51,6 +51,9 @@ const AUTH_SHARED_KEY = Buffer.from(
 );
 
 const REQUEST_TIMEOUT_MS = 6000;
+// Le serveur JointSpace des TV Titan OS se bloque sous les rafales : on garde
+// un intervalle entre deux requêtes authentifiées (0 = désactivé).
+const REQUEST_GAP_MS = Number(env('PHILIPS_TV_REQUEST_GAP_MS', '500')) || 0;
 
 // Touches utiles côté Orion (noms jointSPACE).
 export const TV_KEYS = {
@@ -284,11 +287,21 @@ async function rawWithFallback(uri, options) {
     const next = fallbackTransport();
     try {
       const res = await call(next);
+      // Sur les TV Titan OS, le port 1925 répond mais refuse les endpoints
+      // authentifiés (403). Ne mémorise pas ce transport : force HTTPS.
+      if (res.status === 403) {
+        transport = previous;
+        throw new PhilipsTvUnavailableError(
+          'La TV refuse les commandes en HTTP (403). Force PHILIPS_TV_SCHEME=https et PHILIPS_TV_PORT=1926.',
+          { status: 403 }
+        );
+      }
       // Mémorise le transport qui fonctionne pour les prochaines requêtes.
       transport = next;
       return res;
     } catch (fallbackErr) {
       transport = previous;
+      if (fallbackErr instanceof PhilipsTvUnavailableError) throw fallbackErr;
       throw unavailableFrom(fallbackErr);
     }
   }
@@ -317,8 +330,17 @@ let authNc = 0;
 // plusieurs 401 simultanés réinitialiseraient `authNc` et feraient rejouer un
 // nonce digest en double (requête rejetée par la TV).
 let authQueue = Promise.resolve();
+let lastAuthRequestEnd = 0;
 function withAuthQueue(task) {
-  const run = authQueue.then(task, task);
+  const run = authQueue.then(async () => {
+    const wait = Math.max(0, lastAuthRequestEnd + REQUEST_GAP_MS - Date.now());
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    try {
+      return await task();
+    } finally {
+      lastAuthRequestEnd = Date.now();
+    }
+  });
   authQueue = run.catch(() => {});
   return run;
 }
@@ -718,10 +740,12 @@ export async function getStatus() {
   let screen = null;
   let powerState = null;
   let apiReachable = false;
+  let apiError = null;
   try {
     screen = await request('screenstate');
     apiReachable = true;
   } catch (err) {
+    apiError = err;
     if (err?.status === 401) throw err; // vrais identifiants invalides → 503
     // Uniquement si l'endpoint n'existe pas : on tente `powerstate` sans
     // doubler le délai d'attente d'une TV réellement injoignable.
@@ -730,6 +754,8 @@ export async function getStatus() {
       apiReachable = powerState != null;
     }
   }
+
+  const apiDetail = apiError?.message ? ` (${apiError.message})` : '';
 
   if (!apiReachable) {
     if (castOn === true) {
@@ -755,7 +781,8 @@ export async function getStatus() {
           sources: false,
         },
         error:
-          'TV allumée, mais l’API JointSpace ne répond pas. Redémarre la TV si les commandes échouent.',
+          `TV allumée, mais l’API JointSpace ne répond pas${apiDetail}. ` +
+          'Redémarre complètement la TV (débranche-la 30 s) si les commandes échouent.',
       };
     }
     return {
@@ -766,7 +793,7 @@ export async function getStatus() {
       powerSource: castOn == null ? 'api' : 'cast',
       castOn,
       host: config.host,
-      error: `TV injoignable sur ${config.host || 'PHILIPS_TV_HOST'}`,
+      error: `TV injoignable sur ${config.host || 'PHILIPS_TV_HOST'}${apiDetail}`,
     };
   }
 
