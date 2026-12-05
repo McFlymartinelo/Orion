@@ -73,6 +73,13 @@ describe('buildComfortPlan', () => {
     expect(plan.totals.savingsKwh).toBeGreaterThan(0);
   });
 
+  it('reste dans un ordre de grandeur réaliste (calibrage 30 W/K)', () => {
+    const plan = buildComfortPlan({ ...BASE, now: NOW });
+    // À 4 °C dehors, la clim doit tourner autour de 3–3,5 kWh/j, pas 7 kWh.
+    expect(plan.totals.kwh).toBeGreaterThan(2.5);
+    expect(plan.totals.kwh).toBeLessThan(4.5);
+  });
+
   it('affiche la nuit à 3 h', () => {
     const plan = buildComfortPlan({
       ...BASE,

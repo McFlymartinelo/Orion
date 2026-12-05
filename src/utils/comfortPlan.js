@@ -9,11 +9,30 @@ import { ELECTRICITY_PRICE_PER_KWH } from '../data/energy';
  * - `maxThermalWAt7` / `maxThermalDropWPerK` : puissance thermique de la clim,
  *   qui baisse quand il fait plus froid dehors.
  *
- * Ces valeurs sont des ordres de grandeur pour un appartement bien isolé ;
- * elles sont regroupées ici pour pouvoir les calibrer plus tard avec l'historique.
+ * Calibration du 06/12/2026 : `heatLossWPerK` passe de 65 à 28 W/K, ajusté
+ * sur la consommation réelle de la prise « Clim » (compteur Kasa) et sur le
+ * planning réel (2–5 h à 20 °C, 7–8 h 45 à 21 °C, 16 h 30–18 h 15 à 21 °C,
+ * 20 h 30–23 h à 20 °C). Sur les 10 jours ouvrés du 23 novembre au 4 décembre
+ * 2026 (températures extérieures Open-Meteo de Trappes, 1,1 à 6,9 °C), le
+ * meilleur ajustement donne 27–28 W/K avec `internalGainW` fixé à 100 W
+ * (RMSE ≈ 0,5 kWh/j, biais ≈ 0) ; on retient 28 W/K.
+ *
+ * L'historique Netatmo intérieur/extérieur a aussi été utilisé pour tenter de
+ * séparer la déperdition des apports internes via la décroissance nocturne.
+ * Il donne une constante de temps courte (C ≈ 1,3 MJ/K, UA ≈ 130 W/K,
+ * Qint ≈ 1 800 W), mais ne reproduit pas la consommation journalière : le
+ * logement reste autour de 20 °C clim coupée. Cela trahit un apport de base
+ * important (chauffage individuel de secours, apports internes, inertie du
+ * bâtiment) que ce modèle mono-zone ne sait pas isoler. Le logement étant au
+ * dernier étage (toiture au-dessus, un seul voisin), sa déperdition physique
+ * est probablement plus élevée : les 28 W/K sont une déperdition « effective »
+ * qui absorbe ces apports, pas l'enveloppe réelle. Les relances manuelles de
+ * la clim, hors planning, expliquent aussi une partie de la variabilité jour
+ * à jour. La calibration sur l'énergie journalière reste donc la référence.
+ * `internalGainW` reste à 100 W, les autres valeurs sont des ordres de grandeur.
  */
 export const DEFAULT_THERMAL = {
-  heatLossWPerK: 65,
+  heatLossWPerK: 28,
   internalGainW: 100,
   effectiveCapacityJPerK: 5_000_000,
   maxThermalWAt7: 3300,
@@ -387,7 +406,19 @@ function baselineEnergy({ dayTs, profile, hourly, fallbackOutdoor, thermal }) {
     fallbackOutdoor,
     thermal,
   });
-  return morningKwh + eveningKwh;
+  // Le baseline passe de la consigne du matin à celle du soir à `leaveAt` :
+  // il faut aussi l'énergie d'inertie pour ce saut de consigne (`maintenanceEnergy`
+  // ne compte que le maintien). Sans ce terme, un logement très bien isolé
+  // (faible déperdition) paraît ne rien économiser, car le préchauffage du soir
+  // doit remonter l'inertie que le baseline n'a jamais laissé redescendre.
+  const jumpK = Math.max(0, Number(profile.eveningTarget) - Number(profile.morningTarget));
+  const jumpKwh =
+    jumpK > 0
+      ? (thermal.effectiveCapacityJPerK * jumpK) /
+        3_600_000 /
+        heatCop(forecastAt(hourly, leaveTs, fallbackOutdoor) ?? fallbackOutdoor)
+      : 0;
+  return morningKwh + eveningKwh + jumpKwh;
 }
 
 /**
