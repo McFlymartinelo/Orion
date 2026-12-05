@@ -355,6 +355,22 @@ html[data-theme='mockup'] .orion-switch > span {
 html[data-theme='mockup'] .orion-switch[data-on='true'] > span {
   background: #fff;
 }
+
+/* ── Interrupteur : pastille pilotée par CSS ──
+   Le déplacement utilise uniquement `transform` et une variable de course
+   (`--orion-switch-travel`). On évite la classe Tailwind `translate-x-*`
+   (propriété `translate`) qui se cumulait avec le transform mobile sur les
+   builds minifiés : la pastille sortait de la piste et se faisait rogner. */
+.orion-switch {
+  --orion-switch-travel: 18px;
+}
+.orion-switch-thumb {
+  transform: translateX(0);
+  transition: transform 150ms ease;
+}
+.orion-switch[data-on='true'] > .orion-switch-thumb {
+  transform: translateX(var(--orion-switch-travel));
+}
 html[data-theme='mockup'] .orion-colhandle {
   background: linear-gradient(90deg, #19182d, #2a2342);
   border-color: #ffffff2e;
@@ -446,18 +462,13 @@ html[data-theme='mockup'] .orion-toast {
   .orion-mobile .orion-switch {
     width: 40px;
     height: 24px;
+    --orion-switch-travel: 16px;
   }
   .orion-mobile .orion-switch > span {
     top: 3px;
     left: 3px;
     width: 18px;
     height: 18px;
-    translate: none;
-    transform: none;
-  }
-  .orion-mobile .orion-switch[data-on='true'] > span {
-    translate: none;
-    transform: translateX(16px);
   }
 }
 
@@ -491,16 +502,13 @@ html[data-theme='mockup'] .orion-toast {
   .orion-mobile .orion-switch {
     width: 46px;
     height: 28px;
+    --orion-switch-travel: 18px;
   }
   .orion-mobile .orion-switch > span {
     top: 3px;
     left: 3px;
     width: 22px;
     height: 22px;
-    transform: none;
-  }
-  .orion-mobile .orion-switch[data-on='true'] > span {
-    transform: translateX(18px);
   }
 }
 

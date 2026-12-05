@@ -20,15 +20,14 @@ export default function Switch({ on, onClick, label, disabled = false }) {
       <span
         aria-hidden="true"
         data-on={on ? 'true' : 'false'}
-        className={`orion-switch relative flex h-[22px] w-10 items-center rounded-full transition-colors ${
+        className={`orion-switch relative flex h-[22px] w-10 shrink-0 items-center rounded-full transition-colors ${
           on ? 'bg-sky-400/80' : 'bg-white/15'
         }`}
       >
-        <span
-          className={`absolute left-[3px] top-[3px] h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
-            on ? 'translate-x-[18px]' : 'translate-x-0'
-          }`}
-        />
+        {/* Position de la pastille gérée par CSS (`--orion-switch-travel`) :
+            pas de classe translate ici, sinon elle se cumule avec le transform
+            des surcharges mobiles et la pastille sort de la piste. */}
+        <span className="orion-switch-thumb absolute left-[3px] top-[3px] h-4 w-4 rounded-full bg-white shadow-sm" />
       </span>
     </button>
   );
