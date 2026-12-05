@@ -261,23 +261,25 @@ export default function KasaHistory({
       </div>
 
       <div className="mt-2 flex shrink-0 items-start justify-between gap-3">
-        <div>
-          <p className="text-[11px] text-slate-300">
-            {totalLabel} ·{' '}
+        <div className="min-w-0">
+          <p className="text-[9px] uppercase leading-4 tracking-wide text-slate-500">{totalLabel}</p>
+          <p className="whitespace-nowrap text-[11px] leading-4 text-slate-300">
             <b className="text-white">{formatEnergy(total)}</b>
             <span className="text-slate-500"> · ≈ {formatCost(total)}</span>
           </p>
         </div>
-        <div className="shrink-0 text-right text-[10px] text-slate-500">
+        <div className="shrink-0 text-right text-[10px] leading-4 text-slate-500">
           {view !== 'month' && monthTotal > 0 && (
-            <p>
-              Ce mois
-              <br />
-              <b className="text-slate-300">{formatEnergy(monthTotal)}</b>
+            <p className="whitespace-nowrap">
+              Ce mois · <b className="text-slate-300">{formatEnergy(monthTotal)}</b>
             </p>
           )}
           {state.data?.todayKwh != null && (
-            <p className={view !== 'month' && monthTotal > 0 ? 'mt-1' : ''}>
+            <p
+              className={`whitespace-nowrap ${
+                view !== 'month' && monthTotal > 0 ? 'mt-0.5' : ''
+              }`}
+            >
               Aujourd’hui · {formatEnergy(state.data.todayKwh)}
             </p>
           )}

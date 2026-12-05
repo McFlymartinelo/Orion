@@ -11,15 +11,22 @@ export default function EnergyPowerBody({ energy }) {
     segments,
     gaps,
     coverage,
-    firstSample,
     kasaConnected,
   } = energy;
+
+  // Début réel de la courbe : le bord gauche de la période si l'historique la
+  // couvre, sinon le premier relevé disponible. Éviter d'afficher l'heure du
+  // plus vieux relevé conservé (24 h) quand la période sélectionnée est plus
+  // courte : « depuis 23:41 » en face d'un axe qui démarre à 17:41.
+  const chartStart = points.length ? Math.max(from, points[0][0]) : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-2">
         <span className="text-[10px] text-slate-500">
-          {firstSample ? `historique depuis ${fmtTime(firstSample)}` : 'aucun relevé pour l’instant'}
+          {chartStart != null
+            ? `historique depuis ${fmtTime(chartStart)}`
+            : 'aucun relevé sur la période'}
         </span>
         {points.length > 1 && coverage < 0.9 && (
           <span

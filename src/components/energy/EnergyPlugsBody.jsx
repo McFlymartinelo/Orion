@@ -6,12 +6,12 @@ export default function EnergyPlugsBody({ energy }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden pr-0.5">
         {plugs.map((d) => {
           const watts = d.on ? d.watts || 0 : 0;
           return (
             <div key={d.id}>
-              <div className="flex items-center gap-2 text-[11px]">
+              <div className="flex min-w-0 items-center gap-2 text-[11px]">
                 <button
                   type="button"
                   onClick={() => selectDevice(d.id)}
