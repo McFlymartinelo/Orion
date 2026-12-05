@@ -130,6 +130,15 @@ export function hueLightToPatch(light) {
   if (state.on != null) patch.on = Boolean(state.on);
   if (state.bri != null) patch.brightness = briToPct(state.bri);
 
+  // Capacité réelle du luminaire, indépendante de la couleur courante : une
+  // ampoule couleur réglée en blanc doit garder son sélecteur de couleur.
+  const capabilities = light.capabilities?.control ?? {};
+  if (Array.isArray(capabilities.colorgamut) || light.type === 'Extended color light') {
+    patch.supportsColor = true;
+  } else if (light.type === 'Color temperature light' || light.type === 'Dimmable light') {
+    patch.supportsColor = false;
+  }
+
   const mode = state.colormode;
   const enCt = mode === 'ct' && Boolean(state.ct);
   const enXy = !enCt && mode !== 'hs' && state.xy?.length >= 2;

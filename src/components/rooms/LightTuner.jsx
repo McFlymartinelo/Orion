@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbulb, Power, RefreshCw, X } from 'lucide-react';
 import useOrionStore from '../../store/useOrionStore';
 import { DEVICE_TYPES } from '../../data/mockData';
@@ -25,6 +25,7 @@ const BRIGHTNESS_PRESETS = [
 /** Une lampe blanche (peu saturée) pilote le blanc, pas les couleurs. */
 function supportsColors(device) {
   if (!device) return false;
+  if (typeof device.supportsColor === 'boolean') return device.supportsColor;
   if (device.type === DEVICE_TYPES.YEELIGHT || device.type === DEVICE_TYPES.YEELIGHT_STRIP) return true;
   if (device.type === DEVICE_TYPES.HUE_PLAY) return true;
   if (!device.color) return false;
@@ -44,18 +45,50 @@ export default function LightTuner({ device, onClose, mobile = false }) {
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
   const syncHueStatus = useOrionStore((s) => s.syncHueStatus);
   const syncYeelightStatus = useOrionStore((s) => s.syncYeelightStatus);
+  const hueScenes = useOrionStore((s) => s.hue.scenes);
+  const hueActiveSceneId = useOrionStore((s) => s.hue.activeSceneId);
+  const applyHueScene = useOrionStore((s) => s.applyHueScene);
 
   const [kelvin, setKelvinPreview] = useState(device?.kelvin ?? 4000);
+  const [sceneId, setSceneId] = useState('');
+  const [customColor, setCustomColor] = useState(device?.color ?? '#ffffff');
   const kelvinTimer = useRef(null);
+  const colorTimer = useRef(null);
 
   useEffect(() => {
     setKelvinPreview(device?.kelvin ?? 4000);
   }, [device?.id, device?.kelvin]);
 
   useEffect(() => {
+    setCustomColor(device?.color ?? '#ffffff');
+  }, [device?.id, device?.color]);
+
+  useEffect(() => {
+    if (hueActiveSceneId) setSceneId(hueActiveSceneId);
+  }, [hueActiveSceneId]);
+
+  useEffect(() => {
+    if (sceneId && !hueScenes.some((scene) => scene.id === sceneId)) setSceneId('');
+  }, [hueScenes, sceneId]);
+
+  useEffect(() => {
     const timer = kelvinTimer;
-    return () => clearTimeout(timer.current);
+    const color = colorTimer;
+    return () => {
+      clearTimeout(timer.current);
+      clearTimeout(color.current);
+    };
   }, [device?.id]);
+
+  const sceneGroups = useMemo(() => {
+    const groups = new Map();
+    for (const scene of hueScenes) {
+      const key = scene.groupName || 'Toutes les pièces';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(scene);
+    }
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr'));
+  }, [hueScenes]);
 
   if (!device) {
     return (
@@ -76,11 +109,19 @@ export default function LightTuner({ device, onClose, mobile = false }) {
   const color = device.color || '#ffb877';
   const brightness = Math.min(100, Math.max(0, Math.round(device.brightness ?? 0)));
   const showColors = supportsColors(device);
+  const showHueScenes = Boolean(device.hueId);
 
   const handleKelvin = (value) => {
     setKelvinPreview(value);
     clearTimeout(kelvinTimer.current);
     kelvinTimer.current = setTimeout(() => setKelvin(device.id, value), 150);
+  };
+
+  const handleCustomColor = (event) => {
+    const value = event.target.value;
+    setCustomColor(value);
+    clearTimeout(colorTimer.current);
+    colorTimer.current = setTimeout(() => setColor(device.id, value), 180);
   };
 
   // Relance uniquement la synchronisation de l'intégration de la lampe :
@@ -153,6 +194,7 @@ export default function LightTuner({ device, onClose, mobile = false }) {
                     type="button"
                     onClick={() => {
                       clearTimeout(kelvinTimer.current);
+                      setCustomColor(preset.value);
                       setColor(device.id, preset.value);
                     }}
                     disabled={!known}
@@ -173,6 +215,17 @@ export default function LightTuner({ device, onClose, mobile = false }) {
                 );
               })}
             </div>
+            <label className="mt-2 flex min-h-11 items-center justify-between gap-2 rounded-field border border-border bg-surface-2 px-3">
+              <span className="text-[11px] font-medium text-muted">Couleur personnalisée</span>
+              <input
+                type="color"
+                value={customColor}
+                onChange={handleCustomColor}
+                disabled={!known}
+                aria-label={`Couleur personnalisée de ${device.name}`}
+                className="h-8 w-12 cursor-pointer rounded-md border border-border bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </label>
           </>
         ) : (
           <>
@@ -209,6 +262,44 @@ export default function LightTuner({ device, onClose, mobile = false }) {
           </>
         )}
       </div>
+
+      {showHueScenes && hueScenes.length > 0 && (
+        <div className="mt-3 shrink-0">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-muted">Scènes Hue</p>
+            <span className="text-[10px] tabular-nums text-muted-2">
+              {hueScenes.length} scènes
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <select
+              value={sceneId}
+              onChange={(event) => setSceneId(event.target.value)}
+              aria-label="Choisir une scène Hue"
+              className="min-h-11 min-w-0 flex-1 rounded-field border border-border bg-surface-2 px-2 text-[11px] text-text outline-none focus:border-accent-hover"
+            >
+              <option value="">Choisir une scène…</option>
+              {sceneGroups.map(([group, list]) => (
+                <optgroup key={group} label={group}>
+                  {list.map((scene) => (
+                    <option key={scene.id} value={scene.id}>
+                      {scene.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => sceneId && applyHueScene(sceneId)}
+              disabled={!sceneId}
+              className="min-h-11 shrink-0 rounded-field border border-accent bg-accent px-3 text-[11px] font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Appliquer
+            </button>
+          </div>
+        </div>
+      )}
 
       <button
         type="button"
