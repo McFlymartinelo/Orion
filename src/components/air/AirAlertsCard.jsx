@@ -28,15 +28,17 @@ export default function AirAlertsCard() {
         >
           <span
             aria-hidden="true"
-            className={`relative h-6 w-11 rounded-full border transition-colors ${
+            className={`relative block h-6 w-11 rounded-full border transition-colors ${
               enabled ? 'border-[#53dfa0aa] bg-[#16332c]' : 'border-border bg-surface-2'
             }`}
           >
+            {/* `left` explicite : sans lui, la position statique du pouce le
+                repousse hors de la piste (il était collé au bord droit). */}
             <span
-              className={`absolute top-0.5 h-[18px] w-[18px] rounded-full transition-transform ${
+              className={`absolute left-[2px] top-[2px] h-[18px] w-[18px] rounded-full transition-transform ${
                 enabled
-                  ? 'translate-x-[22px] bg-[#80efb9] shadow-[0_0_8px_#53dfa0]'
-                  : 'translate-x-0.5 bg-muted-2'
+                  ? 'translate-x-[20px] bg-[#80efb9] shadow-[0_0_4px_#53dfa0aa]'
+                  : 'translate-x-0 bg-muted-2'
               }`}
             />
           </span>
