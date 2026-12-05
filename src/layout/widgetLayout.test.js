@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clamp, computeMetrics, fitsWith, pack } from './widgetLayout';
+import { clamp, computeFullMetrics, computeMetrics, fitsWith, pack } from './widgetLayout';
 
 // Types minimalistes : les tests portent sur le moteur de placement, pas sur
 // le catalogue réel (qui importe des icônes React).
@@ -80,6 +80,22 @@ describe('pack', () => {
     expect(result.ok).toBe(false);
     expect(result.placements).toHaveLength(1);
     expect(result.placements[0].widget.id).toBe('a');
+  });
+
+  it('étire les widgets du bas jusqu’au bord avec fill', () => {
+    const metrics = computeFullMetrics({ width: 1200, height: 600, row: 10, gap: 10 });
+    const result = pack(
+      [widget('a', 'wide', { w: 6 }), widget('b', 'wide', { w: 6 })],
+      metrics,
+      TYPES,
+      false,
+      { fill: true }
+    );
+
+    expect(result.ok).toBe(true);
+    for (const placement of result.placements) {
+      expect(placement.row + placement.rows).toBe(metrics.right.rows);
+    }
   });
 });
 

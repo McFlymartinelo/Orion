@@ -18,6 +18,7 @@ function sanitizeWidget(raw) {
   if (typeof raw.id === 'string') widget.id = raw.id;
   if (Number.isFinite(raw.w)) widget.w = clamp(Math.round(raw.w), 1, 12);
   if (Number.isFinite(raw.h)) widget.h = clamp(Math.round(raw.h), 1, 80);
+  if (raw.hLocked === true) widget.hLocked = true;
   return widget;
 }
 

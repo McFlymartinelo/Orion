@@ -256,11 +256,52 @@ function place(rects, widget, type, regionName, region, forceMin) {
 }
 
 /**
+ * Étire les widgets du bas pour qu'ils touchent le bord de leur région.
+ *
+ * Chaque widget ne peut descendre que dans les colonnes qu'il occupe déjà : on
+ * s'arrête au premier widget situé dessous. Les widgets côte à côte peuvent
+ * donc finir à des hauteurs différentes, mais toute la hauteur disponible est
+ * utilisée (plus de bande vide en bas de la page Énergie).
+ */
+function stretchToFill(placements, metrics) {
+  const byRegion = new Map();
+  for (const placement of placements) {
+    const list = byRegion.get(placement.region) ?? [];
+    list.push(placement);
+    byRegion.set(placement.region, list);
+  }
+
+  for (const [regionName, list] of byRegion) {
+    const region = metrics[regionName];
+    if (!region || region.rows <= 0) continue;
+
+    // Du bas vers le haut : un widget étiré ne décale jamais celui du dessus.
+    list.sort((a, b) => b.row - a.row);
+    for (const placement of list) {
+      let limit = region.rows;
+      for (const other of list) {
+        if (other === placement || other.row < placement.row) continue;
+        const horizontalOverlap =
+          other.col < placement.col + placement.span &&
+          other.col + other.span > placement.col;
+        if (horizontalOverlap && other.row >= placement.row + placement.rows) {
+          limit = Math.min(limit, other.row);
+        }
+      }
+      const targetRows = limit - placement.row;
+      if (targetRows > placement.rows) placement.rows = targetRows;
+    }
+  }
+}
+
+/**
  * Place tous les widgets dans l'ordre. En mode strict, renvoie `{ ok: false }` dès
  * qu'un widget ne tient pas ; en mode `lenient`, retente à taille minimale puis
  * ignore les widgets qui ne tiennent vraiment pas (`ok` reste false).
+ *
+ * `options.fill` étire les widgets du bas jusqu'au bord bas de la grille.
  */
-export function pack(widgets, metrics, types, lenient = false) {
+export function pack(widgets, metrics, types, lenient = false, options = {}) {
   const rects = [];
   const placements = [];
   let ok = true;
@@ -292,6 +333,27 @@ export function pack(widgets, metrics, types, lenient = false) {
       region,
     });
   }
+
+  if (ok && options.fill) {
+    stretchToFill(placements, metrics);
+    // Les emprises servent au calcul de la zone libre : on les reconstruit avec
+    // les hauteurs étirées.
+    rects.length = 0;
+    for (const placement of placements) {
+      const regionMetrics = metrics[placement.region];
+      rects.push({
+        ...footprint(
+          regionMetrics,
+          placement.row,
+          placement.col,
+          placement.span,
+          placement.rows
+        ),
+        region: placement.region,
+      });
+    }
+  }
+
   return { ok, placements, occ: rects };
 }
 
@@ -367,9 +429,9 @@ export const canAddAny = (widgets, metrics, types) =>
   Object.keys(types).some((id) => tryAdd(widgets, id, metrics, types, () => '_probe'));
 
 /** True si `widgets` avec `patch` appliqué à `id` tient toujours à l'écran. */
-export function fitsWith(widgets, id, patch, metrics, types) {
+export function fitsWith(widgets, id, patch, metrics, types, options = {}) {
   const next = widgets.map((w) => (w.id === id ? { ...w, ...patch } : w));
-  return pack(next, metrics, types).ok;
+  return pack(next, metrics, types, false, options).ok;
 }
 
 /** Rectangle en px d'un placement, dans le repère de la scène. */
