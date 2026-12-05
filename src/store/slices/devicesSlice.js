@@ -39,20 +39,24 @@ export function createDevicesSlice(set, get, sync) {
      * Allume / éteint un équipement et synchronise ses intégrations.
      * @param {string} id
      */
-    toggleDevice: (id) =>
-      set((state) => {
-        const device = state.devices[id];
-        if (!device) return {};
-        const on = !device.on;
-        logActivity(deviceActionLabel(device, on));
-        sync.syncHue(device, { on });
-        sync.syncClimate(device, { on });
-        sync.syncKasa(device, { on });
-        sync.syncYeelight(device, { on });
-        sync.syncAlexa(device, { on });
-        // Clim et prise Kasa restent indépendants (pas de syncPowerPlug).
-        return { devices: { ...state.devices, [id]: { ...device, on } } };
-      }),
+    toggleDevice: (id) => {
+      const device = get().devices[id];
+      if (!device) return;
+      const on = !device.on;
+      logActivity(deviceActionLabel(device, on));
+      set((state) => ({
+        devices: { ...state.devices, [id]: { ...state.devices[id], on } },
+      }));
+      // Les synchronisations partent après la mise à jour optimiste : certaines
+      // (Midea) écrivent aussitôt `controlling` dans le store, et un appel
+      // depuis l'updater `set` serait écrasé par son résultat.
+      sync.syncHue(device, { on });
+      sync.syncClimate(device, { on });
+      sync.syncKasa(device, { on });
+      sync.syncYeelight(device, { on });
+      sync.syncAlexa(device, { on });
+      // Clim et prise Kasa restent indépendants (pas de syncPowerPlug).
+    },
 
     /**
      * Met à jour partiellement un équipement (volume Alexa inclus).

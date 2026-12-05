@@ -189,8 +189,10 @@ export default function RoomsPage() {
   };
 
   const equipment = [];
-  if (tv) equipment.push(<RoomTvCard key="tv" device={tv} />);
+  // La clim d'abord : c'est l'équipement qu'on vient régler le plus souvent,
+  // et la carte TV non appairée prenait toute la largeur au-dessus d'elle.
   if (climate) equipment.push(<RoomClimateCard key="climate" device={climate} />);
+  if (tv) equipment.push(<RoomTvCard key="tv" device={tv} />);
   if (alexa) equipment.push(<RoomAlexaCard key="alexa" device={alexa} />);
   if (plugs.length) equipment.push(<RoomPlugsCard key="plugs" devices={plugs} />);
   const equipmentColumns =
@@ -212,7 +214,7 @@ export default function RoomsPage() {
         />
 
         <main className="orion-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
-          <header className="sticky top-0 z-20 flex shrink-0 flex-col gap-3 bg-[#0d0b1a]/95 pb-2 backdrop-blur-md lg:flex-row lg:items-start lg:justify-between">
+          <header className="relative z-30 flex shrink-0 flex-col gap-3 bg-[#0d0b1a] pb-2 pt-1 shadow-[0_10px_18px_rgba(13,11,26,0.92)] lg:sticky lg:top-0 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
               <h1 className="text-[30px] font-semibold leading-9 tracking-[-0.02em] text-text">
                 {room.name}
@@ -272,7 +274,7 @@ export default function RoomsPage() {
           </header>
 
           {lights.length > 0 ? (
-            <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid scroll-mt-28 shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
               {lights.map((light) => (
                 <LightCard
                   key={light.id}
@@ -292,7 +294,7 @@ export default function RoomsPage() {
           )}
 
           {equipment.length > 0 && (
-            <div className={`grid shrink-0 gap-2.5 ${equipmentColumns}`}>{equipment}</div>
+            <div className={`grid scroll-mt-28 shrink-0 gap-2.5 ${equipmentColumns}`}>{equipment}</div>
           )}
         </main>
 

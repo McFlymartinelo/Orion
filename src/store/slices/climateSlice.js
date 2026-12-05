@@ -22,6 +22,9 @@ export function createClimateSlice(set, get, sync) {
     syncMideaStatus: async () => {
       const clim = get().devices['clim-mobile'];
       if (!clim?.mideaId) return;
+      // Une commande est en cours : ne pas écraser l'état optimiste avec un
+      // relevé parti avant elle (la clim met un instant à appliquer le patch).
+      if (clim.controlling) return;
       set((state) => ({ midea: { ...state.midea, syncing: true } }));
       try {
         const status = await fetchMideaStatus();
@@ -40,6 +43,7 @@ export function createClimateSlice(set, get, sync) {
               ...patch,
               pending: false,
               offline: false,
+              controlError: null,
             },
           },
           midea: {
@@ -69,25 +73,35 @@ export function createClimateSlice(set, get, sync) {
       }
     },
 
+    /**
+     * Applique un patch clim (marche, consigne, mode, ventilation) en une seule
+     * commande. Évite deux requêtes concurrentes quand on allume la clim et
+     * qu'on choisit un mode dans le même geste.
+     * @param {string} id
+     * @param {{on?: boolean, targetTemp?: number, mode?: string, fanSpeed?: number}} patch
+     */
+    setClimateState: (id, patch) => {
+      const device = get().devices[id];
+      if (!device) return;
+      const next = {};
+      if ('on' in patch) next.on = Boolean(patch.on);
+      if ('targetTemp' in patch) next.targetTemp = clamp(Math.round(patch.targetTemp), 16, 30);
+      if ('mode' in patch) next.mode = patch.mode;
+      if ('fanSpeed' in patch) next.fanSpeed = clamp(Math.round(patch.fanSpeed), 1, 3);
+      set((state) => ({
+        devices: { ...state.devices, [id]: { ...state.devices[id], ...next } },
+      }));
+      // Après le set : la synchronisation Midea pose `controlling` dans le store.
+      sync.syncClimate(get().devices[id], patch);
+    },
+
     // --- Climatisation (thermostat / Tuya) ---
     /**
      * Règle la consigne de température (16-30 °C).
      * @param {string} id
      * @param {number} temp
      */
-    setTargetTemp: (id, temp) =>
-      set((state) => {
-        const device = state.devices[id];
-        if (!device) return {};
-        const value = clamp(Math.round(temp), 16, 30);
-        sync.syncClimate(device, { targetTemp: value });
-        return {
-          devices: {
-            ...state.devices,
-            [id]: { ...device, targetTemp: value },
-          },
-        };
-      }),
+    setTargetTemp: (id, temp) => get().setClimateState(id, { targetTemp: temp }),
 
     /**
      * Incrémente / décrémente la consigne.
@@ -105,33 +119,21 @@ export function createClimateSlice(set, get, sync) {
      * @param {string} id
      * @param {'cool'|'fan'|'dry'} mode
      */
-    setClimateMode: (id, mode) =>
-      set((state) => {
-        const device = state.devices[id];
-        if (!device) return {};
-        const modeLabel = { cool: 'Froid', fan: 'Ventilation', dry: 'Déshumidification' }[mode] ?? mode;
-        logActivity(`${device.name} · mode ${modeLabel}`);
-        sync.syncClimate(device, { mode });
-        return { devices: { ...state.devices, [id]: { ...device, mode } } };
-      }),
+    setClimateMode: (id, mode) => {
+      const device = get().devices[id];
+      if (!device) return;
+      const modeLabel =
+        { cool: 'Froid', heat: 'Chaud', fan: 'Ventilation', dry: 'Déshumidification' }[mode] ??
+        mode;
+      logActivity(`${device.name} · mode ${modeLabel}`);
+      get().setClimateState(id, { mode });
+    },
 
     /**
      * Change la vitesse de ventilation (1-3).
      * @param {string} id
      * @param {number} fanSpeed
      */
-    setFanSpeed: (id, fanSpeed) =>
-      set((state) => {
-        const device = state.devices[id];
-        if (!device) return {};
-        const value = clamp(fanSpeed, 1, 3);
-        sync.syncClimate(device, { fanSpeed: value });
-        return {
-          devices: {
-            ...state.devices,
-            [id]: { ...device, fanSpeed: value },
-          },
-        };
-      }),
+    setFanSpeed: (id, fanSpeed) => get().setClimateState(id, { fanSpeed }),
   };
 }

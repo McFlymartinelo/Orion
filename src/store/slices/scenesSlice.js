@@ -19,33 +19,40 @@ export function createScenesSlice(set, get, sync) {
      * (`deviceStatesOff` ou `on: false`).
      * @param {string} sceneId
      */
-    applyScene: (sceneId) =>
-      set((state) => {
-        const scene = state.scenes.find((s) => s.id === sceneId);
-        if (!scene) return {};
+    applyScene: (sceneId) => {
+      const state = get();
+      const scene = state.scenes.find((s) => s.id === sceneId);
+      if (!scene) return;
 
-        const turningOff = Boolean(scene.toggle && state.activeScene === sceneId);
-        logActivity(
-          `Scène « ${scene.label} »${turningOff ? ' · extinction' : ''}`,
-          'scene'
-        );
-        const states = turningOff
-          ? scene.deviceStatesOff ??
-            Object.fromEntries(Object.keys(scene.deviceStates).map((id) => [id, { on: false }]))
-          : scene.deviceStates;
+      const turningOff = Boolean(scene.toggle && state.activeScene === sceneId);
+      logActivity(
+        `Scène « ${scene.label} »${turningOff ? ' · extinction' : ''}`,
+        'scene'
+      );
+      const states = turningOff
+        ? scene.deviceStatesOff ??
+          Object.fromEntries(Object.keys(scene.deviceStates).map((id) => [id, { on: false }]))
+        : scene.deviceStates;
 
-        let devices = { ...state.devices };
-        Object.entries(states).forEach(([deviceId, patch]) => {
-          const device = devices[deviceId];
-          if (!device) return;
-          devices[deviceId] = { ...device, ...patch };
-          sync.syncHue(device, patch);
-          sync.syncClimate(device, patch);
-          sync.syncKasa(device, patch);
-          sync.syncYeelight(device, patch);
-          sync.syncTv(device, patch);
-        });
-        return { devices, activeScene: turningOff ? null : sceneId };
-      }),
+      const devices = { ...state.devices };
+      const queue = [];
+      Object.entries(states).forEach(([deviceId, patch]) => {
+        const device = devices[deviceId];
+        if (!device) return;
+        devices[deviceId] = { ...device, ...patch };
+        queue.push([device, patch]);
+      });
+      set({ devices, activeScene: turningOff ? null : sceneId });
+
+      // Les synchronisations partent après le set : Midea écrit `controlling`
+      // immédiatement dans le store, ce qui serait écrasé depuis un updater.
+      for (const [device, patch] of queue) {
+        sync.syncHue(device, patch);
+        sync.syncClimate(device, patch);
+        sync.syncKasa(device, patch);
+        sync.syncYeelight(device, patch);
+        sync.syncTv(device, patch);
+      }
+    },
   };
 }

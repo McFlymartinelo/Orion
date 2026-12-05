@@ -54,14 +54,69 @@ export function syncHue(device, patch) {
 let mideaTempTimer = null;
 let pendingMideaTemp = null;
 
-function sendMideaTempDebounced(value) {
-  pendingMideaTemp = value;
+/** Ne garde que les champs d'état renvoyés par le serveur Midea. */
+function mideaStatusPatch(status) {
+  const patch = {};
+  if (!status) return patch;
+  if (status.on != null) patch.on = status.on;
+  if (status.targetTemp != null) patch.targetTemp = status.targetTemp;
+  if (status.currentTemp != null) patch.currentTemp = status.currentTemp;
+  if (status.mode != null) patch.mode = status.mode;
+  if (status.fanSpeed != null) patch.fanSpeed = status.fanSpeed;
+  if (status.humidity != null) patch.humidity = status.humidity;
+  return patch;
+}
+
+/**
+ * Applique la réponse de la clim (état réel relu) ou remonte l'erreur au widget.
+ * @param {string} id
+ * @param {{status?: Object}|null} result
+ * @param {Function} [applyResult]
+ */
+function applyMideaResult(id, result, applyResult) {
+  if (!applyResult) return;
+  if (result?.status) {
+    applyResult(id, {
+      ...mideaStatusPatch(result.status),
+      pending: false,
+      offline: false,
+      controlling: false,
+      controlError: null,
+    });
+  } else {
+    applyResult(id, { controlling: false });
+  }
+}
+
+/**
+ * Envoie une commande Midea et reflète l'état relu dans le store. Le widget
+ * affiche « Synchro… » pendant l'aller-retour et l'erreur éventuelle ensuite.
+ * @param {string} id
+ * @param {Object} patch
+ * @param {Function} [applyResult]
+ */
+function sendMideaControlPatch(id, patch, applyResult) {
+  applyResult?.(id, { controlling: true, controlError: null });
+  sendMideaControl(patch)
+    .then((result) => applyMideaResult(id, result, applyResult))
+    .catch((err) => {
+      console.warn('[midea] contrôle :', err.message);
+      applyResult?.(id, {
+        controlling: false,
+        pending: false,
+        controlError: err.message ?? 'Commande Midea refusée',
+      });
+    });
+}
+
+function sendMideaTempDebounced(id, value, applyResult) {
+  pendingMideaTemp = { id, value, applyResult };
   if (mideaTempTimer) clearTimeout(mideaTempTimer);
   mideaTempTimer = setTimeout(() => {
     const next = pendingMideaTemp;
     mideaTempTimer = null;
     pendingMideaTemp = null;
-    if (next != null) sendMideaControl({ targetTemp: next }).catch(console.warn);
+    if (next) sendMideaControlPatch(next.id, { targetTemp: next.value }, next.applyResult);
   }, 350);
 }
 
@@ -80,18 +135,20 @@ export function clearPendingMideaTemp() {
  * sinon Tuya Cloud (DrPrepare, conservé en secours).
  * @param {OrionDevice} device
  * @param {Object} patch
+ * @param {(id: string, patch: Object) => void} [applyResult] Met à jour le store
+ *   avec l'état réellement relu après la commande.
  */
-export function syncClimate(device, patch) {
+export function syncClimate(device, patch, applyResult) {
   if (device?.mideaId) {
     const mideaPatch = buildMideaPatch(patch);
     if (!mideaPatch) return;
     const keys = Object.keys(mideaPatch);
     if (keys.length === 1 && keys[0] === 'targetTemp') {
-      sendMideaTempDebounced(mideaPatch.targetTemp);
+      sendMideaTempDebounced(device.id, mideaPatch.targetTemp, applyResult);
       return;
     }
     clearPendingMideaTemp();
-    sendMideaControl(mideaPatch).catch(console.warn);
+    sendMideaControlPatch(device.id, mideaPatch, applyResult);
     return;
   }
   if (device?.tuyaId) {

@@ -35,6 +35,7 @@ export function createDeviceSync(set, get) {
   const syncKasaDevice = (device, patch) => syncKasa(device, patch, applyResult);
   const syncYeelightDevice = (device, patch) => syncYeelight(device, patch, applyResult);
   const syncAlexaDevice = (device, patch) => syncAlexa(device, patch, applyResult);
+  const syncClimateDevice = (device, patch) => syncClimate(device, patch, applyResult);
 
   /**
    * Applique un patch de scène à la TV Philips : `on`, `volumePercent` et
@@ -73,7 +74,7 @@ export function createDeviceSync(set, get) {
   return {
     applyResult,
     syncHue,
-    syncClimate,
+    syncClimate: syncClimateDevice,
     syncKasa: syncKasaDevice,
     syncYeelight: syncYeelightDevice,
     syncAlexa: syncAlexaDevice,

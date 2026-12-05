@@ -51,7 +51,9 @@ export default function RoomTvCard({ device }) {
 
   return (
     <article
-      className="flex min-h-[190px] min-w-0 flex-col rounded-card border border-border bg-surface p-3 sm:col-span-2 lg:col-span-3"
+      className={`flex min-h-[190px] min-w-0 flex-col rounded-card border border-border bg-surface p-3 ${
+        paired ? 'sm:col-span-2 lg:col-span-2' : ''
+      }`}
       aria-label="TV Philips"
     >
       <div className="flex items-center justify-between gap-2">
