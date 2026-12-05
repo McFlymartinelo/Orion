@@ -72,7 +72,10 @@ export default function RoomAlexaCard({ device }) {
           <Speaker size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[13px] font-semibold text-text" title={device.name}>
+          <h3
+            className="truncate text-[13px] font-semibold text-text"
+            title={device.serial ? `${device.name} · ${device.serial}` : device.name}
+          >
             {device.name}
           </h3>
           <p className={`text-[11px] leading-4 ${known && device.on ? 'text-[#f7a8d0]' : 'text-muted-2'}`}>

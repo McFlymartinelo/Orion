@@ -41,6 +41,8 @@ export function createAlexaSlice(set, get, sync) {
           const patch = { pending: false, offline: false };
           if (status.on != null) patch.on = status.on;
           if (status.volume != null) patch.volume = status.volume;
+          if (status.serial) patch.serial = status.serial;
+          if (status.name) patch.echoName = status.name;
           devices[status.id] = { ...devices[status.id], ...patch };
         }
 

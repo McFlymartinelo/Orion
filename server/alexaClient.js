@@ -293,6 +293,20 @@ export async function getMappedStatuses() {
     console.warn('[alexa] DND list:', err.message);
   }
 
+  // Les volumes sont exposés par un endpoint dédié, y compris quand l'Echo ne
+  // joue rien. `getPlayerInfo` ne renvoie le volume que pendant une lecture.
+  const volumeMap = new Map();
+  try {
+    const volumeBody = await cb(client.getAllDeviceVolumes.bind(client));
+    for (const item of volumeBody?.volumes ?? []) {
+      if (item?.dsn != null && item.speakerVolume != null) {
+        volumeMap.set(item.dsn, Number(item.speakerVolume));
+      }
+    }
+  } catch (err) {
+    console.warn('[alexa] Volumes:', err.message);
+  }
+
   const results = [];
   for (const [id, serial] of map) {
     const dev = client.find(serial);
@@ -301,12 +315,14 @@ export async function getMappedStatuses() {
       continue;
     }
 
-    let volume = null;
-    try {
-      const player = await cb(client.getPlayerInfo.bind(client), serial);
-      volume = extractVolume(player);
-    } catch {
-      // pas de lecture en cours — volume inconnu
+    let volume = volumeMap.get(serial) ?? null;
+    if (volume == null) {
+      try {
+        const player = await cb(client.getPlayerInfo.bind(client), serial);
+        volume = extractVolume(player);
+      } catch {
+        // pas de lecture en cours — volume inconnu
+      }
     }
 
     const dnd = dndMap.has(serial) ? dndMap.get(serial) : false;
