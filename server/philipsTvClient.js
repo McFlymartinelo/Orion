@@ -57,8 +57,15 @@ const REQUEST_GAP_MS = Number(env('PHILIPS_TV_REQUEST_GAP_MS', '500')) || 0;
 
 // Connexions fraîches : certaines TV ferment la socket après un 401 digest.
 // Réutiliser cette socket provoque « socket hang up » sur la requête suivante.
+// `ALPNProtocols` est indispensable sur certaines TV : sans ALPN, le serveur
+// HTTPS coupe la connexion avant de répondre (socket hang up), alors que
+// curl/undici négocient http/1.1 et reçoivent bien le 401.
 const httpAgent = new http.Agent({ keepAlive: false });
-const httpsAgent = new https.Agent({ keepAlive: false, rejectUnauthorized: false });
+const httpsAgent = new https.Agent({
+  keepAlive: false,
+  rejectUnauthorized: false,
+  ALPNProtocols: ['http/1.1'],
+});
 
 // Touches utiles côté Orion (noms jointSPACE).
 export const TV_KEYS = {
@@ -232,9 +239,13 @@ function rawRequest({ scheme, port, uri, method, body, authHeader }) {
         method,
         agent: scheme === 'https' ? httpsAgent : httpAgent,
         rejectUnauthorized: false,
+        ...(scheme === 'https' ? { ALPNProtocols: ['http/1.1'] } : {}),
         timeout: REQUEST_TIMEOUT_MS,
         headers: {
-          Accept: 'application/json',
+          // Aligné sur curl/undici : certains firmwares refusent les requêtes
+          // sans User-Agent ou avec un Accept trop restrictif.
+          Accept: '*/*',
+          'User-Agent': 'Orion/1.0',
           ...(payload
             ? {
                 'Content-Type': 'application/json',
