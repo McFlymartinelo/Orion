@@ -494,10 +494,18 @@ PHILIPS_TV_HOST=192.168.1.50
 PHILIPS_TV_MAC=aa:bb:cc:dd:ee:ff
 # PHILIPS_TV_PORT=1926
 # PHILIPS_TV_SCHEME=https
+# Titan OS : seul le port Cast indique fiablement si la TV est allumée.
+# PHILIPS_TV_CAST_PORT=8009
 ```
 
 Sans `PHILIPS_TV_HOST`, Orion affiche un message explicite : renseigne
 l'adresse IP de la TV dans `.env` (ou via l'appairage, qui la mémorise).
+
+> **TV Philips Titan OS (2024+)** : `screenstate`/`powerstate` peuvent mentir
+> (« Off » écran allumé, « On » en veille). Orion sonde donc le port Cast
+> `8009` : il ferme ~11 s après la mise en veille et ouvre 15–30 s après le
+> réveil. Laisse Chromecast activé sur la TV. Si tu le désactives, mets
+> `PHILIPS_TV_CAST_PORT=0` : l'état retombera sur l'API, moins fiable.
 
 L'appairage peut aussi se faire **depuis Orion** : ouvrir la TV sur le plan →
 « Appairer la TV » → saisir le PIN affiché à l'écran.

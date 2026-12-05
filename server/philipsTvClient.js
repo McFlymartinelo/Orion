@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import dgram from 'node:dgram';
 import http from 'node:http';
 import https from 'node:https';
+import net from 'node:net';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +35,13 @@ const STORE_PATH = path.join(dataDir, '.philips-tv-token.json');
 const env = (key, fallback = '') => (process.env[key] ?? fallback).trim();
 
 const API_VERSION = () => env('PHILIPS_TV_API', '6') || '6';
+
+// Sur les TV Titan OS, `screenstate`/`powerstate` ne reflètent pas toujours la
+// réalité (screenstate « Off » écran allumé, powerstate « On » en veille). Le
+// récepteur Cast (8009) est le seul signal fiable : il ferme ~11 s après la
+// veille et ouvre 15–30 s après le réveil. `0` désactive la sonde.
+const CAST_PORT = () => Number(env('PHILIPS_TV_CAST_PORT', '8009')) || 0;
+const CAST_PROBE_TIMEOUT_MS = 1200;
 
 // Clé partagée utilisée pour signer la demande d'appairage (identique à
 // haphilipsjs / Home Assistant).
@@ -132,6 +140,38 @@ function loadConfig() {
 export function isPhilipsTvConfigured() {
   const { username, password } = loadConfig();
   return Boolean(username && password);
+}
+
+/**
+ * Teste l'ouverture d'un port TCP. `null` = sonde désactivée, `true` = ouvert,
+ * `false` = fermé ou hôte injoignable.
+ * @param {string} host
+ * @param {number} port
+ * @param {number} [timeoutMs]
+ * @returns {Promise<boolean|null>}
+ */
+function probeTcpPort(host, port, timeoutMs = CAST_PROBE_TIMEOUT_MS) {
+  if (!host || !port) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(value);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+    socket.connect(port, host);
+  });
+}
+
+/** État « allumée » via le port Cast, ou `null` si la sonde est désactivée. */
+function readCastPower(host) {
+  return probeTcpPort(host, CAST_PORT());
 }
 
 // ── Transport HTTP(S) ────────────────────────────────────────────────────────
@@ -373,7 +413,9 @@ async function request(endpoint, options = {}) {
       });
     }
     if (res.status >= 400) {
-      throw new PhilipsTvUnavailableError(`TV HTTP ${res.status} sur /${endpoint}`);
+      throw new PhilipsTvUnavailableError(`TV HTTP ${res.status} sur /${endpoint}`, {
+        status: res.status,
+      });
     }
     return res.json;
   });
@@ -488,12 +530,16 @@ export async function pairGrant(state, pin) {
     );
   }
 
+  // La table ARP contient souvent la TV juste après l'appairage : on en profite
+  // pour mémoriser la MAC (nécessaire au Wake-on-LAN sur Titan OS).
+  const mac = await resolveMac(state.host).catch(() => '');
   const credentials = {
     host: state.host,
     username: state.device.id,
     password: state.authKey,
     deviceName: state.device.device_name,
     pairedAt: new Date().toISOString(),
+    ...(mac ? { mac } : {}),
   };
   writeStore({ ...(readStore() || {}), ...credentials });
   return { username: credentials.username, password: credentials.password };
@@ -662,27 +708,70 @@ export async function getStatus() {
     };
   }
 
-  // Sonde unique d'abord : séquentielle, pour ne pas lancer plusieurs 401
-  // simultanés sur le même nonce digest. Un échec réseau signifie « TV
-  // injoignable » (veille profonde, câble débranché) et non une panne serveur :
-  // on renvoie un 200 explicite au frontend.
-  let screen;
+  // Sur Titan OS, l'API HTTP reste joignable en veille et peut mentir sur
+  // l'état. On sonde donc le port Cast (sans auth) avant toute chose.
+  const castOn = await readCastPower(config.host);
+
+  // Sonde API séquentielle : un échec réseau signifie « TV injoignable »
+  // (veille profonde, câble débranché) et non une panne serveur : on renvoie un
+  // 200 explicite au frontend plutôt qu'un 503.
+  let screen = null;
+  let powerState = null;
+  let apiReachable = false;
   try {
     screen = await request('screenstate');
+    apiReachable = true;
   } catch (err) {
     if (err?.status === 401) throw err; // vrais identifiants invalides → 503
+    // Uniquement si l'endpoint n'existe pas : on tente `powerstate` sans
+    // doubler le délai d'attente d'une TV réellement injoignable.
+    if (err?.status === 404 || err?.status === 405) {
+      powerState = await softGet('powerstate');
+      apiReachable = powerState != null;
+    }
+  }
+
+  if (!apiReachable) {
+    if (castOn === true) {
+      // JointSpace coincé (connu sur Titan OS) mais la TV est bien allumée.
+      return {
+        available: true,
+        paired: true,
+        reachable: true,
+        power: true,
+        powerSource: 'cast',
+        castOn: true,
+        host: config.host,
+        screenState: null,
+        volume: null,
+        activity: null,
+        ambilight: null,
+        capabilities: {
+          keys: true,
+          volume: false,
+          ambilight: false,
+          textentry: false,
+          browser: false,
+          sources: false,
+        },
+        error:
+          'TV allumée, mais l’API JointSpace ne répond pas. Redémarre la TV si les commandes échouent.',
+      };
+    }
     return {
       available: false,
       paired: true,
       reachable: false,
       power: false,
+      powerSource: castOn == null ? 'api' : 'cast',
+      castOn,
       host: config.host,
       error: `TV injoignable sur ${config.host || 'PHILIPS_TV_HOST'}`,
     };
   }
 
   // Le reste des appels est volontairement séquentiel (même file digest).
-  const powerState = await softGet('powerstate');
+  if (powerState == null) powerState = await softGet('powerstate');
   const system = await getCachedSystem();
   const volume = await softGet('audio/volume');
   const activity = await softGet('activities/tv');
@@ -691,12 +780,15 @@ export async function getStatus() {
   const ambiTopology = await getCachedAmbilightTopology();
 
   const features = system?.featuring?.jsonfeatures ?? {};
-  const power =
-    screen?.screenstate != null
-      ? screen.screenstate === 'On'
-      : powerState?.powerstate != null
-        ? powerState.powerstate === 'On'
+  const apiPower =
+    powerState?.powerstate != null
+      ? powerState.powerstate === 'On'
+      : screen?.screenstate != null
+        ? screen.screenstate === 'On'
         : null;
+  // Le Cast est prioritaire : c'est le seul signal fiable sur Titan OS.
+  const power = castOn === true ? true : castOn === false ? false : apiPower;
+  const powerSource = castOn == null ? 'api' : 'cast';
 
   const current = volume?.current ?? null;
   const min = volume?.min ?? 0;
@@ -710,6 +802,8 @@ export async function getStatus() {
     model: system?.name ?? null,
     apiVersion: system?.api_version ?? null,
     power,
+    powerSource,
+    castOn,
     screenState: screen?.screenstate ?? null,
     volume:
       volume == null
@@ -762,19 +856,24 @@ export async function sendText(text) {
 
 /** Lit l'état marche/veille sans lever d'erreur (TV éteinte = inconnu). */
 function isOnFromStates(screen, powerState) {
-  if (screen?.screenstate != null) return screen.screenstate === 'On';
+  // `powerstate` est prioritaire quand la sonde Cast est désactivée.
   if (powerState?.powerstate != null) return powerState.powerstate === 'On';
+  if (screen?.screenstate != null) return screen.screenstate === 'On';
   return null;
 }
 
 async function readPowerState() {
-  const screen = await softGet('screenstate');
-  if (screen?.screenstate != null) return screen.screenstate === 'On';
+  const { host } = loadConfig();
+  const castOn = await readCastPower(host);
+  if (castOn !== null) return castOn; // signal fiable Titan OS
+
   const powerState = await softGet('powerstate');
-  return isOnFromStates(null, powerState);
+  if (powerState?.powerstate != null) return isOnFromStates(null, powerState);
+  const screen = await softGet('screenstate');
+  return isOnFromStates(screen, null);
 }
 
-/** Attend que la TV confirme son allumage (quelques centaines de ms). */
+/** Attend une confirmation rapide (l'ouverture Cast peut prendre 15–30 s). */
 async function waitForPowerOn(attempts = 3) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const state = await readPowerState();

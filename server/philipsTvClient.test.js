@@ -35,6 +35,8 @@ beforeAll(async () => {
   process.env.PHILIPS_TV_USER = 'utilisateur-test';
   process.env.PHILIPS_TV_PASS = 'mot-de-passe-test';
   process.env.PHILIPS_TV_MAC = '';
+  // Le test couvre la logique API sans dépendre d'un port Cast réel.
+  process.env.PHILIPS_TV_CAST_PORT = '0';
   delete process.env.PHILIPS_TV_PORT;
   delete process.env.PHILIPS_TV_DEBUG;
 
@@ -46,6 +48,7 @@ beforeAll(async () => {
       if (req.method === 'GET') return sendJson(res, { screenstate: state.screen });
       if (req.method === 'POST') {
         state.screen = 'On';
+        state.power = 'On';
         return sendJson(res, {});
       }
     }
@@ -87,6 +90,7 @@ afterAll(async () => {
   delete process.env.PHILIPS_TV_USER;
   delete process.env.PHILIPS_TV_PASS;
   delete process.env.PHILIPS_TV_MAC;
+  delete process.env.PHILIPS_TV_CAST_PORT;
 });
 
 beforeEach(() => {

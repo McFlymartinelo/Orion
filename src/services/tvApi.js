@@ -1,7 +1,8 @@
 // Service frontend Philips TV (jointSPACE via le proxy Express).
 // Toutes les requêtes passent par /api/tv/* : les identifiants restent serveur.
 
-const TIMEOUT_MS = 8000;
+// La TV peut mettre plusieurs secondes à répondre en veille / au réveil.
+const TIMEOUT_MS = 15000;
 
 async function request(method, path, body) {
   const ctrl = new AbortController();

@@ -20,6 +20,11 @@ const TV_DEVICE_ID = 'tv';
 // après commande) passent `{ force: true }`.
 const TV_SYNC_DEBOUNCE_MS = 5000;
 
+// Sur Titan OS, le port Cast met 11 s à fermer après la veille et 15–30 s à
+// ouvrir après le réveil : on garde l'état demandé pendant cette fenêtre.
+const TV_SETTLE_ON_MS = 35000;
+const TV_SETTLE_OFF_MS = 15000;
+
 const INITIAL_TV = {
   available: false,
   paired: false,
@@ -31,6 +36,9 @@ const INITIAL_TV = {
   // 'on' | 'standby' | 'off' | 'unknown' — ne jamais déduire l'état du seul
   // `devices.tv.on` (il reste périmé quand la TV ne répond plus).
   powerState: 'unknown',
+  // Horodatage de la dernière commande d'alimentation : pendant la fenêtre de
+  // stabilisation, un poll ne doit pas contredire l'état demandé.
+  powerChangedAt: 0,
   model: null,
   power: null,
   volume: null,
@@ -58,10 +66,15 @@ function flushVolume() {
 
 // Après une commande, l'état réel de la TV met un instant à se stabiliser.
 let resyncTimer = null;
-let powerOnTimer = null;
+let powerVerifyTimers = [];
+
+function clearPowerVerification() {
+  powerVerifyTimers.forEach((timer) => clearTimeout(timer));
+  powerVerifyTimers = [];
+}
 
 const WOL_HINT =
-  'La TV ne s’est pas allumée. Active « Switch On with Wi-Fi (WoWLAN) » (ou « Switch On with LAN ») dans Réglages → Sans fil et réseaux → Wired or Wi-Fi.';
+  'La TV ne s’est pas allumée après 30 s. Active « Switch On with Wi-Fi (WoWLAN) » (ou « Switch On with LAN ») dans Réglages → Sans fil et réseaux → Wired or Wi-Fi, et renseigne PHILIPS_TV_MAC dans .env.';
 
 function scheduleResync(get, delay = 1200) {
   if (resyncTimer) clearTimeout(resyncTimer);
@@ -157,16 +170,20 @@ export function createTvSlice(set, get) {
      */
     syncTvStatus: async (options = {}) => {
       const force = options?.force === true;
+      const verifyPower = options?.verifyPower === true;
+      // Pendant un allumage, ne jamais repasser à « off » avant la fin de la
+      // fenêtre : Cast peut mettre 15–30 s à ouvrir.
+      const confirmOnOnly = options?.confirmOnOnly === true;
       const state = get();
       const device = state.devices[TV_DEVICE_ID];
-      if (!device?.tvId) return;
+      if (!device?.tvId) return { skipped: true };
 
       // Une seule requête à la fois + anti-rebond : un échec ne renseigne pas
       // `lastSeen`, donc c'est `lastAttempt` qui protège de la boucle.
-      if (state.tv.syncing) return;
+      if (state.tv.syncing) return { skipped: true };
       const now = Date.now();
       if (!force && state.tv.lastAttempt && now - state.tv.lastAttempt < TV_SYNC_DEBOUNCE_MS) {
-        return;
+        return { skipped: true };
       }
 
       set((current) => ({
@@ -178,49 +195,88 @@ export function createTvSlice(set, get) {
         // Le serveur renvoie 200 avec `available: false` quand la TV est
         // appairée mais injoignable : c'est un état « éteinte », pas une panne.
         const reachable = status.available !== false;
-        const nextPowerState = powerStateFromStatus(status);
-        set((current) => ({
-          tv: {
-            ...current.tv,
-            ...status,
-            reachable,
-            powerState: nextPowerState,
-            syncing: false,
-            error: status.available ? status.error ?? null : status.error ?? 'TV injoignable',
-            lastSeen: status.available ? Date.now() : current.tv.lastSeen,
-          },
-          devices: {
-            ...current.devices,
-            [TV_DEVICE_ID]: {
-              ...current.devices[TV_DEVICE_ID],
-              on: status.available ? Boolean(status.power) : false,
-              pending: false,
-              offline: !status.available,
+        const statusPowerState = powerStateFromStatus(status);
+        set((current) => {
+          const at = Date.now();
+          const settleMs =
+            current.tv.powerState === 'on' ? TV_SETTLE_ON_MS : TV_SETTLE_OFF_MS;
+          const settling =
+            !verifyPower &&
+            current.tv.powerChangedAt > 0 &&
+            at - current.tv.powerChangedAt < settleMs;
+          // Pendant la fenêtre de stabilisation, on ne contredit pas l'état
+          // demandé (le Cast met 11–30 s à suivre).
+          const keepRequested =
+            (settling && statusPowerState !== current.tv.powerState) ||
+            (confirmOnOnly && statusPowerState !== 'on');
+          const nextPowerState = keepRequested ? current.tv.powerState : statusPowerState;
+          const nextOn = keepRequested
+            ? Boolean(current.devices[TV_DEVICE_ID]?.on)
+            : status.available
+              ? Boolean(status.power)
+              : false;
+          return {
+            tv: {
+              ...current.tv,
+              ...status,
+              reachable,
+              powerState: nextPowerState,
+              powerChangedAt: keepRequested ? current.tv.powerChangedAt : 0,
+              syncing: false,
+              error: status.available ? status.error ?? null : status.error ?? 'TV injoignable',
+              lastSeen: status.available ? at : current.tv.lastSeen,
             },
-          },
-        }));
+            devices: {
+              ...current.devices,
+              [TV_DEVICE_ID]: {
+                ...current.devices[TV_DEVICE_ID],
+                on: nextOn,
+                pending: false,
+                offline: keepRequested
+                  ? Boolean(current.devices[TV_DEVICE_ID]?.offline)
+                  : !status.available,
+              },
+            },
+          };
+        });
+        return status;
       } catch (err) {
-        set((current) => ({
-          tv: {
-            ...current.tv,
-            available: false,
-            reachable: false,
-            syncing: false,
-            error: err.message ?? 'TV injoignable',
-            // TV appairée mais serveur/réseau en erreur → on considère la TV
-            // éteinte ; jamais synchronisée → état inconnu.
-            powerState: current.tv.paired ? 'off' : 'unknown',
-          },
-          devices: {
-            ...current.devices,
-            [TV_DEVICE_ID]: {
-              ...current.devices[TV_DEVICE_ID],
-              on: false,
-              pending: false,
-              offline: true,
+        set((current) => {
+          const at = Date.now();
+          const settleMs = current.tv.powerState === 'on' ? TV_SETTLE_ON_MS : TV_SETTLE_OFF_MS;
+          const settling =
+            !verifyPower &&
+            current.tv.powerChangedAt > 0 &&
+            at - current.tv.powerChangedAt < settleMs;
+          const keepRequested = settling || (confirmOnOnly && current.tv.powerState === 'on');
+          return {
+            tv: {
+              ...current.tv,
+              available: false,
+              reachable: false,
+              syncing: false,
+              error: err.message ?? 'TV injoignable',
+              // TV appairée mais serveur/réseau en erreur → on considère la TV
+              // éteinte ; jamais synchronisée → état inconnu.
+              powerState: keepRequested
+                ? current.tv.powerState
+                : current.tv.paired
+                  ? 'off'
+                  : 'unknown',
+              powerChangedAt: keepRequested ? current.tv.powerChangedAt : 0,
             },
-          },
-        }));
+            devices: {
+              ...current.devices,
+              [TV_DEVICE_ID]: {
+                ...current.devices[TV_DEVICE_ID],
+                on: keepRequested ? Boolean(current.devices[TV_DEVICE_ID]?.on) : false,
+                pending: false,
+                offline: true,
+              },
+            },
+          };
+        });
+        return null;
       }
     },
 
@@ -229,6 +285,8 @@ export function createTvSlice(set, get) {
      * @param {boolean} on
      */
     setTvPower: (on) => {
+      clearPowerVerification();
+      const requestedAt = Date.now();
       logActivity(`TV Philips · ${on ? 'allumée' : 'en veille'}`);
       patchDevice({ on, offline: false });
       set((state) => ({
@@ -236,30 +294,70 @@ export function createTvSlice(set, get) {
           ...state.tv,
           power: on,
           powerState: on ? 'on' : 'standby',
+          powerChangedAt: requestedAt,
+          error: null,
         },
       }));
       apiSetPower(on)
         .then((result) => {
+          const already = Boolean(result?.alreadyInState);
           if (!on) {
-            scheduleResync(get, 900);
+            // Le Cast ferme ~11 s après la veille.
+            powerVerifyTimers.push(
+              setTimeout(async () => {
+                const status = await get().syncTvStatus({ force: true, verifyPower: true });
+                if (status?.skipped) return;
+                if (status?.power === true) {
+                  set((state) => ({
+                    tv: { ...state.tv, error: 'La TV n’a pas confirmé la mise en veille.' },
+                  }));
+                }
+              }, already ? 1500 : TV_SETTLE_OFF_MS)
+            );
             return;
           }
-          // La TV s'est peut-être déjà allumée via l'API (sans MAC) : on
-          // resynchronise pour confirmer l'état réel.
-          if (powerOnTimer) clearTimeout(powerOnTimer);
-          powerOnTimer = setTimeout(async () => {
-            powerOnTimer = null;
-            await get().syncTvStatus({ force: true });
-            if (get().tv.powerState !== 'on') {
-              set((state) => ({ tv: { ...state.tv, error: WOL_HINT } }));
-            }
-          }, result?.alreadyInState ? 600 : 7000);
+
+          // Allumage : le Cast peut mettre 15–30 s à ouvrir. On garde l'état
+          // optimiste « on » et on vérifie plusieurs fois, sans jamais repasser
+          // à « off » avant la dernière tentative.
+          const delays = already ? [1200] : [10000, 20000, 30000, TV_SETTLE_ON_MS];
+          delays.forEach((delay, index) => {
+            const last = index === delays.length - 1;
+            powerVerifyTimers.push(
+              setTimeout(async () => {
+                const status = await get().syncTvStatus({
+                  force: true,
+                  verifyPower: true,
+                  confirmOnOnly: true,
+                });
+                if (status?.skipped) return;
+                if (status?.power === true) {
+                  clearPowerVerification();
+                  return;
+                }
+                if (last) {
+                  clearPowerVerification();
+                  patchDevice({ on: false, offline: true });
+                  set((state) => ({
+                    tv: {
+                      ...state.tv,
+                      powerState: 'off',
+                      powerChangedAt: 0,
+                      error: WOL_HINT,
+                    },
+                  }));
+                }
+              }, delay)
+            );
+          });
         })
         .catch((err) => {
           console.warn('[tv] power', err);
+          clearPowerVerification();
           set((state) => ({
             tv: {
               ...state.tv,
+              powerChangedAt: 0,
               error: err.message ?? WOL_HINT,
             },
           }));
