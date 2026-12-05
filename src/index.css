@@ -344,24 +344,16 @@ html[data-theme='mockup'] .orion-watts {
   letter-spacing: -0.5px;
 }
 html[data-theme='mockup'] .orion-switch {
-  width: 28px;
-  height: 16px;
   background: #454761;
 }
-html[data-theme='mockup'] .orion-switch[aria-checked='true'] {
+html[data-theme='mockup'] .orion-switch[data-on='true'] {
   background: #d34096;
 }
 html[data-theme='mockup'] .orion-switch > span {
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
   background: #c7c9d9;
-  translate: none;
 }
-html[data-theme='mockup'] .orion-switch[aria-checked='true'] > span {
+html[data-theme='mockup'] .orion-switch[data-on='true'] > span {
   background: #fff;
-  translate: 12px 0;
 }
 html[data-theme='mockup'] .orion-colhandle {
   background: linear-gradient(90deg, #19182d, #2a2342);
@@ -463,7 +455,7 @@ html[data-theme='mockup'] .orion-toast {
     translate: none;
     transform: none;
   }
-  .orion-mobile .orion-switch[aria-checked='true'] > span {
+  .orion-mobile .orion-switch[data-on='true'] > span {
     translate: none;
     transform: translateX(16px);
   }
@@ -507,7 +499,7 @@ html[data-theme='mockup'] .orion-toast {
     height: 22px;
     transform: none;
   }
-  .orion-mobile .orion-switch[aria-checked='true'] > span {
+  .orion-mobile .orion-switch[data-on='true'] > span {
     transform: translateX(18px);
   }
 }

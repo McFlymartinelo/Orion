@@ -20,8 +20,10 @@ export const ENERGY_WIDGET_TYPES = {
     desc: 'Puissance et compteur par prise',
     group: 'energy',
     minW: 260,
-    minH: 150,
-    defR: 18,
+    // 24 lignes : assez pour afficher les trois prises et leurs interrupteurs
+    // 44 px sans devoir faire défiler l'intérieur de la carte.
+    minH: 220,
+    defR: 24,
   },
   'energy-history': {
     name: 'Historique du compteur',

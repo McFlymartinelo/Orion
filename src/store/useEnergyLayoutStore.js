@@ -6,10 +6,10 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /** Les 4 cartes fixes de la page Énergie, avec leur taille par défaut. */
 export const DEFAULT_ENERGY_WIDGETS = [
-  { id: 'energy-power', type: 'energy-power', w: 8, h: 28 },
-  { id: 'energy-plugs', type: 'energy-plugs', w: 4, h: 18 },
-  { id: 'energy-history', type: 'energy-history', w: 4, h: 34 },
-  { id: 'energy-rooms', type: 'energy-rooms', w: 8, h: 22 },
+  { id: 'energy-power', type: 'energy-power', w: 8, h: 28, col: 0 },
+  { id: 'energy-plugs', type: 'energy-plugs', w: 4, h: 24, col: 2 },
+  { id: 'energy-history', type: 'energy-history', w: 4, h: 34, col: 2 },
+  { id: 'energy-rooms', type: 'energy-rooms', w: 8, h: 22, col: 0 },
 ];
 
 function sanitizeWidget(raw) {

@@ -14,7 +14,7 @@ export default function Switch44({ on, onClick, label, disabled = false }) {
         event.stopPropagation();
         onClick?.();
       }}
-      className="relative z-20 -mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+      className="pointer-events-auto relative z-20 -mr-1 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
     >
       <span
         className={`flex h-[26px] w-11 items-center rounded-full px-[3px] transition-colors duration-150 ${
