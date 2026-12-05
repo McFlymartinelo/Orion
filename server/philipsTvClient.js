@@ -221,45 +221,48 @@ function rawRequest({ scheme, port, uri, method, body, authHeader }) {
       );
     }
 
-    const req = lib.request(
-      {
-        host,
-        port,
-        path: uri,
-        method,
-        rejectUnauthorized: false,
-        headers: {
-          ...(payload
-            ? {
-                'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(payload),
-              }
-            : {}),
-          ...(authHeader ? { Authorization: authHeader } : {}),
-        },
-      },
-      (res) => {
-        let text = '';
-        res.setEncoding('utf-8');
-        res.on('data', (chunk) => {
-          text += chunk;
-        });
-        res.on('end', () => {
-          let json = null;
-          try {
-            json = text ? JSON.parse(text) : null;
-          } catch {
-            json = null;
-          }
-          resolve({ status: res.statusCode, headers: res.headers, text, json });
-        });
-      }
-    );
+    // Options strictement minimales, comme le `https.get` qui fonctionne sur
+    // la TV : pas d'agent, pas d'ALPN, pas de header inutile.
+    const headers = {};
+    if (payload) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(payload);
+    }
+    if (authHeader) headers.Authorization = authHeader;
 
-    // Comme le test `https.get` minimal : pas d'option `timeout` dans la
-    // requête, seulement un timeout de socket après création.
-    req.setTimeout(REQUEST_TIMEOUT_MS, () => req.destroy(new Error('Délai dépassé')));
-    req.on('error', reject);
+    const options = {
+      host,
+      port,
+      path: uri,
+      method,
+      rejectUnauthorized: false,
+      ...(Object.keys(headers).length ? { headers } : {}),
+    };
+
+    const req = lib.request(options, (res) => {
+      let text = '';
+      res.setEncoding('utf-8');
+      res.on('data', (chunk) => {
+        text += chunk;
+      });
+      res.on('end', () => {
+        clearTimeout(timer);
+        let json = null;
+        try {
+          json = text ? JSON.parse(text) : null;
+        } catch {
+          json = null;
+        }
+        resolve({ status: res.statusCode, headers: res.headers, text, json });
+      });
+    });
+
+    // Timeout purement client : ne modifie pas la requête envoyée à la TV.
+    const timer = setTimeout(() => req.destroy(new Error('Délai dépassé')), REQUEST_TIMEOUT_MS);
+    req.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
     if (payload) req.write(payload);
     req.end();
   });
