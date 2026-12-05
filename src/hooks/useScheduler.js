@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import useOrionStore from '../store/useOrionStore';
 import useScheduleStore from '../store/useScheduleStore';
+import useClimateProgramStore from '../store/useClimateProgramStore';
+import { logActivity } from '../store/slices/helpers';
+import { DEVICE_TYPES } from '../data/mockData';
 
 const TICK_MS = 20 * 1000;
 
@@ -16,17 +19,39 @@ function runDueSchedules() {
   const weekday = now.getDay();
   const scheduleStore = useScheduleStore.getState();
   const orion = useOrionStore.getState();
+  const climateProgram = useClimateProgramStore.getState();
+  const serverActive =
+    climateProgram.status === 'ready' && climateProgram.program?.enabled === true;
 
   for (const schedule of scheduleStore.schedules) {
     if (!schedule.enabled || schedule.at !== hhmm) continue;
-    if (schedule.days && !schedule.days.includes(weekday)) continue;
+    const previousWeekday = (weekday + 6) % 7;
+    const midnightFromPrevious =
+      schedule.at === '00:00' && schedule.days?.includes(previousWeekday);
+    if (schedule.days && !schedule.days.includes(weekday) && !midnightFromPrevious) continue;
     if (scheduleStore.lastRun[schedule.id] === today) continue;
 
     if (schedule.scene) orion.applyScene(schedule.scene);
     if (schedule.device) {
       const device = orion.devices[schedule.device];
-      if (device && typeof schedule.on === 'boolean' && device.on !== schedule.on) {
-        orion.toggleDevice(schedule.device);
+      if (device) {
+        // Le programme serveur est la source de vérité pour la clim : il
+        // continue même tablette éteinte. On évite un double envoi.
+        if (device.type === DEVICE_TYPES.CLIM_MOBILE && serverActive) {
+          scheduleStore.markRun(schedule.id, today);
+          continue;
+        }
+        const patch = {};
+        if (typeof schedule.on === 'boolean') patch.on = schedule.on;
+        if (schedule.mode) patch.mode = schedule.mode;
+        if (Number.isFinite(schedule.targetTemp)) patch.targetTemp = schedule.targetTemp;
+
+        if (device.type === DEVICE_TYPES.CLIM_MOBILE) {
+          if (Object.keys(patch).length) orion.setClimateState(schedule.device, patch);
+        } else if (typeof schedule.on === 'boolean' && device.on !== schedule.on) {
+          orion.toggleDevice(schedule.device);
+        }
+        logActivity(`Programmation « ${schedule.label} »`, 'schedule');
       }
     }
     scheduleStore.markRun(schedule.id, today);

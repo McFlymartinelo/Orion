@@ -35,6 +35,13 @@ import {
   MideaUnavailableError,
 } from './mideaClient.js';
 import {
+  flushClimateSchedule,
+  getClimateProgram,
+  saveClimateProgram,
+  setClimateProgramEnabled,
+  startClimateScheduler,
+} from './climateSchedule.js';
+import {
   getPlugStatus,
   getAllPlugStatuses,
   getPlugHistory,
@@ -468,6 +475,38 @@ app.put('/api/midea/control', async (req, res) => {
   }
 });
 
+// ── Programme de chauffage côté serveur ─────────────────────────────────────
+// Il continue de tourner tablette éteinte : le serveur envoie directement les
+// commandes Midea aux heures prévues.
+
+/** GET /api/climate/schedule — programme actif, derniers passages. */
+app.get('/api/climate/schedule', (_req, res) => {
+  res.json(getClimateProgram());
+});
+
+/** PUT /api/climate/schedule — Body : { enabled?, days?, events:[…] }. */
+app.put('/api/climate/schedule', (req, res) => {
+  const events = req.body?.events;
+  if (!Array.isArray(events) || events.length === 0) {
+    return res.status(400).json({ error: 'Le programme doit contenir au moins un événement.' });
+  }
+  try {
+    const program = saveClimateProgram(req.body);
+    res.json(program);
+  } catch (err) {
+    console.error('[climate]', err.message);
+    res.status(400).json({ error: err.message });
+  }
+});
+
+/** POST /api/climate/schedule/enabled — Body : { enabled: boolean }. */
+app.post('/api/climate/schedule/enabled', (req, res) => {
+  if (typeof req.body?.enabled !== 'boolean') {
+    return res.status(400).json({ error: 'enabled doit être un booléen.' });
+  }
+  res.json(setClimateProgramEnabled(req.body.enabled));
+});
+
 // ── TP-Link Kasa (prises locales) ────────────────────────────────────────────
 
 /** GET /api/kasa/devices — statut de toutes les prises listées dans KASA_DEVICES. */
@@ -742,6 +781,7 @@ app.get('/api/health', (_req, res) => res.json({ ok: true }));
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => {
     flushEnergyHistory();
+    flushClimateSchedule();
     process.exit(0);
   });
 }
@@ -757,6 +797,7 @@ if (existsSync(distPath)) {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`[orion-server] À l'écoute sur http://0.0.0.0:${PORT}`);
   startEnergyCollector();
+  startClimateScheduler();
   if (existsSync(distPath)) {
     console.log(`[orion-server] Frontend servi depuis ${distPath}`);
   }

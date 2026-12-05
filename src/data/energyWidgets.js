@@ -1,10 +1,19 @@
-import { Activity, History, PieChart, Plug } from 'lucide-react';
+import { Activity, History, Lightbulb, PieChart, Plug } from 'lucide-react';
 
 /**
  * Types de cartes de la page Énergie. Ils utilisent le même moteur de layout
  * que les widgets de la page Maison (auto-pack, poignées droite/bas).
  */
 export const ENERGY_WIDGET_TYPES = {
+  'energy-advice': {
+    name: 'Conseils conso',
+    icon: Lightbulb,
+    desc: 'Préchauffage, consignes et économies selon la météo',
+    group: 'energy',
+    minW: 340,
+    minH: 170,
+    defR: 26,
+  },
   'energy-power': {
     name: 'Puissance mesurée',
     icon: Activity,

@@ -68,6 +68,7 @@ const CASES = [
   { type: 'energy-plugs', expected: 'Aucune prise avec compteur.' },
   { type: 'energy-history', expected: 'Aucune prise avec compteur.' },
   { type: 'energy-rooms', expected: 'Aucun équipement connu.' },
+  { type: 'energy-advice', expected: /Maintien à|Préchauffage (matin|soir)|Températures douces|Mesures en attente|Programme en pause/ },
 ];
 
 describe('WidgetBody', () => {

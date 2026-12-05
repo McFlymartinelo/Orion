@@ -3,16 +3,34 @@ import { persist } from 'zustand/middleware';
 
 /** Programmations proposées par défaut, désactivées tant que l'utilisateur ne les active pas. */
 export const DEFAULT_SCHEDULES = [
-  { id: 's-reveil', at: '07:00', label: 'Réveil', scene: 'reveil', enabled: false, days: [1, 2, 3, 4, 5] },
-  { id: 's-clim-off', at: '07:30', label: 'Clim off', device: 'clim-mobile', on: false, enabled: false },
-  { id: 's-depart', at: '08:15', label: 'Départ', scene: 'depart', enabled: false },
+  // Repère de réveil (aucune action) : affiché sur l'écran de veille.
+  { id: 's-reveil', at: '07:30', label: 'Réveil', enabled: true, days: [1, 2, 3, 4, 5] },
+  // Programme de chauffage : les heures sont recalculées par « Conseils conso ».
+  { id: 's-comfort-night', at: '00:00', label: 'Clim off · nuit', device: 'clim-mobile', on: false, enabled: false, days: [1, 2, 3, 4, 5] },
+  { id: 's-comfort-morning', at: '07:00', label: 'Préchauffage matin', device: 'clim-mobile', on: true, mode: 'heat', targetTemp: 20, enabled: false, days: [1, 2, 3, 4, 5] },
+  { id: 's-comfort-leave', at: '09:00', label: 'Clim off · départ', device: 'clim-mobile', on: false, enabled: false, days: [1, 2, 3, 4, 5] },
+  { id: 's-comfort-evening', at: '16:00', label: 'Préchauffage soir', device: 'clim-mobile', on: true, mode: 'heat', targetTemp: 21, enabled: false, days: [1, 2, 3, 4, 5] },
+  { id: 's-comfort-evening-mid', at: '18:30', label: 'Confort soir · 20,5°', device: 'clim-mobile', on: true, mode: 'heat', targetTemp: 20.5, enabled: false, days: [1, 2, 3, 4, 5] },
+  { id: 's-comfort-evening-low', at: '21:00', label: 'Confort soir · 20°', device: 'clim-mobile', on: true, mode: 'heat', targetTemp: 20, enabled: false, days: [1, 2, 3, 4, 5] },
+  { id: 's-depart', at: '09:00', label: 'Départ', scene: 'depart', enabled: false, days: [1, 2, 3, 4, 5] },
   { id: 's-lights-off', at: '23:00', label: 'Lumières off', scene: 'lights-off', enabled: false },
 ];
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const CLIMATE_MODES = new Set(['cool', 'heat', 'fan', 'dry', 'auto']);
+const REMOVED_SCENE_IDS = new Set(['reveil', 'lecture', 'diner']);
+const clampTemp = (value) => Math.min(30, Math.max(16, Math.round(Number(value) * 2) / 2));
+
+let idCounter = 0;
+const makeScheduleId = () =>
+  `s-${Date.now().toString(36)}${(idCounter++).toString(36)}`;
 
 const sanitizeSchedule = (raw) => {
   if (!raw || typeof raw.id !== 'string' || !TIME_RE.test(raw.at)) return null;
+  if (typeof raw.scene === 'string' && REMOVED_SCENE_IDS.has(raw.scene)) return null;
+  const hasTarget =
+    raw.targetTemp != null && raw.targetTemp !== '' && Number.isFinite(Number(raw.targetTemp));
+  const targetTemp = hasTarget ? clampTemp(raw.targetTemp) : null;
   return {
     id: raw.id,
     at: raw.at,
@@ -20,8 +38,12 @@ const sanitizeSchedule = (raw) => {
     ...(typeof raw.scene === 'string' ? { scene: raw.scene } : {}),
     ...(typeof raw.device === 'string' ? { device: raw.device } : {}),
     ...(typeof raw.on === 'boolean' ? { on: raw.on } : {}),
+    ...(typeof raw.mode === 'string' && CLIMATE_MODES.has(raw.mode) ? { mode: raw.mode } : {}),
+    ...(hasTarget ? { targetTemp } : {}),
     enabled: Boolean(raw.enabled),
-    ...(Array.isArray(raw.days) ? { days: raw.days.filter((d) => d >= 0 && d <= 6) } : {}),
+    ...(Array.isArray(raw.days)
+      ? { days: raw.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) }
+      : {}),
   };
 };
 
@@ -52,6 +74,51 @@ const useScheduleStore = create(
           }),
         })),
 
+      /**
+       * Ajoute une programmation (créée par un conseil conso, par exemple).
+       * @param {Object} input
+       * @returns {string|null} Identifiant créé.
+       */
+      addSchedule: (input) => {
+        const clean = sanitizeSchedule({
+          ...input,
+          id: typeof input?.id === 'string' ? input.id : makeScheduleId(),
+        });
+        if (!clean) return null;
+        set((state) => ({ schedules: [...state.schedules, clean] }));
+        return clean.id;
+      },
+
+      /**
+       * Ajoute ou met à jour une programmation existante (même identifiant).
+       * Une programmation mise à jour est activée par défaut.
+       * @param {Object} input
+       * @returns {string|null}
+       */
+      upsertSchedule: (input) => {
+        const id = typeof input?.id === 'string' ? input.id : makeScheduleId();
+        const clean = sanitizeSchedule({
+          ...input,
+          id,
+          enabled: typeof input?.enabled === 'boolean' ? input.enabled : true,
+        });
+        if (!clean) return null;
+        set((state) => {
+          const exists = state.schedules.some((schedule) => schedule.id === id);
+          return {
+            schedules: exists
+              ? state.schedules.map((schedule) =>
+                  schedule.id === id ? { ...schedule, ...clean } : schedule
+                )
+              : [...state.schedules, clean],
+          };
+        });
+        return id;
+      },
+
+      removeSchedule: (id) =>
+        set((state) => ({ schedules: state.schedules.filter((schedule) => schedule.id !== id) })),
+
       markRun: (id, dayKey) =>
         set((state) => ({ lastRun: { ...state.lastRun, [id]: dayKey } })),
 
@@ -59,15 +126,27 @@ const useScheduleStore = create(
     }),
     {
       name: 'orion-schedules-v1',
-      version: 1,
+      version: 2,
       partialize: (state) => ({ schedules: state.schedules, lastRun: state.lastRun }),
+      // v2 : les scènes Réveil / Lecture / Dîner ont été retirées. On repart des
+      // nouvelles programmations (marqueur de réveil + programme de chauffage).
+      migrate: (persisted) => ({
+        ...persisted,
+        schedules: DEFAULT_SCHEDULES,
+        lastRun: {},
+      }),
       merge: (persisted, current) => {
         const saved = Array.isArray(persisted?.schedules)
           ? persisted.schedules.map(sanitizeSchedule).filter(Boolean)
           : null;
-        // Conserve d'éventuelles nouvelles programmations livrées avec l'appli.
+        // Conserve les programmations ajoutées par l'utilisateur (conseils
+        // conso, par exemple) en plus des modèles livrés avec l'appli.
         const byId = new Map((saved ?? []).map((schedule) => [schedule.id, schedule]));
-        const schedules = DEFAULT_SCHEDULES.map((fallback) => byId.get(fallback.id) ?? fallback);
+        const defaults = DEFAULT_SCHEDULES.map((fallback) => byId.get(fallback.id) ?? fallback);
+        const extras = (saved ?? []).filter(
+          (schedule) => !DEFAULT_SCHEDULES.some((fallback) => fallback.id === schedule.id)
+        );
+        const schedules = [...defaults, ...extras];
         const lastRun =
           persisted?.lastRun && typeof persisted.lastRun === 'object' ? persisted.lastRun : {};
         return { ...current, schedules, lastRun };

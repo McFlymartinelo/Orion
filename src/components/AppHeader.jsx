@@ -6,6 +6,7 @@ import useWeatherStore from '../store/useWeatherStore';
 import useAirData from '../hooks/useAirData';
 import { triggeredAirAlerts } from '../utils/airAdvice';
 import StandbySettings from './standby/StandbySettings';
+import ComfortSettings from './comfort/ComfortSettings';
 import {
   enterBrowserFullscreen,
   exitBrowserFullscreen,
@@ -238,7 +239,7 @@ export default function AppHeader() {
     <header
       className={`relative shrink-0 ${
         popover ? 'z-[90]' : ''
-      } flex flex-col border-b border-border/60 bg-[#0d0b1a]/70 backdrop-blur-md lg:h-12 lg:flex-row lg:items-center lg:gap-3 lg:px-4`}
+      } flex flex-col border-b border-border/60 bg-[#0d0b1a]/70 pb-1 backdrop-blur-md lg:h-[52px] lg:flex-row lg:items-center lg:gap-3 lg:px-4 lg:pb-0`}
     >
       <div className="flex h-12 items-center gap-3 px-4 lg:contents lg:px-0">
         <button
@@ -368,6 +369,7 @@ export default function AppHeader() {
               ))}
 
               <StandbySettings />
+              <ComfortSettings />
             </div>
           )}
         </div>

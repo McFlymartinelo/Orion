@@ -4,8 +4,9 @@ import { ENERGY_WIDGET_TYPES } from '../data/energyWidgets';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-/** Les 4 cartes fixes de la page Énergie, avec leur taille par défaut. */
+/** Les cartes de la page Énergie, avec leur taille par défaut. */
 export const DEFAULT_ENERGY_WIDGETS = [
+  { id: 'energy-advice', type: 'energy-advice', w: 12, h: 34, col: 0 },
   { id: 'energy-power', type: 'energy-power', w: 8, h: 28, col: 0 },
   { id: 'energy-plugs', type: 'energy-plugs', w: 4, h: 24, col: 2 },
   { id: 'energy-history', type: 'energy-history', w: 4, h: 34, col: 2 },

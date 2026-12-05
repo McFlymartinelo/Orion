@@ -11,6 +11,7 @@ import MobileTabBar from './components/mobile/MobileTabBar';
 import useOrionStore from './store/useOrionStore';
 import useLayoutStore from './store/useLayoutStore';
 import useEnergyStore from './store/useEnergyStore';
+import useClimateProgramStore from './store/useClimateProgramStore';
 import { measuredWatts } from './data/energy';
 import { useTier, useIsPhone } from './hooks/useMediaQuery';
 import usePolling from './hooks/usePolling';
@@ -45,6 +46,7 @@ const sampleMeasuredWatts = () => {
 };
 
 const fetchServerSamples = () => useEnergyStore.getState().fetchSamples();
+const syncClimateProgram = () => useClimateProgramStore.getState().fetchProgram({ force: true });
 
 export default function App() {
   const theme = useLayoutStore((s) => s.theme);
@@ -98,6 +100,7 @@ export default function App() {
   // prises toutes les 30 s et persiste l'historique sur disque (donc pas de
   // trou quand ce navigateur est fermé ni après un rebuild Docker).
   usePolling(fetchServerSamples, ENERGY_SAMPLE_INTERVAL_MS, pollOptions);
+  usePolling(syncClimateProgram, 60 * 1000, pollOptions);
 
   // Historique de puissance : relevé de secours tant que l'appli tourne, utilisé
   // si l'API /api/energy/samples n'est pas joignable (dev sans serveur). Le

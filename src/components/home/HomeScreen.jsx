@@ -6,6 +6,7 @@ import RenduView from '../RenduView';
 import DeviceOverlay from '../DeviceOverlay';
 import HomeHeaderSummary from './HomeHeaderSummary';
 import AirStrip from './AirStrip';
+import HomeEnergyAdvice from './HomeEnergyAdvice';
 import AirAlertBanner from './AirAlertBanner';
 import SceneBar from './SceneBar';
 import RenduHotspots from './RenduHotspots';
@@ -176,6 +177,7 @@ export default function HomeScreen() {
         <div className="orion-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pb-4">
           <MobileStats />
           <AirStrip variant="phone" />
+          <HomeEnergyAdvice variant="phone" />
 
           <div className="px-4">
             <button
@@ -235,6 +237,7 @@ export default function HomeScreen() {
         <HomeHeaderSummary />
         <AirStrip />
       </div>
+      <HomeEnergyAdvice />
       <SceneBar />
 
       <div className="orion-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4 lg:flex-row lg:overflow-hidden">

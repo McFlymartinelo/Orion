@@ -85,7 +85,7 @@ export function createClimateSlice(set, get, sync) {
       if (!device) return;
       const next = {};
       if ('on' in patch) next.on = Boolean(patch.on);
-      if ('targetTemp' in patch) next.targetTemp = clamp(Math.round(patch.targetTemp), 16, 30);
+      if ('targetTemp' in patch) next.targetTemp = clamp(Math.round(patch.targetTemp * 2) / 2, 16, 30);
       if ('mode' in patch) next.mode = patch.mode;
       if ('fanSpeed' in patch) next.fanSpeed = clamp(Math.round(patch.fanSpeed), 1, 3);
       set((state) => ({

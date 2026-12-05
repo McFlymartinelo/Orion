@@ -4,6 +4,7 @@ import useLayoutStore, { HOME_MODES, THEMES } from '../../store/useLayoutStore';
 import useAirData from '../../hooks/useAirData';
 import { triggeredAirAlerts } from '../../utils/airAdvice';
 import StandbySettings from '../standby/StandbySettings';
+import ComfortSettings from '../comfort/ComfortSettings';
 
 const TABS = [
   { id: 'home', label: 'Maison', icon: Home },
@@ -154,6 +155,7 @@ export default function MobileTabBar() {
             ))}
 
             <StandbySettings />
+            <ComfortSettings />
           </div>
         </>
       )}

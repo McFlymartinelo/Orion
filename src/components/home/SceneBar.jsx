@@ -1,12 +1,9 @@
 import {
-  BookOpen,
   Clapperboard,
   Footprints,
   Moon,
   PowerOff,
   Sparkles,
-  Sunrise,
-  Utensils,
 } from 'lucide-react';
 import useOrionStore from '../../store/useOrionStore';
 
@@ -16,9 +13,6 @@ const SCENE_ICONS = {
   clapperboard: Clapperboard,
   moon: Moon,
   footprints: Footprints,
-  sunrise: Sunrise,
-  bookOpen: BookOpen,
-  utensils: Utensils,
 };
 
 /**
@@ -76,7 +70,7 @@ export default function SceneBar({ variant = 'full' }) {
 
   return (
     <div className="orion-scene-bar shrink-0 px-4 pb-3 pt-1">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8" aria-label="Scènes">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Scènes">
         {scenes.map((scene) => {
           const Icon = SCENE_ICONS[scene.icon] ?? Sparkles;
           const active = activeScene === scene.id;

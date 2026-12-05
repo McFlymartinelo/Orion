@@ -12,6 +12,7 @@ export const WIDGET_BODIES = {
   'energy-plugs': lazy(() => import('./EnergyPlugsBody')),
   'energy-history': lazy(() => import('./EnergyHistoryBody')),
   'energy-rooms': lazy(() => import('./EnergyRoomsBody')),
+  'energy-advice': lazy(() => import('./EnergyAdviceBody')),
   summary: lazy(() => import('./SummaryBody')),
   air: lazy(() => import('./AirBody')),
   climate: lazy(() => import('./ClimateBody')),

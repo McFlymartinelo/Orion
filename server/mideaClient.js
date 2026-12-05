@@ -291,7 +291,7 @@ function buildPatch(device, patch) {
   if ('targetTemp' in patch && patch.targetTemp != null) {
     const min = Number(device.minTargetTemperature ?? 16);
     const max = Number(device.maxTargetTemperature ?? 30);
-    out.targetTemp = clamp(Math.round(Number(patch.targetTemp)), min, max);
+    out.targetTemp = clamp(Math.round(Number(patch.targetTemp) * 2) / 2, min, max);
   }
 
   if ('mode' in patch && patch.mode != null) {
