@@ -55,6 +55,11 @@ const REQUEST_TIMEOUT_MS = 6000;
 // un intervalle entre deux requêtes authentifiées (0 = désactivé).
 const REQUEST_GAP_MS = Number(env('PHILIPS_TV_REQUEST_GAP_MS', '500')) || 0;
 
+// Connexions fraîches : certaines TV ferment la socket après un 401 digest.
+// Réutiliser cette socket provoque « socket hang up » sur la requête suivante.
+const httpAgent = new http.Agent({ keepAlive: false });
+const httpsAgent = new https.Agent({ keepAlive: false, rejectUnauthorized: false });
+
 // Touches utiles côté Orion (noms jointSPACE).
 export const TV_KEYS = {
   power: 'Standby',
@@ -134,8 +139,10 @@ function loadConfig() {
   const stored = readStore() || {};
   return {
     host: env('PHILIPS_TV_HOST') || stored.host || '',
-    username: env('PHILIPS_TV_USER') || stored.username || '',
-    password: env('PHILIPS_TV_PASS') || stored.password || '',
+    // Le jeton issu de l'appairage est prioritaire : d'anciennes variables
+    // PHILIPS_TV_USER/PASS ne doivent pas casser un appairage réussi.
+    username: stored.username || env('PHILIPS_TV_USER') || '',
+    password: stored.password || env('PHILIPS_TV_PASS') || '',
     mac: env('PHILIPS_TV_MAC') || stored.mac || '',
   };
 }
@@ -223,6 +230,7 @@ function rawRequest({ scheme, port, uri, method, body, authHeader }) {
         port,
         path: uri,
         method,
+        agent: scheme === 'https' ? httpsAgent : httpAgent,
         rejectUnauthorized: false,
         timeout: REQUEST_TIMEOUT_MS,
         headers: {
@@ -384,6 +392,18 @@ function rememberChallenge(header, username) {
   if (!header) return false;
   const challenge = parseChallenge(header);
   if (!challenge.nonce) return false;
+  if (process.env.PHILIPS_TV_DEBUG) {
+    console.error(
+      '[tv:debug:challenge]',
+      JSON.stringify({
+        realm: challenge.realm,
+        qop: challenge.qop,
+        algorithm: challenge.algorithm,
+        nonceLength: challenge.nonce.length,
+        hasOpaque: Boolean(challenge.opaque),
+      })
+    );
+  }
   const sameNonce =
     challengeCache?.username === username && challengeCache?.challenge?.nonce === challenge.nonce;
   challengeCache = { challenge, username };
