@@ -4,9 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently -n VITE,API -c blue,green \"npm:dev:ui\" \"npm:server\"",
+    "dev:ui": "vite",
     "server": "node server/index.js",
-    "dev:full": "concurrently -n VITE,API -c blue,green \"npm:dev\" \"npm:server\"",
+    "dev:full": "npm run dev",
     "netatmo:auth": "node server/get-refresh-token.js",
     "midea:auth": "node server/get-midea-token.js",
     "alexa:auth": "node server/alexa-auth.js",

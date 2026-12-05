@@ -160,19 +160,24 @@ chaque utilisation, le serveur le met donc à jour lui-même à chaque appel.
 ### 4. Lancer le frontend + le proxy ensemble
 
 ```bash
-npm run dev:full
+npm run dev
 ```
 
 Ceci démarre Vite (`5173`) et le proxy Netatmo (`4000`, configurable via
 `NETATMO_PROXY_PORT`) en parallèle. Vite redirige automatiquement les appels
-`/api/*` vers le proxy (voir `vite.config.js`).
+`/api/*` vers le proxy (voir `vite.config.js`). `npm run dev:full` reste un
+alias de `npm run dev` pour les scripts existants.
 
 Vous pouvez aussi les lancer séparément :
 
 ```bash
 npm run server   # proxy Netatmo/Hue/Tuya seul (http://localhost:4000)
-npm run dev      # frontend seul
+npm run dev:ui   # frontend seul, sans API : les intégrations seront hors ligne
 ```
+
+> Sans l'API, le proxy Vite répond **502** à tous les appels `/api/*`. Pour
+> piloter la TV, la clim Midea, les prises, etc., lancez donc `npm run dev`
+> (ou les deux commandes ci-dessus).
 
 La pastille de services de l’en-tête indique l’état des intégrations (point vert
 🟢 = données Netatmo réelles, gris = mode simulation) ; le popover « Réseau »
