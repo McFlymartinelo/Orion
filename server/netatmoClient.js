@@ -42,6 +42,7 @@ export class NetatmoError extends Error {
 }
 
 let cache = null; // { access_token, refresh_token, expires_at }
+let refreshInFlight = null;
 
 function loadCache() {
   if (cache) return cache;
@@ -62,35 +63,47 @@ function loadCache() {
 }
 
 async function refreshAccessToken() {
-  const { client_id, client_secret } = getCredentials();
-  const current = loadCache();
+  // Netatmo fait tourner le refresh_token : deux rafraîchissements simultanés
+  // avec l'ancien token peuvent s'invalider l'un l'autre. On mutualise.
+  if (refreshInFlight) return refreshInFlight;
 
-  const body = new URLSearchParams({
-    grant_type: 'refresh_token',
-    refresh_token: current.refresh_token,
-    client_id,
-    client_secret,
-  });
+  refreshInFlight = (async () => {
+    const { client_id, client_secret } = getCredentials();
+    const current = loadCache();
 
-  const res = await fetch(TOKEN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-  });
+    const body = new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: current.refresh_token,
+      client_id,
+      client_secret,
+    });
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Rafraîchissement du token Netatmo échoué (${res.status}) : ${text}`);
+    const res = await fetch(TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Rafraîchissement du token Netatmo échoué (${res.status}) : ${text}`);
+    }
+
+    const json = await res.json();
+    cache = {
+      access_token: json.access_token,
+      refresh_token: json.refresh_token || current.refresh_token,
+      expires_at: Date.now() + (json.expires_in || 10800) * 1000,
+    };
+    writeTokenStore(cache);
+    return cache.access_token;
+  })();
+
+  try {
+    return await refreshInFlight;
+  } finally {
+    refreshInFlight = null;
   }
-
-  const json = await res.json();
-  cache = {
-    access_token: json.access_token,
-    refresh_token: json.refresh_token || current.refresh_token,
-    expires_at: Date.now() + (json.expires_in || 10800) * 1000,
-  };
-  writeTokenStore(cache);
-  return cache.access_token;
 }
 
 function getCredentials() {
@@ -121,6 +134,33 @@ function findModule(devices, predicate) {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Le couple station/modules et la position changent très rarement. Une lecture
+// partagée évite que l'Air (plusieurs historiques en parallèle), la météo et
+// les notifications déclenchent chacun un getstationsdata.
+const STATIONS_CACHE_TTL_MS = 60_000;
+let stationsCache = { devices: null, fetchedAt: 0 };
+let stationsInFlight = null;
+
+async function getStationsCached() {
+  const now = Date.now();
+  if (stationsCache.devices && now - stationsCache.fetchedAt < STATIONS_CACHE_TTL_MS) {
+    return stationsCache.devices;
+  }
+  if (stationsInFlight) return stationsInFlight;
+
+  stationsInFlight = (async () => {
+    try {
+      const devices = await fetchStationsData();
+      stationsCache = { devices, fetchedAt: Date.now() };
+      return devices;
+    } finally {
+      stationsInFlight = null;
+    }
+  })();
+
+  return stationsInFlight;
 }
 
 async function fetchStationsData({ tokenRetried = false, transientRetried = false } = {}) {
@@ -185,7 +225,7 @@ function resolveStationRefs(devices) {
 }
 
 export async function getIndoorOutdoorTemperatures() {
-  const devices = await fetchStationsData();
+  const devices = await getStationsCached();
   const { indoor, outdoor } = resolveStationRefs(devices);
   const indoorDash = indoor?.dashboard_data || {};
   const outdoorDash = outdoor?.dashboard_data || {};
@@ -234,6 +274,13 @@ export async function getCachedIndoorOutdoorTemperatures() {
       const payload = await getIndoorOutdoorTemperatures();
       climateCache = { payload, fetchedAt: Date.now() };
       return payload;
+    } catch (err) {
+      // Une panne passagère de Netatmo ne doit pas vider l'écran Air : on
+      // ressert la dernière mesure connue en la marquant `stale`.
+      if (climateCache.payload) {
+        return { ...climateCache.payload, stale: true, error: err.message };
+      }
+      throw err;
     } finally {
       climateInFlight = null;
     }
@@ -253,7 +300,7 @@ export async function getClimateHistory(range = '24h', metric = 'indoorTemp') {
     throw new Error(`Métrique invalide : ${metric}`);
   }
 
-  const devices = await fetchStationsData();
+  const devices = await getStationsCached();
   const refs = resolveStationRefs(devices);
   const moduleId =
     metricConfig.module === 'outdoor' ? refs.outdoorModuleId : refs.indoorModuleId;
@@ -275,13 +322,34 @@ export async function getClimateHistory(range = '24h', metric = 'indoorTemp') {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
 
-  let token = await getAccessToken();
-  let res = await requestMeasure(token);
-  if (!res.ok && (res.status === 401 || res.status === 403)) {
-    await refreshAccessToken();
-    token = await getAccessToken();
-    res = await requestMeasure(token);
-  }
+  const requestMeasureWithRetry = async (initialToken) => {
+    let token = initialToken;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const res = await requestMeasure(token);
+        if (res.ok) return res;
+        if ((res.status === 401 || res.status === 403) && attempt === 0) {
+          token = await refreshAccessToken();
+          continue;
+        }
+        if (TRANSIENT_HTTP_STATUSES.has(res.status) && attempt === 0) {
+          await sleep(TRANSIENT_RETRY_DELAY_MS);
+          continue;
+        }
+        return res;
+      } catch (err) {
+        if (attempt === 0) {
+          await sleep(TRANSIENT_RETRY_DELAY_MS);
+          continue;
+        }
+        throw new Error(`Appel getmeasure injoignable : ${err.message}`);
+      }
+    }
+    return requestMeasure(token);
+  };
+
+  const token = await getAccessToken();
+  const res = await requestMeasureWithRetry(token);
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
