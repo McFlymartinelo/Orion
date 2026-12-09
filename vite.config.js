@@ -22,8 +22,10 @@ export default defineConfig({
         background_color: '#050608',
         display: 'fullscreen',
         display_override: ['fullscreen', 'standalone'],
-        // Paysage sur la tablette murale ; l'interface téléphone s'adapte déjà.
-        orientation: 'landscape',
+        // Le manifeste est statique : « any » laisse le téléphone suivre sa
+        // rotation. La tablette murale est verrouillée en paysage par code
+        // (src/utils/fullscreen.js → lockLandscapeOnLargeScreen).
+        orientation: 'any',
         start_url: '/',
         scope: '/',
         lang: 'fr',

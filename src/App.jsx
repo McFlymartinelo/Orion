@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import AppHeader from './components/AppHeader';
 import Dashboard from './components/Dashboard';
 import HomeScreen from './components/home/HomeScreen';
@@ -18,6 +18,7 @@ import usePolling from './hooks/usePolling';
 import useScheduler from './hooks/useScheduler';
 import useIdle from './hooks/useIdle';
 import useWakeLock from './hooks/useWakeLock';
+import { lockLandscapeOnLargeScreen } from './utils/fullscreen';
 
 const NETATMO_POLL_INTERVAL_MS = 5 * 60 * 1000; // Netatmo ne rafraîchit ses capteurs que toutes les ~5-10 min
 const TUYA_POLL_INTERVAL_MS = 2 * 60 * 1000; // état clim Tuya (éviter le rate-limit 412)
@@ -85,6 +86,12 @@ export default function App() {
   useLayoutEffect(() => {
     document.documentElement.dataset.tier = tier;
   }, [tier]);
+
+  // PWA installée : paysage imposé sur la tablette murale, rotation libre sur
+  // téléphone. Le manifeste ne peut pas varier selon l'appareil.
+  useEffect(() => {
+    lockLandscapeOnLargeScreen();
+  }, []);
 
   // Tous les pollings passent par usePolling : pause onglet caché + reprise
   // immédiate au retour, pour ne plus consommer le réseau en arrière-plan.
