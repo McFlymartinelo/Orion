@@ -43,7 +43,10 @@ export default function QuickClimate({ variant = 'full' }) {
   }
 
   const target = clim.targetTemp ?? 21;
-  const current = clim.currentTemp ?? indoorTemp;
+  // Au séjour, on affiche la sonde Netatmo (référence du confort réel) plutôt
+  // que celle de la clim, qui peut dériver de plus d'un degré.
+  const netatmoTemp = clim.room === 'sejour' ? indoorTemp : null;
+  const current = netatmoTemp ?? clim.currentTemp;
   const modeLabel = clim.on ? MODE_LABELS[clim.mode] ?? 'Auto' : 'En veille';
   const offline = clim.offline && !clim.pending;
 

@@ -90,7 +90,18 @@ export default function RoomClimateCard({ device }) {
   const colored = on && known;
 
   const target = device.targetTemp ?? 21;
-  const current = device.currentTemp ?? indoorTemp;
+  // Au séjour, Netatmo est la sonde de référence : elle mesure le confort au
+  // niveau de vie, alors que la sonde de la clim (près de l'unité, souvent en
+  // hauteur) peut dériver de plus d'un degré. Dans les autres pièces, la sonde
+  // de la clim reste la seule source.
+  const netatmoTemp = device.room === 'sejour' ? indoorTemp : null;
+  const current = netatmoTemp ?? device.currentTemp;
+  const currentSource = netatmoTemp == null && current != null ? 'Clim' : 'Pièce';
+  // Au séjour, on garde la sonde de la clim lisible en secondaire quand elle
+  // s'écarte nettement de Netatmo (utile pour comprendre pourquoi la clim coupe
+  // avant la température affichée).
+  const climTemp = netatmoTemp != null ? device.currentTemp ?? null : null;
+  const showClimTemp = climTemp != null && Math.abs(climTemp - netatmoTemp) >= 0.5;
   const controlsDisabled = !known || busy;
   const modesDisabled = offline || pending || busy;
   const consigneDisabled = controlsDisabled || !on || modeId === 'fan';
@@ -184,7 +195,7 @@ export default function RoomClimateCard({ device }) {
 
       {/* Température de la pièce + écart à la consigne. */}
       <div className="min-w-0">
-        <p className="text-[11px] leading-4 text-muted-2">Pièce</p>
+        <p className="text-[11px] leading-4 text-muted-2">{currentSource}</p>
         {pending ? (
           <div
             className="mt-0.5 h-8 w-20 animate-pulse rounded bg-white/10"
@@ -201,6 +212,11 @@ export default function RoomClimateCard({ device }) {
         >
           {indication}
         </p>
+        {showClimTemp && (
+          <p className="mt-0.5 text-[9px] leading-3 text-muted-2">
+            Sonde clim {formatTemp(climTemp)}
+          </p>
+        )}
       </div>
 
       {/* Consigne : − / valeur / +. En veille, la valeur laisse place à l'aide. */}

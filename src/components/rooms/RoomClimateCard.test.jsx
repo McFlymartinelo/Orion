@@ -90,4 +90,34 @@ describe('RoomClimateCard', () => {
 
     expect(useOrionStore.getState().syncMideaStatus).toHaveBeenCalled();
   });
+
+  it('affiche la sonde Netatmo au séjour plutôt que celle de la clim', () => {
+    // Netatmo : 21,5 °C, sonde de la clim : 22,4 °C.
+    render(<RoomClimateCard device={{ ...BASE_DEVICE }} />);
+
+    expect(screen.getByText('21,5°')).toBeTruthy();
+    expect(screen.queryByText('22,4°')).toBeNull();
+    expect(screen.getByText('Pièce')).toBeTruthy();
+  });
+
+  it('affiche la sonde de la clim dans une autre pièce', () => {
+    render(<RoomClimateCard device={{ ...BASE_DEVICE, room: 'chambre-1' }} />);
+
+    expect(screen.getByText('22,4°')).toBeTruthy();
+    expect(screen.queryByText('21,5°')).toBeNull();
+    expect(screen.getByText('Clim')).toBeTruthy();
+  });
+
+  it('affiche la sonde de la clim en secondaire quand elle s’écarte de Netatmo', () => {
+    // Netatmo 21,5 °C · sonde de la clim 22,4 °C : écart ≥ 0,5 °C.
+    render(<RoomClimateCard device={{ ...BASE_DEVICE }} />);
+
+    expect(screen.getByText('Sonde clim 22,4°')).toBeTruthy();
+  });
+
+  it('masque la sonde de la clim quand elle colle à Netatmo', () => {
+    render(<RoomClimateCard device={{ ...BASE_DEVICE, currentTemp: 21.6 }} />);
+
+    expect(screen.queryByText(/Sonde clim/)).toBeNull();
+  });
 });

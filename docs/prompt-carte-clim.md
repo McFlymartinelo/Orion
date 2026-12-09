@@ -44,6 +44,11 @@ De haut en bas, en `flex-col justify-between`, padding 12 px :
    « Ventilation · en marche », « En veille », « Synchro… » ou « Injoignable ».
 3. **Température de la pièce** : libellé « Pièce » (11 px) puis valeur en 30 px gras (`formatTemp`),
    suivie d'une indication courte dans la couleur du mode :
+   - Au séjour, la valeur vient de **Netatmo** (référence du confort, au niveau de vie) et non de
+     la sonde de la clim ; dans les autres pièces, elle vient de la clim et le libellé devient
+     « Clim ».
+   - Au séjour, quand la sonde de la clim s'écarte de ≥ 0,5 °C de Netatmo, une ligne discrète
+     « Sonde clim 22,5° » (9 px, muted) s'ajoute sous l'indication.
    - Froid : « encore N° à baisser » si pièce > consigne, sinon « consigne atteinte » ;
    - Chaud : « encore N° à monter » si pièce < consigne, sinon « consigne atteinte » ;
    - Ventilation : « brasse l'air ».
