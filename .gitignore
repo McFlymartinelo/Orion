@@ -23,6 +23,9 @@ server/.philips-tv-token.json
 server/.energy-samples.json
 server/.climate-schedule.json
 
+# Matter : clés des fabrics du serveur de la box maison (deploy/home-box)
+deploy/home-box/data/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

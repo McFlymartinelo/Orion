@@ -1,0 +1,45 @@
+# Box maison : contrôleur Matter (et passerelle LAN vers Orion hébergé sur OCI)
+#
+# Utilisation :
+#   cd deploy/home-box
+#   cp .env.example .env      # renseigner BOX_LISTEN_ADDRESS (IP Tailscale)
+#   docker compose up -d
+#
+# Pourquoi chez toi et pas sur OCI : Matter utilise mDNS + IPv6 link-local, qui
+# ne traversent pas un routeur (ni un subnet router Tailscale). Le contrôleur
+# doit être sur le même L2 que les appareils Sonoff Matter.
+
+name: orion-home-box
+
+services:
+  matter-server:
+    image: ghcr.io/matter-js/matterjs-server:stable
+    container_name: matter-server
+    restart: unless-stopped
+    # Obligatoire pour mDNS/Matter. Sous Linux uniquement (Pi, NAS, mini-PC).
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      STORAGE_PATH: /data
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TZ: ${TZ:-Europe/Paris}
+      # Le serveur n'a AUCUNE authentification : on l'écoute uniquement sur
+      # l'IP Tailscale. Aucun port ouvert sur la box Internet.
+      LISTEN_ADDRESS: ${BOX_LISTEN_ADDRESS:?renseigne l'IP Tailscale de la box dans .env}
+      # Interface du LAN utilisée pour mDNS/Matter (ip -br addr).
+      PRIMARY_INTERFACE: ${BOX_PRIMARY_INTERFACE:-eth0}
+      # BLE (commissioning). Décommente les deux lignes + le volume /run/dbus
+      # ci-dessous ; nécessite bluetoothd actif sur l'hôte.
+      # BLUETOOTH_ADAPTER: ${BOX_BLUETOOTH_ADAPTER:-0}
+      # NOBLE_BINDINGS: dbus
+    volumes:
+      # Clés des fabrics Matter : à sauvegarder, sinon tout est à ré-appairer.
+      - ./data:/data
+      # BLE via D-Bus (conteneur non privilégié) :
+      # - /run/dbus:/run/dbus:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

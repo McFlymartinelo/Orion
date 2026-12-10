@@ -16,6 +16,7 @@ Orion pilote des appareils **locaux** :
 | TP-Link Kasa | TCP 9999 | ❌ sans tunnel |
 | Yeelight | TCP 55443 | ❌ sans tunnel |
 | Philips Hue | HTTP bridge local | ❌ sans tunnel |
+| Matter (Sonoff prise / interrupteurs) | mDNS + IPv6 link-local | ❌ **même avec un tunnel** — voir §1bis |
 | Netatmo | Cloud | ✅ |
 | Tuya (secours) | Cloud | ✅ |
 | Alexa | Cloud | ✅ |
@@ -57,6 +58,23 @@ Si ces commandes passent, Orion pourra utiliser les IP locales habituelles
 > La découverte **broadcast** (Hue/Kasa/Yeelight) ne traverse pas le tunnel.
 > Ce n'est pas grave : Orion utilise les **IP directes** de `.env`. Pour Midea,
 > la découverte est un **unicast** vers `MIDEA_HOST`, qui passe par Tailscale.
+
+### 1bis. Matter : le seul cas qui ne passe pas par le subnet router
+
+Matter utilise mDNS et des adresses IPv6 **link-local**, qui ne sont pas routables.
+Le contrôleur (serveur Matter) doit donc être **sur le même réseau local** que les
+appareils — impossible depuis OCI, même avec `--advertise-routes`.
+
+Architecture : une box à la maison fait tourner `matter-server` + Tailscale
+subnet router, et Orion sur OCI s'y connecte en WebSocket :
+
+```dotenv
+# .env Orion (OCI)
+MATTER_SERVER_URL=ws://100.x.y.z:5580/ws    # IP Tailscale de la box
+```
+
+Guide complet (matériel, compose, BLE, ACL, sauvegarde) :
+[`deploy/home-box/README.md`](../home-box/README.md).
 
 ## 2. Récupérer le projet
 
