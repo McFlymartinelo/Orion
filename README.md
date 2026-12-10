@@ -384,7 +384,10 @@ Les prises HS110 enregistrent elles-mêmes leur consommation **jour par jour et
 mois par mois**, même quand Orion est éteint. La page **Énergie** affiche cet
 historique dans la carte « Historique du compteur », avec un sélecteur de prise
 et trois vues : 7 derniers jours, total du mois (détail jour par jour) et
-**12 derniers mois** (kWh et coût en €, avec le cumul).
+**12 derniers mois** (kWh et coût en €, avec le cumul). En vue agrégée, les
+barres des 7 derniers jours sont **empilées et colorées par prise** (couleur de
+l'appareil) ; un clic sur une barre affiche le détail du jour et la répartition
+par prise.
 
 ```bash
 curl http://localhost:4000/api/kasa/devices/tplink-clim/history
@@ -392,6 +395,8 @@ curl http://localhost:4000/api/kasa/devices/tplink-clim/history
 
 La réponse contient `days: [{ date, kwh }]`, `months: [{ month, kwh }]`
 (les 12 derniers mois, année précédente incluse), `todayKwh` et `monthKwh`.
+L'agrégat `GET /api/kasa/history` ajoute `series: [{ id, days, months }]`, le
+détail par prise utilisé pour empiler et colorer les barres.
 
 ### 5. Page Énergie : widgets et prédiction
 

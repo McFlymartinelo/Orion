@@ -1,14 +1,205 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Plug, X } from 'lucide-react';
 import { fetchKasaHistory, fetchKasaTotalHistory } from '../services/kasaApi';
 import usePolling from '../hooks/usePolling';
 import { formatCost, formatEnergy } from '../data/energy';
 
 const DAY_LABEL = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit' });
+const WEEKDAY_LABEL = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' });
 const MONTH_LABEL = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
+
+/** Couleurs de secours si un appareil n'a pas de couleur propre. */
+const PLUG_FALLBACK_COLORS = ['#38bdf8', '#a78bfa', '#84cc16', '#fbbf24', '#f472b6', '#34d399'];
+/** Couleur de repli quand l'agrégat n'a pas de détail par prise. */
+const TOTAL_COLOR = '#d9a441';
+
+/**
+ * Adoucit une couleur d'appareil pour le graphique : on conserve sa teinte
+ * (donc l'identification de la prise) mais on borne saturation et luminosité,
+ * afin d'éviter les tons fluo sur le fond sombre.
+ * @param {string} hex Couleur #rrggbb de l'appareil.
+ * @param {number} [saturation] Saturation cible (0–1).
+ * @param {number} [lightness] Luminosité cible (0–1).
+ * @returns {string} Couleur CSS `rgb(...)`.
+ */
+function softenColor(hex, saturation = 0.5, lightness = 0.62) {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex ?? '');
+  if (!match) return hex;
+  const value = parseInt(match[1], 16);
+  const r = ((value >> 16) & 0xff) / 255;
+  const g = ((value >> 8) & 0xff) / 255;
+  const b = (value & 0xff) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  let hue = 0;
+  if (delta) {
+    if (max === r) hue = ((g - b) / delta) % 6;
+    else if (max === g) hue = (b - r) / delta + 2;
+    else hue = (r - g) / delta + 4;
+    hue *= 60;
+    if (hue < 0) hue += 360;
+  }
+
+  const c = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = lightness - c / 2;
+  let channels;
+  if (hue < 60) channels = [c, x, 0];
+  else if (hue < 120) channels = [x, c, 0];
+  else if (hue < 180) channels = [0, c, x];
+  else if (hue < 240) channels = [0, x, c];
+  else if (hue < 300) channels = [x, 0, c];
+  else channels = [c, 0, x];
+  const to255 = (channel) => Math.round((channel + m) * 255);
+  return `rgb(${to255(channels[0])}, ${to255(channels[1])}, ${to255(channels[2])})`;
+}
+
+/** Tuile de synthèse : moyenne, prévision, cumul du mois, journée en cours. */
+function StatTile({ label, value, cost, sub, accent = false, title }) {
+  return (
+    <div
+      className={`min-w-0 rounded-lg border px-2.5 py-1.5 ${
+        accent ? 'border-amber-300/25 bg-amber-300/[0.06]' : 'border-white/10 bg-white/[0.03]'
+      }`}
+      title={title}
+    >
+      <p
+        className={`truncate text-[9px] uppercase tracking-wide ${
+          accent ? 'text-amber-300/80' : 'text-slate-500'
+        }`}
+      >
+        {label}
+      </p>
+      <p
+        className={`font-display text-sm font-bold leading-5 tabular-nums ${
+          accent ? 'text-amber-200' : 'text-white'
+        }`}
+      >
+        {value}
+        {cost != null && (
+          <span
+            className={`ml-1 text-[9px] font-medium ${
+              accent ? 'text-amber-300/70' : 'text-amber-300/90'
+            }`}
+          >
+            ≈ {cost}
+          </span>
+        )}
+      </p>
+      <p className="truncate text-[9px] leading-3 text-slate-500">{sub}</p>
+    </div>
+  );
+}
 
 function shortDate(date) {
   return DAY_LABEL.format(new Date(`${date}T12:00:00`));
+}
+
+/** « mercredi » → « Mercredi ». */
+function weekdayLabel(date) {
+  const label = WEEKDAY_LABEL.format(new Date(`${date}T12:00:00`));
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/**
+ * Bulle de détail ancrée au-dessus de la barre. Elle apparaît au survol (ou au
+ * focus clavier) et reste ouverte après un clic, avec un bouton de fermeture.
+ */
+function DayBubble({
+  day,
+  avg,
+  total,
+  isToday,
+  compact,
+  selected,
+  segments = [],
+  style,
+  arrowLeft,
+  onClose,
+}) {
+  const deltaPct = avg > 0 ? Math.round(((day.kwh - avg) / avg) * 100) : null;
+  const share = total > 0 ? Math.round((day.kwh / total) * 100) : null;
+
+  return (
+    <div
+      role="status"
+      className={`absolute z-30 -translate-x-1/2 rounded-xl border bg-[var(--orion-modal)] text-left shadow-[0_18px_44px_rgba(0,0,0,0.6)] ${
+        selected ? 'pointer-events-auto border-white/20' : 'pointer-events-none border-white/10'
+      } ${compact ? 'w-[168px] p-2' : 'w-[196px] p-2.5'}`}
+      style={style}
+    >
+      <span
+        className="absolute -bottom-[5px] h-2.5 w-2.5 -translate-x-1/2 rotate-45 rounded-[2px] border-b border-r border-white/15 bg-[var(--orion-modal)]"
+        style={{ left: arrowLeft }}
+        aria-hidden="true"
+      />
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-baseline gap-1 truncate text-[9px] uppercase tracking-[0.08em] text-slate-400">
+            <span className="truncate">
+              {weekdayLabel(day.date)} {shortDate(day.date)}
+            </span>
+            {isToday && (
+              <span className="shrink-0 rounded bg-amber-300/15 px-1 text-[8px] normal-case tracking-normal text-amber-200">
+                en cours
+              </span>
+            )}
+          </p>
+          <p className="mt-0.5 font-display text-base font-bold leading-5 tabular-nums text-white">
+            {formatEnergy(day.kwh)}
+            <span className="ml-1 text-[10px] font-medium text-slate-400">
+              ≈ {formatCost(day.kwh)}
+            </span>
+          </p>
+        </div>
+        {selected && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer le détail du jour"
+            className="-mr-1 -mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-white/10 hover:text-white"
+          >
+            <X size={11} />
+          </button>
+        )}
+      </div>
+
+      {segments.length > 0 && (
+        <div className="mt-2 space-y-1 border-t border-white/10 pt-2">
+          {segments.map((segment) => (
+            <div key={segment.id} className="flex items-center gap-1.5 text-[9px] leading-3">
+              <span
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: segment.color }}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate text-slate-300">{segment.name}</span>
+              <span className="shrink-0 tabular-nums text-slate-200">
+                {formatEnergy(segment.kwh)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-1.5 text-[9px] leading-3">
+        {deltaPct != null ? (
+          <span
+            className={`font-semibold tabular-nums ${
+              deltaPct > 0 ? 'text-amber-300' : 'text-emerald-300'
+            }`}
+          >
+            {deltaPct > 0 ? '+' : ''}
+            {deltaPct} % <span className="font-normal text-slate-500">vs moy.</span>
+          </span>
+        ) : (
+          <span />
+        )}
+        {share != null && <span className="tabular-nums text-slate-500">{share} % du total</span>}
+      </div>
+    </div>
+  );
 }
 
 /** « 2025-12 » → « déc. » (année ajoutée si ce n'est pas l'année en cours). */
@@ -30,12 +221,17 @@ export default function KasaHistory({
   className = '',
   bare = false,
   showHeader = true,
+  mobile = false,
+  w = null,
+  bh = null,
 }) {
   const [selection, setSelection] = useState('all');
   const [view, setView] = useState('7d');
   const [state, setState] = useState({ loading: true, data: null, error: null });
   const [pickerOpen, setPickerOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [selectedDate, setSelectedDate] = useState(null);
+  const [hoveredDate, setHoveredDate] = useState(null);
   const pickerRef = useRef(null);
 
   const idsKey = plugs.map((plug) => plug.id).join(',');
@@ -47,6 +243,25 @@ export default function KasaHistory({
   ];
   const selectedLabel =
     pickerOptions.find((option) => option.id === effectiveSelection)?.label ?? 'Toutes les prises';
+
+  // Chaque prise garde la couleur qu'elle a sur le plan / dans les widgets ;
+  // une couleur de secours est attribuée si l'appareil n'en déclare pas.
+  const plugColors = new Map(
+    plugs.map((plug, index) => [
+      plug.id,
+      softenColor(plug.color || PLUG_FALLBACK_COLORS[index % PLUG_FALLBACK_COLORS.length]),
+    ])
+  );
+  const colorFor = (id) => plugColors.get(id) ?? TOTAL_COLOR;
+  const allColorsGradient = plugs.length
+    ? `conic-gradient(${plugs
+        .map((plug, index) => {
+          const from = (index / plugs.length) * 100;
+          const to = ((index + 1) / plugs.length) * 100;
+          return `${colorFor(plug.id)} ${from}% ${to}%`;
+        })
+        .join(', ')})`
+    : TOTAL_COLOR;
 
   // Le compteur ajoute un point par jour : on relit toutes les 30 min pour
   // recalculer la prédiction sans recharger la page. `usePolling` suspend la
@@ -72,6 +287,25 @@ export default function KasaHistory({
       cancelled = true;
     };
   }, [effectiveSelection, idsKey, refreshKey]);
+
+  // Une sélection de barre n'a de sens que sur la vue 7 jours de la prise
+  // courante : on la referme dès que la période ou la prise change.
+  useEffect(() => {
+    setSelectedDate(null);
+    setHoveredDate(null);
+  }, [view, effectiveSelection]);
+
+  useEffect(() => {
+    if (!selectedDate) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setSelectedDate(null);
+        setHoveredDate(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedDate]);
 
   useEffect(() => {
     if (!pickerOpen) return undefined;
@@ -174,13 +408,90 @@ export default function KasaHistory({
     view === 'month' ? 'Ce mois' : view === 'year' ? '12 derniers mois' : '7 derniers jours';
   const offline = (state.data?.plugs ?? []).filter((plug) => plug.error);
 
+  // Détail par prise renvoyé par /api/kasa/history : l'agrégat peut ainsi être
+  // dessiné en barres empilées, une couleur par prise. Absent sur l'historique
+  // d'une seule prise (les barres prennent alors sa couleur).
+  const seriesByPlug = new Map(
+    (state.data?.series ?? []).map((entry) => [
+      entry.id,
+      new Map((entry.days ?? []).map((day) => [day.date, day.kwh])),
+    ])
+  );
+  const stacked = effectiveSelection === 'all' && seriesByPlug.size > 0;
+  const legendPlugs = stacked ? plugs.filter((plug) => seriesByPlug.has(plug.id)) : [];
+  const singleColor = effectiveSelection === 'all' ? TOTAL_COLOR : colorFor(effectiveSelection);
+  const pickerDot = effectiveSelection === 'all' ? allColorsGradient : singleColor;
+
+  // Moyenne de la période affichée : sert de repère visuel sur le graphique.
+  const sevenAvg = sevenDays.length ? sevenTotal / sevenDays.length : 0;
+  const avgPct = Math.min(100, Math.max(0, (sevenAvg / max) * 100));
+  // La carte peut être étirée très haut (dernière rangée de la grille) : on
+  // n'affiche les valeurs au-dessus des barres que si la hauteur le permet.
+  const roomy = mobile || (bh != null && bh >= 240);
+  const compactWidth = w != null && w < 380;
+  const showMonthStat = view !== 'month' && monthTotal > 0;
+  const showTodayStat = state.data?.todayKwh != null;
+  // Sur une carte large, les rappels « Ce mois » et « Aujourd’hui » deviennent
+  // des tuiles : la rangée de synthèse occupe toute la largeur.
+  const wideStats = w != null && w >= 620;
+  const statCount = wideStats
+    ? 2 + (showMonthStat ? 1 : 0) + (showTodayStat ? 1 : 0)
+    : 2;
+  // Bulle : le clic fige la sélection, sinon on suit la barre survolée/focus.
+  const activeDate = selectedDate ?? hoveredDate;
+  const activeIndex = activeDate ? sevenDays.findIndex((day) => day.date === activeDate) : -1;
+  const activeDay = activeIndex >= 0 ? sevenDays[activeIndex] : null;
+  const activeSegments =
+    activeDay && stacked && !compactWidth
+      ? plugs
+          .map((plug) => ({
+            id: plug.id,
+            name: plug.name,
+            color: colorFor(plug.id),
+            kwh: seriesByPlug.get(plug.id)?.get(activeDay.date) ?? 0,
+          }))
+          .filter((segment) => segment.kwh > 0)
+      : [];
+  const bubbleWidth = compactWidth ? 168 : 196;
+  const bubbleHalf = bubbleWidth / 2;
+  const chartWidth = w ?? 0;
+  const bubbleRawCenter = activeDay ? ((activeIndex + 0.5) / sevenDays.length) * chartWidth : 0;
+  const bubbleCenter = chartWidth
+    ? Math.min(Math.max(bubbleRawCenter, bubbleHalf + 4), chartWidth - bubbleHalf - 4)
+    : 0;
+  const bubbleStyle = activeDay
+    ? {
+        left: chartWidth
+          ? `${bubbleCenter}px`
+          : `${((activeIndex + 0.5) / sevenDays.length) * 100}%`,
+        bottom: `calc(${Math.max(4, (activeDay.kwh / max) * 100)}% + 10px)`,
+      }
+    : null;
+  const bubbleArrowLeft = chartWidth
+    ? Math.min(Math.max(bubbleRawCenter - (bubbleCenter - bubbleHalf), 14), bubbleWidth - 14)
+    : bubbleHalf;
+
   return (
     <div className={`${shell} flex min-h-0 flex-1 flex-col ${className}`}>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {showHeader && (
-          <p className="text-[10px] uppercase tracking-wider text-slate-500">Historique du compteur</p>
-        )}
-        <div className="ml-auto flex items-center gap-2">
+      {showHeader && (
+        <p className="shrink-0 text-[10px] uppercase tracking-wider text-slate-500">
+          Historique du compteur
+        </p>
+      )}
+
+      <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-[9px] uppercase leading-3 tracking-[0.14em] text-slate-500">
+            {totalLabel}
+          </p>
+          <p className="mt-0.5 whitespace-nowrap font-display text-lg font-bold leading-6 tabular-nums text-white">
+            {formatEnergy(total)}
+            <span className="ml-1.5 align-middle text-[10px] font-semibold text-slate-400">
+              ≈ {formatCost(total)}
+            </span>
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           {plugs.length > 0 && (
             <div ref={pickerRef} className="relative">
               <button
@@ -189,15 +500,35 @@ export default function KasaHistory({
                 aria-haspopup="listbox"
                 aria-expanded={pickerOpen}
                 aria-label="Prise à afficher"
-                className="flex max-w-[155px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[10px] font-medium text-slate-300 transition hover:border-white/25 hover:bg-white/[0.08]"
+                title={selectedLabel}
+                className={
+                  compactWidth
+                    ? 'flex h-[26px] w-[26px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] text-slate-300 transition hover:border-white/25 hover:bg-white/[0.08]'
+                    : 'flex max-w-[155px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[10px] font-medium text-slate-300 transition hover:border-white/25 hover:bg-white/[0.08]'
+                }
               >
-                <span className="truncate">{selectedLabel}</span>
-                <ChevronDown
-                  size={12}
-                  className={`shrink-0 text-slate-500 transition-transform ${
-                    pickerOpen ? 'rotate-180' : ''
-                  }`}
-                />
+                {compactWidth ? (
+                  <Plug
+                    size={12}
+                    className="shrink-0"
+                    style={{ color: effectiveSelection === 'all' ? undefined : singleColor }}
+                  />
+                ) : (
+                  <>
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ background: pickerDot }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{selectedLabel}</span>
+                    <ChevronDown
+                      size={12}
+                      className={`shrink-0 text-slate-500 transition-transform ${
+                        pickerOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </>
+                )}
               </button>
               {pickerOpen && (
                 <div
@@ -223,6 +554,13 @@ export default function KasaHistory({
                             : 'text-slate-300 hover:bg-white/[0.07] hover:text-white'
                         }`}
                       >
+                        <span
+                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          style={{
+                            background: option.id === 'all' ? allColorsGradient : colorFor(option.id),
+                          }}
+                          aria-hidden="true"
+                        />
                         <span className="min-w-0 flex-1 truncate">{option.label}</span>
                         {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />}
                       </button>
@@ -239,7 +577,7 @@ export default function KasaHistory({
           >
             {[
               { id: '7d', label: '7 j' },
-              { id: 'month', label: 'Ce mois' },
+              { id: 'month', label: compactWidth ? 'Mois' : 'Ce mois' },
               { id: 'year', label: '12 mois' },
             ].map((option) => (
               <button
@@ -260,75 +598,233 @@ export default function KasaHistory({
         </div>
       </div>
 
-      <div className="mt-2 flex shrink-0 items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[9px] uppercase leading-4 tracking-wide text-slate-500">{totalLabel}</p>
-          <p className="whitespace-nowrap text-[11px] leading-4 text-slate-300">
-            <b className="text-white">{formatEnergy(total)}</b>
-            <span className="text-slate-500"> · ≈ {formatCost(total)}</span>
-          </p>
-        </div>
-        <div className="shrink-0 text-right text-[10px] leading-4 text-slate-500">
-          {view !== 'month' && monthTotal > 0 && (
-            <p className="whitespace-nowrap">
-              Ce mois · <b className="text-slate-300">{formatEnergy(monthTotal)}</b>
-            </p>
+      {!wideStats && (showMonthStat || showTodayStat) && (mobile || bh == null || bh >= 230) && (
+        <div className="mt-1.5 flex shrink-0 flex-wrap items-center gap-1.5 text-[9px]">
+          {showMonthStat && (
+            <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-slate-400">
+              Ce mois · <b className="font-semibold text-slate-200">{formatEnergy(monthTotal)}</b>
+            </span>
           )}
-          {state.data?.todayKwh != null && (
-            <p
-              className={`whitespace-nowrap ${
-                view !== 'month' && monthTotal > 0 ? 'mt-0.5' : ''
-              }`}
-            >
-              Aujourd’hui · {formatEnergy(state.data.todayKwh)}
-            </p>
+          {showTodayStat && (
+            <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-slate-400">
+              Aujourd’hui ·{' '}
+              <b className="font-semibold text-slate-200">{formatEnergy(state.data.todayKwh)}</b>
+            </span>
           )}
         </div>
-      </div>
+      )}
 
-      <div className="mt-2 grid shrink-0 grid-cols-2 gap-2">
-        <div className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
-          <p className="text-[9px] uppercase tracking-wide text-slate-500">Moyenne / jour</p>
-          <p className="font-display text-sm font-bold text-white">{formatEnergy(dailyAvg)}</p>
-          <p className="text-[9px] text-amber-300/90">≈ {formatCost(dailyAvg)} / jour</p>
-          <p className="text-[9px] text-slate-500">{avgBasis}</p>
-        </div>
-        <div
-          className="rounded-lg border border-amber-300/20 bg-amber-300/[0.06] px-2.5 py-1.5"
+      <div
+        className="mt-2 grid shrink-0 gap-2"
+        style={{ gridTemplateColumns: `repeat(${statCount}, minmax(0, 1fr))` }}
+      >
+        <StatTile
+          label="Moyenne / jour"
+          value={formatEnergy(dailyAvg)}
+          cost={formatCost(dailyAvg)}
+          sub={avgBasis}
+        />
+        <StatTile
+          label="Prévision du mois"
+          value={formatEnergy(predictedKwh)}
+          cost={formatCost(predictedKwh)}
+          sub="à la fin du mois"
+          accent
           title="Projection : consommation réelle + moyenne journalière × (reste de la journée + jours restants)"
-        >
-          <p className="text-[9px] uppercase tracking-wide text-amber-300/80">Prévision du mois</p>
-          <p className="font-display text-sm font-bold text-amber-200">{formatEnergy(predictedKwh)}</p>
-          <p className="text-[9px] text-slate-400">≈ {formatCost(predictedKwh)}</p>
-        </div>
+        />
+        {wideStats && showMonthStat && (
+          <StatTile
+            label="Ce mois"
+            value={formatEnergy(monthTotal)}
+            cost={formatCost(monthTotal)}
+            sub="cumul du compteur"
+          />
+        )}
+        {wideStats && showTodayStat && (
+          <StatTile
+            label="Aujourd’hui"
+            value={formatEnergy(state.data.todayKwh)}
+            cost={formatCost(state.data.todayKwh)}
+            sub="journée en cours"
+          />
+        )}
       </div>
 
       {view === '7d' ? (
         sevenDays.length ? (
-          <>
+          <div className={`mt-2 flex min-h-0 flex-col ${mobile ? '' : 'flex-1'}`}>
             <div
-              className="mt-2 flex h-14 items-end gap-1"
-              role="img"
-              aria-label="Consommation des 7 derniers jours"
+              className={`relative flex items-end ${roomy ? 'pt-4' : ''} ${
+                mobile ? 'h-24' : 'min-h-[46px] flex-1'
+              }`}
+              role="group"
+              aria-label="Consommation des 7 derniers jours · cliquez une barre pour le détail"
             >
-              {sevenDays.map((day) => (
-                <div
-                  key={day.date}
-                  className="group flex h-full flex-1 flex-col justify-end"
-                  title={`${shortDate(day.date)} · ${formatEnergy(day.kwh)}`}
-                >
-                  <div
-                    className="w-full rounded-t bg-amber-300/70 transition group-hover:bg-amber-200"
-                    style={{ height: `${Math.max(4, (day.kwh / max) * 100)}%` }}
-                  />
+              <div className="relative flex h-full w-full items-end gap-1.5 border-b border-white/10">
+                {/* Grille de lecture (25 / 50 / 75 %) */}
+                <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+                  {[0.25, 0.5, 0.75].map((ratio) => (
+                    <span
+                      key={ratio}
+                      className="absolute inset-x-0 border-t border-dashed border-white/[0.06]"
+                      style={{ bottom: `${ratio * 100}%` }}
+                    />
+                  ))}
                 </div>
-              ))}
+                {/* Repère : moyenne de la période affichée */}
+                {roomy && sevenAvg > 0 && (
+                  <div
+                    className="pointer-events-none absolute inset-x-0 z-10"
+                    style={{ bottom: `${avgPct}%` }}
+                    aria-hidden="true"
+                  >
+                    <div className="border-t border-dashed border-amber-300/35" />
+                    {bh != null && bh >= 320 && (
+                      <span className="absolute -top-2 left-0 rounded bg-[var(--orion-card-to)] px-1 text-[8px] font-medium leading-4 text-amber-200/80">
+                        moy. {formatEnergy(sevenAvg)}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {sevenDays.map((day) => {
+                  const isToday = day.date === todayKey;
+                  const isSelected = selectedDate === day.date;
+                  const dimmed = selectedDate != null && !isSelected;
+                  // Détail de la journée par prise (mode « Toutes les prises »).
+                  const segments = stacked
+                    ? plugs
+                        .map((plug) => ({
+                          id: plug.id,
+                          name: plug.name,
+                          color: colorFor(plug.id),
+                          kwh: seriesByPlug.get(plug.id)?.get(day.date) ?? 0,
+                        }))
+                        .filter((segment) => segment.kwh > 0)
+                    : [];
+                  const segmentsTotal = segments.reduce((sum, segment) => sum + segment.kwh, 0);
+                  const parts = segmentsTotal
+                    ? segments
+                    : [{ id: 'total', name: null, color: singleColor, kwh: day.kwh }];
+                  const partsTotal = segmentsTotal || Math.max(day.kwh, 0.0001);
+                  return (
+                    <button
+                      key={day.date}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDate((current) => (current === day.date ? null : day.date));
+                        setHoveredDate(null);
+                      }}
+                      onMouseEnter={() => setHoveredDate(day.date)}
+                      onMouseLeave={() =>
+                        setHoveredDate((current) => (current === day.date ? null : current))
+                      }
+                      onFocus={() => setHoveredDate(day.date)}
+                      onBlur={() =>
+                        setHoveredDate((current) => (current === day.date ? null : current))
+                      }
+                      aria-pressed={isSelected}
+                      aria-label={`${weekdayLabel(day.date)} ${shortDate(day.date)} : ${formatEnergy(
+                        day.kwh
+                      )}, ${formatCost(day.kwh)}. Cliquer pour le détail.`}
+                      className={`group flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end rounded-md p-0 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                        dimmed ? 'opacity-50 hover:opacity-80' : ''
+                      }`}
+                    >
+                      {roomy && (
+                        <span
+                          className={`mb-1 truncate text-[9px] tabular-nums ${
+                            isSelected || isToday ? 'font-semibold text-amber-200' : 'text-slate-500'
+                          }`}
+                        >
+                          {formatEnergy(day.kwh)}
+                        </span>
+                      )}
+                      <div
+                        className={`relative w-full max-w-[88px] overflow-hidden rounded-t-md transition group-hover:brightness-110 ${
+                          isToday ? 'shadow-[0_0_18px_rgba(252,211,77,0.22)]' : ''
+                        } ${isSelected ? 'ring-2 ring-amber-200/80' : ''}`}
+                        style={{ height: `${Math.max(4, (day.kwh / max) * 100)}%` }}
+                      >
+                        <div className="flex h-full w-full flex-col-reverse">
+                          {parts.map((part) => (
+                            <div
+                              key={part.id}
+                              style={{
+                                height: `${(part.kwh / partsTotal) * 100}%`,
+                                backgroundColor: part.color,
+                              }}
+                            />
+                          ))}
+                        </div>
+                        {/* Relief léger : garde le rendu homogène quelle que soit la couleur. */}
+                        <span
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-white/10"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+                {activeDay && (
+                  <DayBubble
+                    day={activeDay}
+                    avg={sevenAvg}
+                    total={sevenTotal}
+                    isToday={activeDay.date === todayKey}
+                    compact={compactWidth}
+                    selected={Boolean(selectedDate)}
+                    segments={activeSegments}
+                    style={bubbleStyle}
+                    arrowLeft={bubbleArrowLeft}
+                    onClose={() => {
+                      setSelectedDate(null);
+                      setHoveredDate(null);
+                    }}
+                  />
+                )}
+              </div>
             </div>
-            <div className="mt-1 flex justify-between text-[9px] tabular-nums text-slate-500">
-              <span>{shortDate(sevenDays[0].date)}</span>
-              <span>{shortDate(sevenDays[sevenDays.length - 1].date)}</span>
+            <div className="mt-1.5 flex w-full gap-1.5">
+              {sevenDays.map((day) => {
+                const isToday = day.date === todayKey;
+                const isSelected = selectedDate === day.date;
+                const dimmed = selectedDate != null && !isSelected;
+                return (
+                  <span
+                    key={day.date}
+                    className={`min-w-0 flex-1 truncate text-center text-[9px] tabular-nums ${
+                      isSelected
+                        ? 'font-semibold text-amber-200'
+                        : isToday
+                          ? 'text-amber-200/80'
+                          : dimmed
+                            ? 'text-slate-600'
+                            : 'text-slate-500'
+                    }`}
+                  >
+                    {shortDate(day.date)}
+                  </span>
+                );
+              })}
             </div>
-          </>
+            {legendPlugs.length > 0 && !compactWidth && (
+              <div
+                className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] leading-3 text-slate-500"
+                aria-label="Couleurs par prise"
+              >
+                {legendPlugs.map((plug) => (
+                  <span key={plug.id} className="flex min-w-0 items-center gap-1">
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: colorFor(plug.id) }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{plug.name}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         ) : (
           <p className="mt-1 text-[11px] text-slate-500">Aucune donnée journalière enregistrée.</p>
         )
@@ -345,7 +841,12 @@ export default function KasaHistory({
               </thead>
               <tbody>
                 {lastMonths.map((item) => (
-                  <tr key={item.month} className="border-t border-white/5">
+                  <tr
+                    key={item.month}
+                    className={`border-t border-white/5 ${
+                      item.month === todayMonthKey ? 'bg-amber-300/[0.07]' : 'odd:bg-white/[0.02]'
+                    }`}
+                  >
                     <td className="px-2 py-1 capitalize text-slate-300">
                       {shortMonth(item.month)}
                       {item.month === todayMonthKey && (
@@ -391,7 +892,12 @@ export default function KasaHistory({
             </thead>
             <tbody>
               {monthDays.map((day) => (
-                <tr key={day.date} className="border-t border-white/5">
+                <tr
+                  key={day.date}
+                  className={`border-t border-white/5 ${
+                    day.date === todayKey ? 'bg-amber-300/[0.07]' : 'odd:bg-white/[0.02]'
+                  }`}
+                >
                   <td className="px-2 py-1 text-slate-300">{shortDate(day.date)}</td>
                   <td className="px-2 py-1 text-right tabular-nums text-white">
                     {formatEnergy(day.kwh)}

@@ -207,6 +207,10 @@ export async function getPlugHistory(deviceId, { year, month } = {}) {
 /**
  * Historique agrégé de toutes les prises configurées : jours et mois cumulés.
  * Une prise hors ligne est signalée dans `plugs` mais n'empêche pas les autres.
+ *
+ * `series` conserve le détail jour par jour de chaque prise : il permet au
+ * widget Énergie de colorer et d'empiler les barres par équipement. C'est
+ * additif, les totaux agrégés restent disponibles à l'identique.
  */
 export async function getAllPlugHistories({ year, month } = {}) {
   const ids = [...parseKasaDevices().keys()];
@@ -214,6 +218,7 @@ export async function getAllPlugHistories({ year, month } = {}) {
   const dayMap = new Map();
   const monthMap = new Map();
   const plugs = [];
+  const series = [];
 
   results.forEach((result, index) => {
     const id = ids[index];
@@ -222,6 +227,7 @@ export async function getAllPlugHistories({ year, month } = {}) {
       return;
     }
     plugs.push({ id, host: result.value.host });
+    series.push({ id, days: result.value.days, months: result.value.months });
     for (const day of result.value.days) {
       dayMap.set(day.date, (dayMap.get(day.date) || 0) + day.kwh);
     }
@@ -247,6 +253,7 @@ export async function getAllPlugHistories({ year, month } = {}) {
     todayKwh: dayMap.has(todayKey) ? round(dayMap.get(todayKey)) : null,
     monthKwh: monthMap.has(currentMonthKey) ? round(monthMap.get(currentMonthKey)) : null,
     plugs,
+    series,
   };
 }
 
