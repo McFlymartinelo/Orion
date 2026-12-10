@@ -72,44 +72,46 @@ export default function AirTempCard({
         isPhone ? 'shrink-0' : 'min-h-0 flex-1'
       }`}
     >
-      <div className="flex shrink-0 items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium text-muted-2">Intérieur</p>
-          <p
-            className={`mt-0.5 flex flex-wrap items-baseline gap-x-2 font-bold tabular-nums text-text ${
-              data.indoorTemp == null ? 'text-[20px]' : 'text-[44px] leading-[46px]'
-            }`}
-          >
-            {data.indoorTemp != null ? formatTempFr(data.indoorTemp) : 'Non mesuré'}
-            {data.indoorTemp != null && (
-              <span className="text-[14px] font-semibold text-[#f5b453]">
-                <span aria-hidden="true">{trendArrow(data.tempTrend)}</span>{' '}
-                <span className="text-[10px]">{trendLabel(data.tempTrend)}</span>
-              </span>
-            )}
-          </p>
-          <Range range={indoorRange} loading={indoorLoading} />
-        </div>
+      <div className="flex shrink-0 justify-center">
+        <div className="flex w-full max-w-[620px] items-start gap-3 text-center">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium text-muted-2">Intérieur</p>
+            <p
+              className={`mt-0.5 flex flex-wrap items-baseline justify-center gap-x-2 font-bold tabular-nums text-on ${
+                data.indoorTemp == null ? 'text-[20px]' : 'text-[44px] leading-[46px]'
+              }`}
+            >
+              {data.indoorTemp != null ? formatTempFr(data.indoorTemp) : 'Non mesuré'}
+              {data.indoorTemp != null && (
+                <span className="text-[14px] font-semibold text-[#f5b453]">
+                  <span aria-hidden="true">{trendArrow(data.tempTrend)}</span>{' '}
+                  <span className="text-[10px]">{trendLabel(data.tempTrend)}</span>
+                </span>
+              )}
+            </p>
+            <Range range={indoorRange} loading={indoorLoading} />
+          </div>
 
-        <div className="min-w-0 flex-1 border-l border-border pl-3">
-          <p className="text-[11px] font-medium text-muted-2">Extérieur</p>
-          <p
-            className={`mt-0.5 flex flex-wrap items-baseline gap-x-2 font-bold tabular-nums text-cold ${
-              data.outdoorTemp == null ? 'text-[18px]' : 'text-[32px] leading-[36px]'
-            }`}
-          >
-            {data.outdoorTemp != null ? formatTempFr(data.outdoorTemp) : 'Non mesuré'}
-            {data.outdoorTemp != null && (
-              <span className="text-[13px] font-semibold" aria-hidden="true">
-                {trendArrow(data.outdoorTempTrend)}
-              </span>
-            )}
-          </p>
-          <Range range={outdoorRange} loading={outdoorLoading} />
+          <div className="min-w-0 flex-1 border-l border-border pl-3">
+            <p className="text-[11px] font-medium text-muted-2">Extérieur</p>
+            <p
+              className={`mt-0.5 flex flex-wrap items-baseline justify-center gap-x-2 font-bold tabular-nums text-cold ${
+                data.outdoorTemp == null ? 'text-[18px]' : 'text-[32px] leading-[36px]'
+              }`}
+            >
+              {data.outdoorTemp != null ? formatTempFr(data.outdoorTemp) : 'Non mesuré'}
+              {data.outdoorTemp != null && (
+                <span className="text-[13px] font-semibold" aria-hidden="true">
+                  {trendArrow(data.outdoorTempTrend)}
+                </span>
+              )}
+            </p>
+            <Range range={outdoorRange} loading={outdoorLoading} />
+          </div>
         </div>
       </div>
 
-      <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2">
+      <div className="mt-2 flex shrink-0 flex-wrap items-center justify-center gap-2">
         <div
           role="group"
           aria-label="Mesure affichée"

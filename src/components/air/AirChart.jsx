@@ -1,10 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { formatPctFr, formatTempFr } from '../../utils/airQuality';
 
 const PAD = { top: 12, right: 10, bottom: 22, left: 38 };
 const RANGE_MS = { '24h': 24 * 3_600_000, '7d': 7 * 24 * 3_600_000 };
 const GAP_MS = { '24h': 75 * 60_000, '7d': 6 * 3_600_000 };
 const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' });
+const HOUR = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const DAY_HOUR = new Intl.DateTimeFormat('fr-FR', {
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+// Bulle de valeur : dimensions communes au cadre et au texte.
+const BUBBLE_W = 152;
+const BUBBLE_HEADER_H = 20;
+const BUBBLE_ROW_H = 16;
+const BUBBLE_PAD = 8;
 
 const toNumber = (value) => {
   if (value == null || value === '') return null;
@@ -113,6 +125,7 @@ export default function AirChart({ series = [], metric, range = '24h', status = 
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
   const size = useElementSize(wrapRef);
+  const shadowId = `airchart-shadow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [activeAt, setActiveAt] = useState(null);
   const width = Math.max(260, size.width || 600);
   const height = Math.max(120, size.height || 220);
@@ -189,10 +202,43 @@ export default function AirChart({ series = [], metric, range = '24h', status = 
   };
 
   const activeX = activeAt != null ? xOf(activeAt) : null;
-  const bubbleWidth = 112;
-  const bubbleX =
-    activeX == null ? 0 : activeX + 8 + bubbleWidth > width - 4 ? activeX - bubbleWidth - 8 : activeX + 8;
-  const bubbleHeight = activeValues ? activeValues.length * 14 + 10 : 0;
+  const hasActiveValues = Boolean(activeValues && activeValues.length > 0);
+  const bubbleHeight = hasActiveValues
+    ? BUBBLE_HEADER_H + activeValues.length * BUBBLE_ROW_H + BUBBLE_PAD
+    : 0;
+  // Bulle posée entre les courbes, centrée sur l'écart vertical des valeurs
+  // lues. Si les courbes se superposent, on la sort au-dessus (ou en dessous).
+  const activeYs = hasActiveValues ? activeValues.map((item) => yOf(item.value)) : [];
+  const lineTop = activeYs.length ? Math.min(...activeYs) : 0;
+  const lineBottom = activeYs.length ? Math.max(...activeYs) : 0;
+  const bandHeight = lineBottom - lineTop;
+  let desiredTop = lineTop + (bandHeight - bubbleHeight) / 2;
+  if (activeYs.length > 1 && bandHeight < bubbleHeight + 8) {
+    desiredTop = lineTop - bubbleHeight - 10;
+    if (desiredTop < PAD.top + 2) desiredTop = lineBottom + 10;
+  }
+  const bubbleY = Math.min(
+    Math.max(PAD.top + 2, desiredTop),
+    Math.max(PAD.top + 2, height - PAD.bottom - bubbleHeight - 2)
+  );
+  // La bulle reste dans la zone de tracé : elle bascule à gauche du repère
+  // quand elle dépasserait le bord droit.
+  const preferredX =
+    activeX == null
+      ? 0
+      : activeX + 10 + BUBBLE_W > width - PAD.right
+        ? activeX - BUBBLE_W - 10
+        : activeX + 10;
+  const bubbleX = Math.min(
+    Math.max(PAD.left + 2, preferredX),
+    Math.max(PAD.left + 2, width - PAD.right - BUBBLE_W - 2)
+  );
+  const timeLabel =
+    activeAt == null
+      ? ''
+      : range === '7d'
+        ? DAY_HOUR.format(new Date(activeAt)).replace('.', '')
+        : HOUR.format(new Date(activeAt));
 
   return (
     <div ref={wrapRef} className="flex h-full min-h-0 w-full flex-col">
@@ -211,6 +257,18 @@ export default function AirChart({ series = [], metric, range = '24h', status = 
             if (event.pointerType !== 'touch') setActiveAt(null);
           }}
         >
+          <defs>
+            <filter id={shadowId} x="-25%" y="-25%" width="150%" height="160%">
+              <feDropShadow
+                dx="0"
+                dy="2"
+                stdDeviation="3"
+                floodColor="#000000"
+                floodOpacity="0.5"
+              />
+            </filter>
+          </defs>
+
           {/* Bande de confort 40–60 % (humidité). */}
           {metric === 'indoorHumidity' && (
             <rect
@@ -340,28 +398,56 @@ export default function AirChart({ series = [], metric, range = '24h', status = 
                   strokeWidth="2"
                 />
               ))}
-              {activeValues && activeValues.length > 0 && (
-                <g>
+              {hasActiveValues && (
+                <g pointerEvents="none">
                   <rect
                     x={bubbleX}
-                    y={PAD.top}
-                    width={bubbleWidth}
+                    y={bubbleY}
+                    width={BUBBLE_W}
                     height={bubbleHeight}
-                    rx="7"
-                    fill="#17142b"
-                    stroke="#2a2547"
+                    rx="10"
+                    fill="#141126"
+                    stroke="#3a3363"
+                    filter={`url(#${shadowId})`}
                   />
-                  {activeValues.map((item, index) => (
-                    <text
-                      key={item.id}
-                      x={bubbleX + 8}
-                      y={PAD.top + 15 + index * 14}
-                      fontSize="10"
-                      fill="#ece9f6"
-                    >
-                      {item.label} · {formatValue(metric, item.value)}
-                    </text>
-                  ))}
+                  <text
+                    x={bubbleX + 10}
+                    y={bubbleY + 13.5}
+                    fontSize="8.5"
+                    letterSpacing="0.4"
+                    fill="#a49fc0"
+                  >
+                    {timeLabel}
+                  </text>
+                  <line
+                    x1={bubbleX + 10}
+                    x2={bubbleX + BUBBLE_W - 10}
+                    y1={bubbleY + BUBBLE_HEADER_H - 2}
+                    y2={bubbleY + BUBBLE_HEADER_H - 2}
+                    stroke="#2a2547"
+                    strokeWidth="1"
+                  />
+                  {activeValues.map((item, index) => {
+                    const rowY = bubbleY + BUBBLE_HEADER_H + 10 + index * BUBBLE_ROW_H;
+                    return (
+                      <g key={item.id}>
+                        <circle cx={bubbleX + 14} cy={rowY - 3.5} r="2.5" fill={item.color} />
+                        <text x={bubbleX + 21} y={rowY} fontSize="10" fill="#b7b1d3">
+                          {item.label}
+                        </text>
+                        <text
+                          x={bubbleX + BUBBLE_W - 10}
+                          y={rowY}
+                          textAnchor="end"
+                          fontSize="10"
+                          fontWeight="600"
+                          fill={item.color}
+                        >
+                          {formatValue(metric, item.value)}
+                        </text>
+                      </g>
+                    );
+                  })}
                 </g>
               )}
             </>
