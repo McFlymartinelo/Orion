@@ -217,6 +217,7 @@ export default function AppHeader() {
       store.syncNetatmo,
       store.syncHueStatus,
       store.syncKasaStatus,
+      store.syncMatterStatus,
       store.syncMideaStatus,
       store.syncTuyaStatus,
       store.syncYeelightStatus,

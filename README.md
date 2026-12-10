@@ -460,6 +460,80 @@ appareils qu’elle alimente.
 > authentifié) ne sont pas supportés par `tplink-smarthome-api`. Les classiques
 > HS1xx / KP1xx fonctionnent en général sans compte.
 
+## Connexion aux appareils Matter (local)
+
+Prise murale Sonoff `WS01TPE-E` (Type E), interrupteurs `Orb-MW1` / `Orb-MW2`
+(`MINI-2GS-E`)… : Orion est **contrôleur Matter**, donc tout passe en local
+(protocole Matter over WiFi, sans cloud). Le serveur Node sert de passerelle
+WebSocket vers le serveur Matter (paquet npm `matter-server`, même API que `python-matter-server`).
+
+> Prérequis matériel : ces Sonoff **exigent un fil neutre** au boîtier, et le
+> WiFi doit être en **2,4 GHz**. Matter s'appuie sur IPv6 + mDNS : le PC qui
+> héberge Orion et les appareils doivent être sur le même réseau (pas de VLAN
+> séparé, pare-feu Windows ouvert pour mDNS).
+
+> **Orion hébergé à distance (OCI/VPS)** : Matter ne se route pas. Garde
+> `matter-server` sur une box à la maison et connecte Orion au tunnel :
+> `MATTER_SERVER_URL=ws://<ip-tailscale-box>:5580/ws`. Guide complet :
+> [`deploy/home-box/README.md`](deploy/home-box/README.md).
+
+### 1. Lancer le serveur Matter
+
+```bash
+npm run matter:server        # npx matter-server → ws://127.0.0.1:5580/ws
+```
+
+`python-matter-server` convient aussi (`MATTER_SERVER_URL` pour changer l'URL).
+Le commissioning BLE nécessite un adaptateur Bluetooth sur la machine.
+
+### 2. Appairer un appareil
+
+`code` = code du QR Sonoff, ou code manuel à 11 chiffres. `ssid` / `password`
+servent au commissioning BLE d'un appareil neuf (sinon `MATTER_WIFI_SSID` /
+`MATTER_WIFI_PASSWORD` du `.env`) :
+
+```bash
+curl -X POST http://localhost:4000/api/matter/commission \
+  -H "Content-Type: application/json" \
+  -d '{"code":"2025-123-4567","ssid":"MonWifi","password":"secret"}'
+```
+
+### 3. Mapper les nœuds
+
+```bash
+curl http://localhost:4000/api/matter/nodes   # liste { nodeId, name, channels, watts… }
+```
+
+Puis dans `.env` :
+
+```dotenv
+MATTER_DEVICES=matter-prise:12,matter-salon:14
+```
+
+Ajouter `matterId: true` sur l'équipement correspondant dans `src/data/mockData.js`
+(voir l'exemple commenté). Polling 30 s, comme les prises Kasa.
+
+### 4. Partager avec Alexa (multi-admin)
+
+L'appareil peut rester dans Alexa **en même temps** que dans Orion :
+
+```bash
+curl -X POST http://localhost:4000/api/matter/devices/matter-prise/pairing-window
+# → { "code": "12345678901", "timeout": 900 }
+```
+
+Puis dans l'app Alexa : **Appareil → Autres assistants et applis → Add Another**
+et saisir le code (valable 15 min).
+
+### Limites connues
+
+- `Orb-MW1` : **10 A**, un seul canal. `MINI-2GS-E` : 10 A par canal, **16 A total**.
+- Les réglages avancés (mode inching, relais détachable, Power-on state) ne sont
+  pas exposés par Matter : ils restent dans l'app eWeLink.
+- La puissance/énergie n'est disponible que si le firmware expose les clusters
+  `ElectricalPowerMeasurement` / `ElectricalEnergyMeasurement` (vérifier via
+  `/api/matter/nodes` : `watts` / `energyKwh` non nuls).
+
 ## Connexion à la TV Philips (jointSPACE local)
 
 La TV (`65OLED760/12` ou modèle Philips compatible jointSPACE) est pilotée en
@@ -546,7 +620,7 @@ suivi vidéo ou couleur fixe) et saisie de texte.
 
 ```
 server/
-  index.js                       Serveur Express : /api/netatmo, /api/hue, /api/midea, /api/tuya, /api/kasa, /api/energy
+  index.js                       Serveur Express : /api/netatmo, /api/hue, /api/midea, /api/tuya, /api/kasa, /api/matter, /api/energy
   energyHistory.js               Relevés de puissance (30 s) persistés sur disque pour la page Énergie
   netatmoClient.js                OAuth2 (refresh token) + appel getstationsdata
   tokenStore.js                   Cache disque du token (rotation refresh_token)
@@ -556,6 +630,7 @@ server/
   get-midea-token.js              Appairage one-shot Midea (npm run midea:auth)
   tuyaClient.js                   Tuya Cloud OpenAPI (HMAC) — clim DrPrepare (secours)
   kasaClient.js                   TP-Link Kasa local (prises)
+  matterClient.js                 Contrôleur Matter (serveur Matter, WS JSON-RPC)
   philipsTvClient.js              TV Philips locale (jointSPACE v6, digest + PIN, WoL)
   philips-tv-auth.js              Appairage one-shot TV (npm run tv:auth)
 
@@ -571,6 +646,7 @@ src/
     mideaApi.js                  Client clim Midea (/api/midea)
     tuyaApi.js                   Client clim Tuya (/api/tuya)
     kasaApi.js                   Client prises Kasa (/api/kasa)
+    matterApi.js                 Client appareils Matter (/api/matter)
     tvApi.js                     Client TV Philips (/api/tv)
   store/
     useOrionStore.js             Store Zustand : équipements, Netatmo, Tuya, Kasa, TV, actions

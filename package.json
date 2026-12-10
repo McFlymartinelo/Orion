@@ -11,6 +11,7 @@
     "netatmo:auth": "node server/get-refresh-token.js",
     "midea:auth": "node server/get-midea-token.js",
     "alexa:auth": "node server/alexa-auth.js",
+    "matter:server": "npx -y matter-server",
     "tv:auth": "node server/philips-tv-auth.js",
     "build": "vite build",
     "lint": "oxlint",

@@ -1,4 +1,5 @@
 import { fetchKasaStatuses } from '../../services/kasaApi';
+import { fetchMatterStatuses } from '../../services/matterApi';
 import { fetchTuyaStatus } from '../../services/tuyaApi';
 import { markDevices } from './helpers';
 
@@ -116,6 +117,72 @@ export function createPlugsSlice(set, get) {
             connected: false,
             syncing: false,
             error: err.message ?? 'Erreur Kasa',
+          },
+        }));
+      }
+    },
+
+    // --- Connexion Matter (appareils Matter locaux) ---
+    matter: {
+      connected: false,
+      syncing: false,
+      error: null,
+      lastSeen: null,
+    },
+
+    /** Récupère l'état et la puissance de tous les appareils Matter. */
+    syncMatterStatus: async () => {
+      const devicesToSync = Object.values(get().devices).filter((d) => d.matterId);
+      if (!devicesToSync.length) return;
+      set((state) => ({ matter: { ...state.matter, syncing: true } }));
+      try {
+        const statuses = await fetchMatterStatuses();
+        const devices = { ...get().devices };
+        let anyOk = false;
+        let lastError = null;
+
+        for (const status of statuses) {
+          if (!devices[status.id]?.matterId) continue;
+          if (status.error) {
+            lastError = status.error;
+            devices[status.id] = { ...devices[status.id], pending: false, offline: true };
+            continue;
+          }
+          anyOk = true;
+          devices[status.id] = {
+            ...devices[status.id],
+            pending: false,
+            offline: false,
+            on: status.on,
+            brightness: status.brightness ?? devices[status.id].brightness,
+            watts: status.watts ?? 0,
+            voltage: status.voltage ?? null,
+            energyKwh: status.energyKwh ?? null,
+            hasMeter: status.hasMeter ?? devices[status.id].hasMeter,
+            channels: status.channels ?? [],
+          };
+        }
+
+        set({
+          devices,
+          matter: {
+            connected: anyOk,
+            syncing: false,
+            error: anyOk ? null : lastError ?? 'Aucun appareil Matter joignable',
+            lastSeen: anyOk ? Date.now() : get().matter.lastSeen,
+          },
+        });
+      } catch (err) {
+        set((state) => ({
+          devices: markDevices(state.devices, (d) => Boolean(d.matterId), {
+            pending: false,
+            offline: true,
+          }),
+          matter: {
+            ...state.matter,
+            connected: false,
+            syncing: false,
+            error: err.message ?? 'Erreur Matter',
           },
         }));
       }

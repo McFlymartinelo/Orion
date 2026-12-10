@@ -50,6 +50,7 @@ export function createScenesSlice(set, get, sync) {
         sync.syncHue(device, patch);
         sync.syncClimate(device, patch);
         sync.syncKasa(device, patch);
+        sync.syncMatter(device, patch);
         sync.syncYeelight(device, patch);
         sync.syncTv(device, patch);
       }

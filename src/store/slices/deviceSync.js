@@ -1,5 +1,6 @@
 import { syncAlexa } from '../../services/alexaApi';
 import { syncKasa } from '../../services/kasaApi';
+import { syncMatter } from '../../services/matterApi';
 import { syncYeelight } from '../../services/yeelightApi';
 import { syncClimate, syncHue } from './helpers';
 
@@ -26,13 +27,14 @@ const brightnessTimers = new Map();
  * Elles sont créées une seule fois par store, avec le `set` / `get` Zustand.
  * @param {Function} set  Setter Zustand.
  * @param {Function} get  Getter Zustand.
- * @returns {Object} Fonctions `syncHue`, `syncClimate`, `syncKasa`,
+ * @returns {Object} Fonctions `syncHue`, `syncClimate`, `syncKasa`, `syncMatter`,
  *   `syncYeelight`, `syncAlexa`, `syncTv` et `scheduleBrightnessSync`.
  */
 export function createDeviceSync(set, get) {
   const applyResult = (id, patch) => applyDevicePatch(set, id, patch);
 
   const syncKasaDevice = (device, patch) => syncKasa(device, patch, applyResult);
+  const syncMatterDevice = (device, patch) => syncMatter(device, patch, applyResult);
   const syncYeelightDevice = (device, patch) => syncYeelight(device, patch, applyResult);
   const syncAlexaDevice = (device, patch) => syncAlexa(device, patch, applyResult);
   const syncClimateDevice = (device, patch) => syncClimate(device, patch, applyResult);
@@ -76,6 +78,7 @@ export function createDeviceSync(set, get) {
     syncHue,
     syncClimate: syncClimateDevice,
     syncKasa: syncKasaDevice,
+    syncMatter: syncMatterDevice,
     syncYeelight: syncYeelightDevice,
     syncAlexa: syncAlexaDevice,
     syncTv: syncTvDevice,

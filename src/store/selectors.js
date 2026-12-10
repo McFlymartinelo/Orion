@@ -96,6 +96,12 @@ const SERVICE_DEFINITIONS = [
     connected: (state) => Boolean(state.kasa?.connected),
   },
   {
+    id: 'matter',
+    label: 'Matter',
+    configured: (devices) => devices.some((d) => Boolean(d.matterId)),
+    connected: (state) => Boolean(state.matter?.connected),
+  },
+  {
     id: 'tuya',
     label: 'Tuya · Clim',
     configured: (devices) => devices.some((d) => Boolean(d.tuyaId)),

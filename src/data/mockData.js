@@ -81,6 +81,7 @@ export const LIGHT_DEVICE_TYPES = new Set([
 // targetTemp / currentTemp / mode / fanSpeed: climatisation
 // hueId: identifiant numérique du luminaire sur le Hue Bridge (null = non mappé).
 //   → GET http://localhost:4000/api/hue/lights pour obtenir les IDs de ton bridge.
+// matterId: true = pilotée en local via Matter (MATTER_DEVICES=. dans .env).
 export const initialDevices = {
   // ---- TV Philips 65OLED760 — pilotée en local via jointSPACE (`npm run tv:auth`) ----
   'tv': {
@@ -167,6 +168,17 @@ export const initialDevices = {
     x: 470, y: 88, on: true, watts: 42, voltage: null, energyKwh: null, hasEmeter: true, color: '#84cc16',
     kasaId: true,
   },
+
+  // ---- Matter (appareils locaux : prise Sonoff WS01TPE-E, Orb-MW1/MW2…) ----
+  // matterId: true = piloté en local via matterjs-server (MATTER_DEVICES=… dans .env).
+  // Le mapping est id Orion : node_id Matter (voir GET /api/matter/nodes).
+  // Les prises/interrupteurs réutilisent le type TPLINK : la tuile prise affiche
+  // déjà on / watts / energyKwh. Décommenter après l'appairage (remplacer x/y).
+  // 'matter-prise': {
+  //   id: 'matter-prise', name: 'Prise Sonoff', type: DEVICE_TYPES.TPLINK, room: 'cuisine',
+  //   x: 330, y: 470, on: false, watts: 0, voltage: null, energyKwh: null, hasEmeter: true, color: '#f472b6',
+  //   matterId: true,
+  // },
 
   // ---- Cave à vin (TP-Link Kasa HS110) — coin haut droit du Séjour ----
   // Prise Kasa « Ensemble TV » renommée temporairement « Cave à vin » : elle

@@ -24,6 +24,7 @@ const NETATMO_POLL_INTERVAL_MS = 5 * 60 * 1000; // Netatmo ne rafraîchit ses ca
 const TUYA_POLL_INTERVAL_MS = 2 * 60 * 1000; // état clim Tuya (éviter le rate-limit 412)
 const MIDEA_POLL_INTERVAL_MS = 30 * 1000; // état clim Midea locale (LAN)
 const KASA_POLL_INTERVAL_MS = 30 * 1000; // prises Kasa locales (on + watts)
+const MATTER_POLL_INTERVAL_MS = 30 * 1000; // appareils Matter locaux (on + watts)
 const YEELIGHT_POLL_INTERVAL_MS = 2 * 60 * 1000; // rubans Yeelight (connexion persistante côté serveur)
 const ALEXA_POLL_INTERVAL_MS = 2 * 60 * 1000; // Echo (volume / DND via API Amazon)
 const TV_POLL_INTERVAL_MS = 60 * 1000; // état TV Philips (LAN local, jointSPACE)
@@ -61,6 +62,7 @@ export default function App() {
   const syncTuyaStatus = useOrionStore((s) => s.syncTuyaStatus);
   const syncMideaStatus = useOrionStore((s) => s.syncMideaStatus);
   const syncKasaStatus = useOrionStore((s) => s.syncKasaStatus);
+  const syncMatterStatus = useOrionStore((s) => s.syncMatterStatus);
   const syncYeelightStatus = useOrionStore((s) => s.syncYeelightStatus);
   const syncAlexaStatus = useOrionStore((s) => s.syncAlexaStatus);
   const syncHueStatus = useOrionStore((s) => s.syncHueStatus);
@@ -102,6 +104,7 @@ export default function App() {
   // device n'est pas marqué `mideaId` (fallback Tuya possible).
   usePolling(syncMideaStatus, MIDEA_POLL_INTERVAL_MS, pollOptions);
   usePolling(syncKasaStatus, KASA_POLL_INTERVAL_MS, pollOptions);
+  usePolling(syncMatterStatus, MATTER_POLL_INTERVAL_MS, pollOptions);
 
   // Historique de puissance : la source fiable est le serveur, qui relève les
   // prises toutes les 30 s et persiste l'historique sur disque (donc pas de
