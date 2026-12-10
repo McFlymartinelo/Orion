@@ -1,4 +1,4 @@
-import { GripVertical, Settings2, X } from 'lucide-react';
+import { GripVertical, Lock, Settings2, X } from 'lucide-react';
 import { WIDGET_TYPES } from '../../data/widgetCatalog';
 import WidgetBody from './WidgetBody';
 
@@ -21,6 +21,7 @@ export default function WidgetCard({
   mobile = false,
   types = WIDGET_TYPES,
   locked = false,
+  positionLocked = false,
   bodyProps = {},
   moving = false,
   moveOffset = null,
@@ -66,7 +67,7 @@ export default function WidgetCard({
       data-widget-id={widget.id}
     >
       <header className={mobile ? 'mb-2 flex h-9 items-center gap-2' : 'mb-1.5 flex h-6 items-center gap-2'}>
-        {onMoveStart && (
+        {onMoveStart && !positionLocked && (
           <button
             type="button"
             aria-label={`Déplacer ${type.name}`}
@@ -89,6 +90,13 @@ export default function WidgetCard({
           <span className="shrink-0 rounded-full border border-violet-300/40 px-1.5 py-px text-[7.5px] font-semibold tracking-wider text-violet-200">
             PROPOSÉ
           </span>
+        )}
+        {positionLocked && (
+          <Lock
+            size={11}
+            className={`shrink-0 text-slate-600 ${locked ? 'ml-auto' : ''}`}
+            aria-hidden="true"
+          />
         )}
         {!locked && (
           <div className="ml-auto flex shrink-0 gap-0.5">
@@ -134,7 +142,7 @@ export default function WidgetCard({
         />
       </div>
 
-      {!mobile && (
+      {!mobile && !positionLocked && (
         <>
           <div
             role="separator"

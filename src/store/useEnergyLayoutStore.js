@@ -6,16 +6,17 @@ import { ENERGY_COLS, MAX_ENERGY_ROWS } from '../layout/energyLayout';
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /**
- * Les cartes de la page Énergie, avec leur position et taille de départ dans la
- * grille libre de 12 colonnes (`x`, `y` en cellules, `w` en colonnes, `h` en
- * lignes). L'utilisateur peut ensuite les poser où il veut.
+ * Disposition par défaut sur la tablette : deux colonnes.
+ * À gauche la puissance puis l'historique, à droite la répartition par pièce,
+ * les prises puis les conseils. Les deux colonnes se terminent à la même
+ * hauteur (`y + h` = 106 lignes).
  */
 export const DEFAULT_ENERGY_WIDGETS = [
-  { id: 'energy-advice', type: 'energy-advice', x: 0, y: 0, w: 12, h: 24 },
-  { id: 'energy-power', type: 'energy-power', x: 0, y: 24, w: 8, h: 24 },
-  { id: 'energy-plugs', type: 'energy-plugs', x: 8, y: 24, w: 4, h: 24 },
-  { id: 'energy-history', type: 'energy-history', x: 8, y: 48, w: 4, h: 26 },
-  { id: 'energy-rooms', type: 'energy-rooms', x: 0, y: 48, w: 8, h: 18 },
+  { id: 'energy-advice', type: 'energy-advice', x: 8, y: 61, w: 4, h: 45 },
+  { id: 'energy-power', type: 'energy-power', x: 0, y: 0, w: 8, h: 34 },
+  { id: 'energy-plugs', type: 'energy-plugs', x: 8, y: 34, w: 4, h: 27 },
+  { id: 'energy-history', type: 'energy-history', x: 0, y: 34, w: 8, h: 72 },
+  { id: 'energy-rooms', type: 'energy-rooms', x: 8, y: 0, w: 4, h: 34 },
 ];
 
 function sanitizeWidget(raw) {
@@ -33,6 +34,11 @@ const useEnergyLayoutStore = create(
   persist(
     (set) => ({
       widgets: DEFAULT_ENERGY_WIDGETS,
+      // Positions verrouillées : on ne peut plus glisser ni redimensionner les
+      // cartes (les réglages internes restent actifs).
+      locked: false,
+      setLocked: (locked) => set({ locked: Boolean(locked) }),
+      toggleLocked: () => set((state) => ({ locked: !state.locked })),
       updateWidget: (id, patch) =>
         set((state) => ({
           widgets: state.widgets.map((widget) =>
@@ -57,11 +63,12 @@ const useEnergyLayoutStore = create(
     }),
     {
       name: 'orion-energy-layout-v3',
-      version: 2,
-      partialize: (state) => ({ widgets: state.widgets }),
+      version: 3,
+      partialize: (state) => ({ widgets: state.widgets, locked: state.locked }),
       // v2 : passage d'une disposition compactée automatiquement à une grille
-      // libre (x/y/w/h). On repart de la disposition par défaut, les anciennes
-      // coordonnées n'étant plus comparables.
+      // libre (x/y/w/h). v3 : disposition tablette deux colonnes. On repart de
+      // la disposition par défaut, les anciennes coordonnées n'étant plus
+      // comparables.
       migrate: () => ({ widgets: DEFAULT_ENERGY_WIDGETS }),
       merge: (persisted, current) => {
         const saved = Array.isArray(persisted?.widgets)
@@ -82,7 +89,11 @@ const useEnergyLayoutStore = create(
           }),
           ...DEFAULT_ENERGY_WIDGETS.filter((fallback) => !known.has(fallback.type)),
         ];
-        return { ...current, widgets };
+        return {
+          ...current,
+          widgets,
+          locked: typeof persisted?.locked === 'boolean' ? persisted.locked : current.locked,
+        };
       },
     }
   )

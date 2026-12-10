@@ -22,6 +22,7 @@ import { clamp, computeFullMetrics, gridDensity, rowsFor, spanFor } from '../lay
  */
 export default function EnergyGrid({ energy }) {
   const widgets = useEnergyLayoutStore((s) => s.widgets);
+  const locked = useEnergyLayoutStore((s) => s.locked);
   const stageRef = useRef(null);
   const toastTimer = useRef(null);
   const dragTimerRef = useRef(null);
@@ -99,6 +100,7 @@ export default function EnergyGrid({ energy }) {
 
   /* ───── Glisser-déposer : pose libre sur la grille ───── */
   const onMoveStart = (e, id) => {
+    if (locked) return;
     if (e.button !== undefined && e.button !== 0) return;
     const base = useEnergyLayoutStore.getState().widgets;
     const widget = base.find((item) => item.id === id);
@@ -187,6 +189,7 @@ export default function EnergyGrid({ energy }) {
 
   /* ───── Redimensionnement libre (largeur / hauteur) ───── */
   const onResizeStart = (e, id, axis) => {
+    if (locked) return;
     if (e.button !== undefined && e.button !== 0) return;
     const base = useEnergyLayoutStore.getState().widgets;
     const widget = base.find((item) => item.id === id);
@@ -262,6 +265,7 @@ export default function EnergyGrid({ energy }) {
   };
 
   const onResizeKey = (e, id, axis) => {
+    if (locked) return;
     const dir = (axis === 'w' ? { ArrowRight: 1, ArrowLeft: -1 } : { ArrowDown: 1, ArrowUp: -1 })[
       e.key
     ];
@@ -320,6 +324,7 @@ export default function EnergyGrid({ energy }) {
                 resizing === widget.id ? 'active' : move ? (moving ? 'active' : 'frozen') : null
               }
               locked
+              positionLocked={locked}
               bodyProps={{ energy }}
               moving={moving}
               moveOffset={moving ? { x: move.dx, y: move.dy } : null}

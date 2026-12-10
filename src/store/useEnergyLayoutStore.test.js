@@ -7,6 +7,18 @@ beforeEach(() => {
   useEnergyLayoutStore.setState(initialState, true);
 });
 
+describe('locked', () => {
+  it('verrouille puis déverrouille les positions', () => {
+    expect(useEnergyLayoutStore.getState().locked).toBe(false);
+
+    useEnergyLayoutStore.getState().toggleLocked();
+    expect(useEnergyLayoutStore.getState().locked).toBe(true);
+
+    useEnergyLayoutStore.getState().setLocked(false);
+    expect(useEnergyLayoutStore.getState().locked).toBe(false);
+  });
+});
+
 describe('moveWidgetTo', () => {
   it('insère la carte à la place de celle survolée', () => {
     useEnergyLayoutStore.getState().moveWidgetTo('energy-advice', 'energy-plugs');
@@ -19,7 +31,7 @@ describe('moveWidgetTo', () => {
       'energy-history',
       'energy-rooms',
     ]);
-    expect(widgets[2]).toMatchObject({ type: 'energy-advice', w: 12 });
+    expect(widgets[2]).toMatchObject({ type: 'energy-advice', w: 4 });
   });
 
   it('ignore un identifiant inconnu', () => {

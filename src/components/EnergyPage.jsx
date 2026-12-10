@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Lock, LockOpen, RotateCcw } from 'lucide-react';
 import DeviceOverlay from './DeviceOverlay';
 import EnergyGrid from './EnergyGrid';
 import WidgetCard from './widgets/WidgetCard';
@@ -43,6 +43,8 @@ export default function EnergyPage() {
   const mockup = useLayoutStore((s) => s.theme) === 'mockup';
   const widgets = useEnergyLayoutStore((s) => s.widgets);
   const resetLayout = useEnergyLayoutStore((s) => s.resetLayout);
+  const locked = useEnergyLayoutStore((s) => s.locked);
+  const toggleLocked = useEnergyLayoutStore((s) => s.toggleLocked);
   const isMobile = useIsMobile();
   const isPhone = useIsPhone();
   const [periodId, setPeriodId] = useState('6h');
@@ -119,8 +121,31 @@ export default function EnergyPage() {
   };
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
+  const lockButton = (
+    <button
+      type="button"
+      onClick={() => {
+        toggleLocked();
+        showToast(locked ? 'Positions déverrouillées' : 'Positions verrouillées');
+      }}
+      aria-pressed={locked}
+      aria-label={
+        locked ? 'Déverrouiller les positions des widgets' : 'Verrouiller les positions des widgets'
+      }
+      title={locked ? 'Déverrouiller les positions' : 'Verrouiller les positions'}
+      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition active:scale-95 ${
+        locked
+          ? 'border-amber-400/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
+          : 'border-white/10 bg-white/[0.03] text-slate-400 hover:bg-white/[0.08] hover:text-white'
+      }`}
+    >
+      {locked ? <Lock size={13} aria-hidden="true" /> : <LockOpen size={13} aria-hidden="true" />}
+    </button>
+  );
+
   /* ───── Glisser-déposer (mobile) : échange la place de deux widgets ───── */
   const onMoveStart = (e, id) => {
+    if (locked) return;
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
@@ -178,17 +203,27 @@ export default function EnergyPage() {
             <h1 className="mt-[3px] text-[18px] font-bold tracking-[-0.3px]">Consommation mesurée</h1>
           </div>
           <span className="hidden text-[9px] text-slate-500 xl:inline">
-            Glissez ⠿ pour placer · poignées droite/bas pour redimensionner
+            {locked
+              ? 'Positions verrouillées · déverrouillez pour déplacer'
+              : 'Glissez ⠿ pour placer · poignées droite/bas pour redimensionner'}
           </span>
-          {resetButton}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {lockButton}
+            {resetButton}
+          </div>
         </div>
       ) : (
         <div className="flex h-9 shrink-0 items-center gap-2">
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Énergie</h2>
           <span className="hidden text-[9px] text-slate-500 xl:inline">
-            Glissez ⠿ pour placer · poignées droite/bas pour redimensionner
+            {locked
+              ? 'Positions verrouillées · déverrouillez pour déplacer'
+              : 'Glissez ⠿ pour placer · poignées droite/bas pour redimensionner'}
           </span>
-          <div className="ml-auto">{resetButton}</div>
+          <div className="ml-auto flex items-center gap-1.5">
+            {lockButton}
+            {resetButton}
+          </div>
         </div>
       )}
 
@@ -239,11 +274,12 @@ export default function EnergyPage() {
                 rect={{ width: mobileWidth }}
                 mobile
                 locked
+                positionLocked={locked}
                 bodyProps={{ energy }}
                 moving={move?.id === widget.id}
                 moveOffset={move?.id === widget.id ? { x: move.dx, y: move.dy } : null}
                 dropTarget={Boolean(move && move.overId === widget.id)}
-                onMoveStart={(e) => onMoveStart(e, widget.id)}
+                onMoveStart={locked ? undefined : (e) => onMoveStart(e, widget.id)}
               />
             ))}
           </div>
