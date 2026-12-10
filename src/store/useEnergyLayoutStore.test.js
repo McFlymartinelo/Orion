@@ -7,17 +7,23 @@ beforeEach(() => {
   useEnergyLayoutStore.setState(initialState, true);
 });
 
-describe('swapWidgets', () => {
-  it('échange deux widgets dans l’ordre (ce qui change leur place)', () => {
-    useEnergyLayoutStore.getState().swapWidgets('energy-advice', 'energy-plugs');
+describe('moveWidgetTo', () => {
+  it('insère la carte à la place de celle survolée', () => {
+    useEnergyLayoutStore.getState().moveWidgetTo('energy-advice', 'energy-plugs');
 
     const widgets = useEnergyLayoutStore.getState().widgets;
-    expect(widgets[0]).toMatchObject({ id: 'energy-plugs', type: 'energy-plugs', w: 4 });
-    expect(widgets[2]).toMatchObject({ id: 'energy-advice', type: 'energy-advice', w: 12 });
+    expect(widgets.map((w) => w.id)).toEqual([
+      'energy-power',
+      'energy-plugs',
+      'energy-advice',
+      'energy-history',
+      'energy-rooms',
+    ]);
+    expect(widgets[2]).toMatchObject({ type: 'energy-advice', w: 12 });
   });
 
   it('ignore un identifiant inconnu', () => {
-    useEnergyLayoutStore.getState().swapWidgets('energy-advice', 'inconnu');
+    useEnergyLayoutStore.getState().moveWidgetTo('energy-advice', 'inconnu');
 
     expect(useEnergyLayoutStore.getState().widgets).toEqual(DEFAULT_ENERGY_WIDGETS);
   });

@@ -144,7 +144,7 @@ export default function EnergyPage() {
       handle.removeEventListener('pointerup', end);
       handle.removeEventListener('pointercancel', end);
       if (overId) {
-        useEnergyLayoutStore.getState().swapWidgets(id, overId);
+        useEnergyLayoutStore.getState().moveWidgetTo(id, overId);
         showToast('Widget déplacé · disposition enregistrée');
       }
       setMove(null);
@@ -178,7 +178,7 @@ export default function EnergyPage() {
             <h1 className="mt-[3px] text-[18px] font-bold tracking-[-0.3px]">Consommation mesurée</h1>
           </div>
           <span className="hidden text-[9px] text-slate-500 xl:inline">
-            Glissez ⠿ pour déplacer · poignées droite/bas pour redimensionner
+            Glissez ⠿ pour placer · poignées droite/bas pour redimensionner
           </span>
           {resetButton}
         </div>
@@ -186,7 +186,7 @@ export default function EnergyPage() {
         <div className="flex h-9 shrink-0 items-center gap-2">
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Énergie</h2>
           <span className="hidden text-[9px] text-slate-500 xl:inline">
-            Glissez ⠿ pour déplacer · poignées droite/bas pour redimensionner
+            Glissez ⠿ pour placer · poignées droite/bas pour redimensionner
           </span>
           <div className="ml-auto">{resetButton}</div>
         </div>
