@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import DeviceOverlay from './DeviceOverlay';
 import EnergyGrid from './EnergyGrid';
@@ -46,6 +46,9 @@ export default function EnergyPage() {
   const isMobile = useIsMobile();
   const isPhone = useIsPhone();
   const [periodId, setPeriodId] = useState('6h');
+  const [move, setMove] = useState(null); // { id, dx, dy, overId } pendant un glisser-déposer
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef(null);
   const now = useNow();
   const period = PERIODS.find((p) => p.id === periodId) ?? PERIODS[1];
 
@@ -97,16 +100,59 @@ export default function EnergyPage() {
     estimate,
   };
 
-  const resetButton = !isMobile && (
+  const resetButton = (
     <button
       type="button"
       onClick={resetLayout}
       title="Réinitialiser la disposition"
+      aria-label="Réinitialiser la disposition"
       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
     >
       <RotateCcw size={13} />
     </button>
   );
+
+  const showToast = (message) => {
+    setToast(message);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(''), 1900);
+  };
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  /* ───── Glisser-déposer (mobile) : échange la place de deux widgets ───── */
+  const onMoveStart = (e, id) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let overId = null;
+    setMove({ id, dx: 0, dy: 0, overId: null });
+
+    const onPointerMove = (ev) => {
+      const target = document
+        .elementsFromPoint(ev.clientX, ev.clientY)
+        .map((el) => el.closest?.('[data-widget-id]'))
+        .find((el) => el && el.dataset.widgetId !== id);
+      overId = target?.dataset.widgetId ?? null;
+      setMove({ id, dx: ev.clientX - startX, dy: ev.clientY - startY, overId });
+    };
+    const end = () => {
+      handle.removeEventListener('pointermove', onPointerMove);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      if (overId) {
+        useEnergyLayoutStore.getState().swapWidgets(id, overId);
+        showToast('Widget déplacé · disposition enregistrée');
+      }
+      setMove(null);
+    };
+    handle.addEventListener('pointermove', onPointerMove);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  };
 
   // Deux colonnes de cartes sur tablette portrait, une seule sur téléphone.
   const mobileColumns = isPhone ? 1 : 2;
@@ -132,7 +178,7 @@ export default function EnergyPage() {
             <h1 className="mt-[3px] text-[18px] font-bold tracking-[-0.3px]">Consommation mesurée</h1>
           </div>
           <span className="hidden text-[9px] text-slate-500 xl:inline">
-            Poignées droite/bas pour redimensionner
+            Glissez ⠿ pour déplacer · poignées droite/bas pour redimensionner
           </span>
           {resetButton}
         </div>
@@ -140,7 +186,7 @@ export default function EnergyPage() {
         <div className="flex h-9 shrink-0 items-center gap-2">
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Énergie</h2>
           <span className="hidden text-[9px] text-slate-500 xl:inline">
-            Poignées droite/bas pour redimensionner
+            Glissez ⠿ pour déplacer · poignées droite/bas pour redimensionner
           </span>
           <div className="ml-auto">{resetButton}</div>
         </div>
@@ -194,6 +240,10 @@ export default function EnergyPage() {
                 mobile
                 locked
                 bodyProps={{ energy }}
+                moving={move?.id === widget.id}
+                moveOffset={move?.id === widget.id ? { x: move.dx, y: move.dy } : null}
+                dropTarget={Boolean(move && move.overId === widget.id)}
+                onMoveStart={(e) => onMoveStart(e, widget.id)}
               />
             ))}
           </div>
@@ -203,6 +253,16 @@ export default function EnergyPage() {
       )}
 
       <DeviceOverlay />
+
+      <div
+        role="status"
+        aria-live="polite"
+        className={`orion-toast pointer-events-none fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-xl border border-white/15 bg-[var(--orion-card-from)] px-4 py-2.5 text-[11px] shadow-2xl transition ${
+          toast ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
+        }`}
+      >
+        {toast}
+      </div>
     </div>
   );
 }

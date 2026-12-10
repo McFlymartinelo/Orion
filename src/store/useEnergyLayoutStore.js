@@ -19,6 +19,7 @@ function sanitizeWidget(raw) {
   if (typeof raw.id === 'string') widget.id = raw.id;
   if (Number.isFinite(raw.w)) widget.w = clamp(Math.round(raw.w), 1, 12);
   if (Number.isFinite(raw.h)) widget.h = clamp(Math.round(raw.h), 1, 80);
+  if (Number.isFinite(raw.col)) widget.col = clamp(Math.round(raw.col), 0, 2);
   if (raw.hLocked === true) widget.hLocked = true;
   return widget;
 }
@@ -33,6 +34,20 @@ const useEnergyLayoutStore = create(
             widget.id === id ? { ...widget, ...patch } : widget
           ),
         })),
+      // Glisser-déposer : échange deux widgets dans l'ordre, l'ordre étant ce
+      // qui détermine leur place dans la grille. Persisté automatiquement.
+      swapWidgets: (id, targetId) =>
+        set((state) => {
+          const a = state.widgets.findIndex((w) => w.id === id);
+          const b = state.widgets.findIndex((w) => w.id === targetId);
+          if (a < 0 || b < 0 || a === b) return state;
+          const widgets = [...state.widgets];
+          const wa = widgets[a];
+          const wb = widgets[b];
+          widgets[a] = { ...wb, col: wa.col };
+          widgets[b] = { ...wa, col: wb.col };
+          return { widgets };
+        }),
       resetLayout: () => set({ widgets: DEFAULT_ENERGY_WIDGETS }),
     }),
     {
@@ -43,11 +58,17 @@ const useEnergyLayoutStore = create(
         const saved = Array.isArray(persisted?.widgets)
           ? persisted.widgets.map(sanitizeWidget).filter(Boolean)
           : [];
-        const byType = new Map(saved.map((widget) => [widget.type, widget]));
-        const widgets = DEFAULT_ENERGY_WIDGETS.map((fallback) => {
-          const widget = byType.get(fallback.type);
-          return widget ? { ...fallback, ...widget } : fallback;
-        });
+        // L'ordre des widgets est significatif (c'est lui qui décide de leur
+        // place) : on le conserve tel qu'enregistré, puis on complète avec les
+        // types absents de la sauvegarde.
+        const byType = new Map(
+          DEFAULT_ENERGY_WIDGETS.map((fallback) => [fallback.type, fallback])
+        );
+        const known = new Set(saved.map((widget) => widget.type));
+        const widgets = [
+          ...saved.map((widget) => ({ ...byType.get(widget.type), ...widget })),
+          ...DEFAULT_ENERGY_WIDGETS.filter((fallback) => !known.has(fallback.type)),
+        ];
         return { ...current, widgets };
       },
     }

@@ -26,8 +26,18 @@ const MAX_WIDGET_ROWS = 80;
 export default function EnergyGrid({ energy }) {
   const widgets = useEnergyLayoutStore((s) => s.widgets);
   const stageRef = useRef(null);
+  const toastTimer = useRef(null);
   const [frame, setFrame] = useState({ w: 0, availableH: 0 });
   const [resizing, setResizing] = useState(null);
+  const [move, setMove] = useState(null); // { id, dx, dy, overId } pendant un glisser-déposer
+  const [toast, setToast] = useState('');
+
+  const showToast = useCallback((message) => {
+    setToast(message);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(''), 1900);
+  }, []);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -149,6 +159,41 @@ export default function EnergyGrid({ energy }) {
     }
   };
 
+  /* ───── Glisser-déposer : échange la place de deux widgets ───── */
+  const onMoveStart = (e, id) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let overId = null;
+    setMove({ id, dx: 0, dy: 0, overId: null });
+
+    const onPointerMove = (ev) => {
+      const target = document
+        .elementsFromPoint(ev.clientX, ev.clientY)
+        .map((el) => el.closest?.('[data-widget-id]'))
+        .find((el) => el && el.dataset.widgetId !== id);
+      overId = target?.dataset.widgetId ?? null;
+      setMove({ id, dx: ev.clientX - startX, dy: ev.clientY - startY, overId });
+    };
+    const end = () => {
+      handle.removeEventListener('pointermove', onPointerMove);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      if (overId) {
+        useEnergyLayoutStore.getState().swapWidgets(id, overId);
+        showToast('Widget déplacé · disposition enregistrée');
+      }
+      setMove(null);
+    };
+    handle.addEventListener('pointermove', onPointerMove);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  };
+
   const hiddenCount = packed ? widgets.length - packed.placements.length : 0;
 
   return (
@@ -164,9 +209,13 @@ export default function EnergyGrid({ energy }) {
             widget={p.widget}
             types={ENERGY_WIDGET_TYPES}
             rect={placementRect(p, metrics)}
-            state={resizing === p.widget.id ? 'active' : null}
+            state={resizing === p.widget.id ? 'active' : move ? 'frozen' : null}
             locked
             bodyProps={{ energy }}
+            moving={move?.id === p.widget.id}
+            moveOffset={move?.id === p.widget.id ? { x: move.dx, y: move.dy } : null}
+            dropTarget={Boolean(move && move.overId === p.widget.id)}
+            onMoveStart={(e) => onMoveStart(e, p.widget.id)}
             onResizeStart={(e, axis) => onResizeStart(e, p.widget.id, axis)}
             onResizeKey={(e, axis) => onResizeKey(e, p.widget.id, axis)}
           />
@@ -177,6 +226,15 @@ export default function EnergyGrid({ energy }) {
           {hiddenCount > 1 ? 's' : ''} : agrandissez la zone ou réduisez une carte.
         </p>
       )}
+      <div
+        role="status"
+        aria-live="polite"
+        className={`orion-toast pointer-events-none fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-xl border border-white/15 bg-[var(--orion-card-from)] px-4 py-2.5 text-[11px] shadow-2xl transition ${
+          toast ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
+        }`}
+      >
+        {toast}
+      </div>
     </div>
   );
 }
