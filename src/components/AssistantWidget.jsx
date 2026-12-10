@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Mic, MicOff, Volume2, MessageSquareText, Square } from 'lucide-react';
 import useOrionStore from '../store/useOrionStore';
+import VolumeSlider from './rooms/VolumeSlider';
 
 export default function AssistantWidget({ deviceId }) {
   const device = useOrionStore((s) => s.devices[deviceId]);
@@ -65,16 +66,11 @@ export default function AssistantWidget({ deviceId }) {
           </span>
           <span className="tabular-nums text-slate-200">{device.volume ?? 0}%</span>
         </div>
-        <input
-          type="range"
-          min={0}
-          max={100}
+        <VolumeSlider
           value={device.volume ?? 0}
-          onChange={(e) => updateDevice(deviceId, { volume: Number(e.target.value) })}
-          className="h-2 w-full cursor-pointer appearance-none rounded-full"
-          style={{
-            background: `linear-gradient(to right, #38bdf8 ${device.volume ?? 0}%, rgba(255,255,255,0.08) ${device.volume ?? 0}%)`,
-          }}
+          onChange={(volume) => updateDevice(deviceId, { volume })}
+          label={`Volume de ${device.name}`}
+          color="#f472b6"
         />
       </div>
 

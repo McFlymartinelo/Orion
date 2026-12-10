@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Pause, Speaker, Volume2, X } from 'lucide-react';
+import { Bell, BellOff, MessageSquare, Minus, Pause, Plus, Speaker, Volume2, X } from 'lucide-react';
 import useOrionStore from '../../store/useOrionStore';
+import VolumeSlider from './VolumeSlider';
+
+const VOLUME_PRESETS = [25, 50, 75, 100];
 
 /**
- * Carte Alexa de la pièce : état, volume temporisé, pause et annonce vocale.
+ * Carte Alexa de la pièce : état, Ne pas déranger, volume temporisé, raccourcis
+ * de volume, pause et annonce vocale.
  */
 export default function RoomAlexaCard({ device }) {
   const updateDevice = useOrionStore((s) => s.updateDevice);
+  const toggleDevice = useOrionStore((s) => s.toggleDevice);
   const speakAlexa = useOrionStore((s) => s.speakAlexa);
   const stopAlexa = useOrionStore((s) => s.stopAlexa);
 
@@ -42,13 +47,16 @@ export default function RoomAlexaCard({ device }) {
       : 'Hors ligne'
     : device.on
       ? 'Connectée'
-      : 'En veille';
+      : 'Ne pas déranger';
 
   const handleVolume = (value) => {
-    setVolume(value);
+    const next = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+    setVolume(next);
     clearTimeout(volumeTimer.current);
-    volumeTimer.current = setTimeout(() => updateDevice(device.id, { volume: value }), 200);
+    volumeTimer.current = setTimeout(() => updateDevice(device.id, { volume: next }), 200);
   };
+
+  const adjustVolume = (delta) => handleVolume(volume + delta);
 
   const sendAnnouncement = (event) => {
     event.preventDefault();
@@ -78,34 +86,100 @@ export default function RoomAlexaCard({ device }) {
           >
             {device.name}
           </h3>
-          <p className={`text-[11px] leading-4 ${known && device.on ? 'text-[#f7a8d0]' : 'text-muted-2'}`}>
+          <p
+            className={`flex items-center gap-1.5 text-[11px] leading-4 ${
+              !known ? 'text-muted-2' : device.on ? 'text-[#f7a8d0]' : 'text-[#f5d19b]'
+            }`}
+          >
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                !known
+                  ? 'bg-[#4a4570]'
+                  : device.on
+                    ? 'bg-[#f472b6] shadow-[0_0_8px_#f472b6]'
+                    : 'bg-[#f5b453]'
+              }`}
+              aria-hidden="true"
+            />
             {status}
           </p>
         </div>
-        <span
-          className={`mt-2 h-2 w-2 shrink-0 rounded-full ${
-            known && device.on ? 'bg-[#f472b6] shadow-[0_0_8px_#f472b6]' : 'bg-[#3a3560]'
+        <button
+          type="button"
+          onClick={() => toggleDevice(device.id)}
+          disabled={!known}
+          aria-label={
+            device.on ? 'Activer le mode Ne pas déranger' : 'Désactiver le mode Ne pas déranger'
+          }
+          title={device.on ? 'Ne pas déranger' : 'Réactiver l’enceinte'}
+          className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold uppercase tracking-wide transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
+            !known
+              ? 'border-border bg-surface-2 text-muted-2'
+              : device.on
+                ? 'border-[#f472b666] bg-[#f472b614] text-[#f7a8d0] hover:bg-[#f472b626]'
+                : 'border-[#f5b45355] bg-[#f5b45314] text-[#f5d19b] hover:bg-[#f5b45326]'
           }`}
-          aria-hidden="true"
-        />
+        >
+          {device.on ? <Bell size={12} aria-hidden="true" /> : <BellOff size={12} aria-hidden="true" />}
+          {device.on ? 'Active' : 'Muet'}
+        </button>
       </div>
 
-      <div className="mt-3 flex items-center gap-2">
-        <Volume2 size={15} className="shrink-0 text-muted" aria-hidden="true" />
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={1}
-          value={volume}
-          onChange={(event) => handleVolume(Number(event.target.value))}
-          aria-label={`Volume de ${device.name}`}
-          className="h-11 min-w-0 flex-1 cursor-pointer"
-          style={{ accentColor: '#f472b6' }}
-        />
-        <span className="w-10 shrink-0 text-right text-[11px] font-semibold tabular-nums text-text">
-          {volume}&nbsp;%
-        </span>
+      <div className="mt-2.5">
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="flex items-center gap-1.5 uppercase tracking-wider text-muted">
+            <Volume2 size={12} aria-hidden="true" /> Volume
+          </span>
+          <span className="font-semibold tabular-nums text-text">{volume}&nbsp;%</span>
+        </div>
+
+        <div className="mt-1 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => adjustVolume(-5)}
+            disabled={!known || volume <= 0}
+            aria-label="Baisser le volume"
+            className="flex h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-field border border-border bg-surface-2 text-text transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <Minus size={16} aria-hidden="true" />
+          </button>
+          <VolumeSlider
+            value={volume}
+            onChange={handleVolume}
+            disabled={!known}
+            label={`Volume de ${device.name}`}
+            color="#f472b6"
+          />
+          <button
+            type="button"
+            onClick={() => adjustVolume(5)}
+            disabled={!known || volume >= 100}
+            aria-label="Monter le volume"
+            className="flex h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-field border border-border bg-surface-2 text-text transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <Plus size={16} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+          {VOLUME_PRESETS.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => handleVolume(preset)}
+              disabled={!known}
+              aria-label={`Régler le volume à ${preset} %`}
+              aria-pressed={volume === preset}
+              className={`min-h-11 rounded-field border text-[11px] font-semibold tabular-nums transition-colors active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 ${
+                volume === preset
+                  ? 'border-[#f472b6] bg-[#f472b624] text-text'
+                  : 'border-border bg-surface-2 text-muted hover:text-text'
+              }`}
+            >
+              {preset}&nbsp;%
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="mt-auto flex gap-2 pt-2">
