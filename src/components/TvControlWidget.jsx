@@ -22,18 +22,10 @@ import {
 } from 'lucide-react';
 import useOrionStore from '../store/useOrionStore';
 import { activityLabel, tvPowerLabel } from '../utils/tvFormat';
+import { AMBILIGHT_COLORS, hexToRgb } from '../data/tvAmbilight';
 import Switch44 from './rooms/Switch44';
+import VolumeSlider from './rooms/VolumeSlider';
 import TvPairingModal from './TvPairingModal';
-
-const AMBILIGHT_COLORS = [
-  { name: 'Ambre', hex: '#f5b453' },
-  { name: 'Bleu', hex: '#7dd3fc' },
-  { name: 'Violet', hex: '#a78bfa' },
-  { name: 'Vert', hex: '#22c55e' },
-  { name: 'Rouge', hex: '#ef4444' },
-  { name: 'Rose', hex: '#ec4899' },
-  { name: 'Blanc', hex: '#f8fafc' },
-];
 
 const SOURCES = [
   { id: 'tv', name: 'TV' },
@@ -46,11 +38,6 @@ const SOURCES = [
 const DOUBLE_PRESS_MS = 150;
 const REPEAT_DELAY_MS = 400;
 const REPEAT_INTERVAL_MS = 250;
-
-function hexToRgb(hex) {
-  const value = parseInt(hex.replace('#', ''), 16);
-  return { r: (value >> 16) & 255, g: (value >> 8) & 255, b: value & 255 };
-}
 
 /**
  * Bouton de touche : cible ≥ 44 px, retour visuel au toucher, variante accent
@@ -370,17 +357,11 @@ export default function TvControlWidget({ deviceId }) {
                     <Volume2 size={18} aria-hidden="true" />
                   )}
                 </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={1}
+                <VolumeSlider
                   value={percent}
+                  onChange={setTvVolumePercent}
                   disabled={!isOn || !volume}
-                  onChange={(event) => setTvVolumePercent(Number(event.target.value))}
-                  aria-label="Volume de la TV"
-                  className="h-11 min-w-0 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-                  style={{ accentColor: '#7c5cff' }}
+                  label="Volume de la TV"
                 />
                 <HoldKey
                   label="Baisser le volume"
