@@ -78,8 +78,22 @@ body {
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+  /* Tablette murale : un appui long ne doit ni sélectionner le texte ni ouvrir
+     le menu contextuel du navigateur (les champs texte restent sélectionnables). */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   /* PWA standalone : occupe tout l’écran */
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+input,
+textarea,
+select,
+[contenteditable='true'] {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 * {

@@ -124,7 +124,21 @@ export default function App() {
   usePolling(syncTvStatus, TV_POLL_INTERVAL_MS, pollOptions);
 
   return (
-    <div className="orion-root relative flex h-dvh w-full items-center justify-center overflow-hidden text-slate-100">
+    <div
+      className="orion-root relative flex h-dvh w-full items-center justify-center overflow-hidden text-slate-100"
+      // Tablette : l'appui long sert aux gestes de l'app (plan, graphiques) ;
+      // on empêche Chrome d'ouvrir son menu contextuel par-dessus.
+      onContextMenu={(event) => {
+        const target = event.target;
+        if (
+          target instanceof Element &&
+          target.closest('input, textarea, select, [contenteditable="true"]')
+        ) {
+          return;
+        }
+        event.preventDefault();
+      }}
+    >
       <FullscreenPrompt />
 
       {/* Ambiance de fond */}
