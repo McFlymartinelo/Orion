@@ -194,7 +194,13 @@ export default function RoomsPage() {
   if (climate) equipment.push(<RoomClimateCard key="climate" device={climate} />);
   if (tv) equipment.push(<RoomTvCard key="tv" device={tv} />);
   if (alexa) equipment.push(<RoomAlexaCard key="alexa" device={alexa} />);
-  if (plugs.length) equipment.push(<RoomPlugsCard key="plugs" devices={plugs} />);
+  if (plugs.length) {
+    // Quatre équipements en trois colonnes : la TV en occupe deux, la carte
+    // Prises prend les deux colonnes restantes pour ne pas laisser de vide.
+    equipment.push(
+      <RoomPlugsCard key="plugs" devices={plugs} span={equipment.length === 3} />
+    );
+  }
   const equipmentColumns =
     equipment.length >= 3
       ? 'sm:grid-cols-2 lg:grid-cols-3'

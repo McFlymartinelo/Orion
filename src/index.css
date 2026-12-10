@@ -733,6 +733,83 @@ html .orion-compact .orion-plan-legend {
   }
 }
 
+/* ───────── Fiche pièce : cartes d'équipement ─────────
+   Les cartes Alexa et Prises vivent dans la colonne centrale, dont la largeur
+   dépend des colonnes « Pièces » et « Réglage » (~150 px de contenu sur la
+   tablette murale). Des requêtes de conteneur adaptent leur contenu à leur
+   largeur réelle, sans dépendre de la taille de la fenêtre : sur PC la carte
+   garde son avatar et ses libellés, sur tablette elle passe en version dense. */
+.orion-alexa-body {
+  container-type: inline-size;
+}
+
+@container (max-width: 220px) {
+  /* Le nom et l'état prennent toute la largeur disponible. */
+  .orion-alexa-avatar {
+    display: none;
+  }
+  /* « Ne pas déranger » devient une icône seule (44 × 44 px). */
+  .orion-alexa-toggle {
+    width: 2.75rem;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .orion-alexa-toggle-label {
+    display: none;
+  }
+  .orion-alexa-preset {
+    font-size: 10px;
+  }
+}
+
+/* Carte Prises : la ligne s'empile (nom / puissance) quand la carte est
+   étroite, et repasse sur une seule ligne dès qu'elle s'élargit. Sur la
+   tablette, quand la TV occupe deux colonnes sur trois (TV appairée), la
+   carte Prises prend les deux restantes via `--span` (posé par RoomsPage). */
+.orion-plugs-card {
+  container-type: inline-size;
+}
+
+.orion-plug-row {
+  display: grid;
+  align-items: center;
+  column-gap: 0.5rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'dot name switch'
+    'dot watts switch';
+}
+
+.orion-plug-dot {
+  grid-area: dot;
+}
+.orion-plug-name {
+  grid-area: name;
+  min-width: 0;
+}
+.orion-plug-watts {
+  grid-area: watts;
+}
+.orion-plug-switch {
+  grid-area: switch;
+}
+
+@container (min-width: 260px) {
+  .orion-plug-row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'dot name watts switch';
+  }
+  .orion-plug-watts {
+    text-align: right;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .orion-plugs-card--span {
+    grid-column: span 2;
+  }
+}
+
 /* ───────── Tablette murale : 1100 × 640 ─────────
    Sous 760 px de haut, l'accueil doit tout montrer sans chevauchement :
    tuiles de pièces compactes, cartes Clim/Puissance à 96 px et scènes sur

@@ -9,8 +9,10 @@ const fmtEuro = (value) => `${value.toFixed(2).replace('.', ',')}\u00A0€`;
 /**
  * Carte des prises de la pièce : puissance instantanée par prise et total
  * d'énergie du jour en kWh / €.
+ * @param {{devices: Array<Object>, span?: boolean}} props `span` étend la carte
+ * sur deux colonnes quand la grille d'équipements en compte trois.
  */
-export default function RoomPlugsCard({ devices }) {
+export default function RoomPlugsCard({ devices, span = false }) {
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
   if (!devices?.length) return null;
 
@@ -26,7 +28,9 @@ export default function RoomPlugsCard({ devices }) {
 
   return (
     <article
-      className="flex min-h-[190px] min-w-0 flex-col rounded-card border border-border bg-surface p-3"
+      className={`orion-plugs-card flex min-h-[190px] min-w-0 flex-col rounded-card border border-border bg-surface p-3 ${
+        span ? 'orion-plugs-card--span' : ''
+      }`}
       aria-label="Prises de la pièce"
     >
       <div className="flex items-center justify-between gap-2">
@@ -43,13 +47,20 @@ export default function RoomPlugsCard({ devices }) {
       <div className="mt-2 flex min-h-0 flex-1 flex-col justify-center gap-1">
         {devices.map((device) => {
           const known = !device.pending && !device.offline;
+          const watts = !known
+            ? device.pending
+              ? 'Sync'
+              : '—'
+            : device.on
+              ? `${Math.round(device.watts || 0)}\u00A0W`
+              : '0\u00A0W';
           return (
             <div
               key={device.id}
-              className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 rounded-field bg-surface-2/60 px-2 py-1"
+              className="orion-plug-row min-h-11 min-w-0 rounded-field bg-surface-2/60 px-2 py-1"
             >
               <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                className={`orion-plug-dot h-1.5 w-1.5 shrink-0 rounded-full ${
                   !known
                     ? 'bg-rose-400/70'
                     : device.on
@@ -58,22 +69,18 @@ export default function RoomPlugsCard({ devices }) {
                 }`}
                 aria-hidden="true"
               />
+              {/* Nom et puissance : empilés quand la carte est étroite
+                  (tablette murale), sur une ligne dès qu'elle s'élargit. */}
               <span
-                className="min-w-[96px] flex-1 truncate text-[11px] leading-4 text-text"
+                className="orion-plug-name truncate text-[11px] leading-4 text-text"
                 title={device.name}
               >
                 {device.name}
               </span>
-              <span className="ml-auto flex shrink-0 items-center gap-2">
-                <span className="w-12 text-right text-[10px] tabular-nums text-muted">
-                  {!known
-                    ? device.pending
-                      ? 'Sync'
-                      : '—'
-                    : device.on
-                      ? `${Math.round(device.watts || 0)}\u00A0W`
-                      : '0\u00A0W'}
-                </span>
+              <span className="orion-plug-watts text-[10px] leading-3 tabular-nums text-muted">
+                {watts}
+              </span>
+              <span className="orion-plug-switch">
                 <Switch44
                   on={Boolean(device.on)}
                   disabled={!known}
@@ -86,9 +93,9 @@ export default function RoomPlugsCard({ devices }) {
         })}
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-2">
+      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 border-t border-border pt-2">
         <span className="text-[10px] text-muted-2">Aujourd’hui</span>
-        <span className="text-[11px] font-semibold tabular-nums text-on">
+        <span className="ml-auto whitespace-nowrap text-[11px] font-semibold tabular-nums text-on">
           {hasEnergy ? `${fmtKwh(energyKwh)} · ${fmtEuro(energyKwh * ELECTRICITY_PRICE_PER_KWH)}` : '—'}
         </span>
       </div>
