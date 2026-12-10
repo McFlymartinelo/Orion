@@ -128,7 +128,7 @@ export default function App() {
 
   return (
     <div
-      className="orion-root relative flex h-dvh w-full items-center justify-center overflow-hidden text-slate-100"
+      className="orion-root relative flex h-full w-full items-center justify-center overflow-hidden text-slate-100"
       // Tablette : l'appui long sert aux gestes de l'app (plan, graphiques) ;
       // on empêche Chrome d'ouvrir son menu contextuel par-dessus.
       onContextMenu={(event) => {

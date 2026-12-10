@@ -61,11 +61,21 @@
   --safe-left: env(safe-area-inset-left, 0px);
 }
 
-html,
+html {
+  height: 100%;
+  height: 100dvh;
+  width: 100%;
+  background: var(--orion-bg);
+}
+
+/* `#root` occupe la *zone utile* du <body>, qui porte l'encoche haute et les
+   marges latérales. Il ne doit jamais être plus haut que ce conteneur : sinon
+   `overflow: hidden` rogne sa moitié basse (barre d'onglets du téléphone).
+   La zone basse (barre système / home indicator) est gérée par les composants
+   concernés via `--safe-bottom`. */
 body,
 #root {
   height: 100%;
-  height: 100dvh;
   width: 100%;
   background: var(--orion-bg);
 }
@@ -83,8 +93,10 @@ body {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
-  /* PWA standalone : occupe tout l’écran */
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  /* PWA standalone : occupe tout l’écran. Le bas est laissé aux composants
+     (barre d'onglets, feuilles, zones défilantes) pour ne pas cumuler deux
+     fois l'encoche. */
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
 }
 
 input,
@@ -102,11 +114,13 @@ select,
 
 /* Mode installé : masquer tout résidu de chrome navigateur */
 @media (display-mode: standalone), (display-mode: fullscreen) {
-  html,
+  html {
+    height: 100%;
+    height: 100dvh;
+  }
   body,
   #root {
     height: 100%;
-    height: 100dvh;
   }
 }
 
