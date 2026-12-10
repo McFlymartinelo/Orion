@@ -133,7 +133,9 @@ export default function AirStrip({ variant = 'auto' }) {
           {indoorTemp != null && (
             <span className="shrink-0 text-[13px] font-semibold text-[#f5b453]">
               {tempArrow}
-              {deltaLabel && <span className="ml-0.5 text-[10px]">{deltaLabel}</span>}
+              {deltaLabel && (
+                <span className="orion-airstrip-delta ml-0.5 text-[10px]">{deltaLabel}</span>
+              )}
             </span>
           )}
         </p>
@@ -228,7 +230,9 @@ export default function AirStrip({ variant = 'auto' }) {
       {showSkeleton ? (
         <AirSkeleton />
       ) : (
-        <div className="grid min-w-0 flex-1 grid-cols-[1fr_1fr_1.45fr_1fr]">{cells}</div>
+        <div className="orion-airstrip-grid grid min-w-0 flex-1 grid-cols-[1fr_1fr_1.45fr_1fr]">
+          {cells}
+        </div>
       )}
       <span className="orion-airstrip-chevron flex w-9 shrink-0 items-center justify-center border-l border-border text-muted-2">
         <ChevronRight size={16} aria-hidden="true" />

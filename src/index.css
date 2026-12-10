@@ -640,9 +640,19 @@ html .orion-compact .orion-plan-legend {
     display: none;
   }
   .orion-home-top .orion-airstrip {
-    flex: 0 0 clamp(360px, 48vw, 560px);
+    flex: 0 0 clamp(400px, 48vw, 560px);
     height: 44px;
     margin: 8px 0 0 auto;
+  }
+  /* Colonnes resserrées : la température intérieure et le CO₂ gardent assez de
+     largeur pour afficher leur valeur entière (sans « 2… »). */
+  .orion-airstrip .orion-airstrip-grid {
+    grid-template-columns: 1.1fr 1fr 1.25fr 1fr;
+  }
+  /* Le delta sur 1 h ne tient pas dans la bande de 44 px : la flèche de
+     tendance suffit, le détail reste sur la page Air. */
+  .orion-airstrip .orion-airstrip-delta {
+    display: none;
   }
   .orion-airstrip .orion-airstrip-label,
   .orion-airstrip .orion-airstrip-sub {
