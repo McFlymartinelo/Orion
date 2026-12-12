@@ -61,7 +61,9 @@ export const DEVICE_TYPES = {
   YEELIGHT_STRIP: 'yeelight-strip',
   YEELIGHT: 'yeelight',
   CLIM_MOBILE: 'clim-mobile',
+  TRV: 'trv',
   TV: 'tv',
+  WINE_CELLAR: 'wine-cellar',
 };
 
 /** Types pilotables par le bouton « lumières de la pièce ». */
@@ -82,6 +84,7 @@ export const LIGHT_DEVICE_TYPES = new Set([
 // hueId: identifiant numérique du luminaire sur le Hue Bridge (null = non mappé).
 //   → GET http://localhost:4000/api/hue/lights pour obtenir les IDs de ton bridge.
 // matterId: true = pilotée en local via Matter (MATTER_DEVICES=. dans .env).
+// zigbeeId: true = tête thermostatique via Zigbee2MQTT (ZIGBEE_DEVICES=. dans .env).
 export const initialDevices = {
   // ---- TV Philips 65OLED760 — pilotée en local via jointSPACE (`npm run tv:auth`) ----
   'tv': {
@@ -169,6 +172,32 @@ export const initialDevices = {
     kasaId: true,
   },
 
+  // ---- Meuble TV : prise Sonoff WS01TPE-E (Matter) — multiprise TV + Xbox + NAS ----
+  // Mesure la seconde multiprise du meuble TV. À appairer au serveur Matter puis
+  // renseigner MATTER_DEVICES=matter-prise-tv:<node_id> dans .env.
+  // Tant qu'elle est hors ligne, le groupe « Multiprise 2 » est estimé à partir
+  // des profils de puissance (src/data/energy.js → POWER_GROUPS).
+  'matter-prise-tv': {
+    id: 'matter-prise-tv', name: 'Prise Meuble TV', type: DEVICE_TYPES.TPLINK, room: 'sejour',
+    x: 520, y: 75, on: true, watts: 0, voltage: null, energyKwh: null,
+    hasEmeter: true, hasMeter: true, color: '#f59e0b',
+    matterId: true,
+    offline: true,
+    hiddenOnMap: true,
+  },
+
+  // ---- Cave à vin — charge fixe, non pilotable ----
+  // Aucune prise dédiée depuis que la Kasa a été réaffectée au PC. Orion suit
+  // sa consommation comme une constante (voir FIXED_LOADS dans data/energy.js)
+  // et affiche sa fiche 3D au toucher (plan, rendu, page Énergie).
+  'cave-a-vin': {
+    id: 'cave-a-vin', name: 'Cave à vin', type: DEVICE_TYPES.WINE_CELLAR, room: 'sejour',
+    x: 520, y: 92, on: true, watts: 8.2, brightness: 65, tempC: 12.5, color: '#fbbf24',
+    fixedLoadId: 'cave-a-vin',
+    // La fiche est un suivi énergétique : aucun actionneur à piloter.
+    readOnly: true,
+  },
+
   // ---- Matter (appareils locaux : prise Sonoff WS01TPE-E, Orb-MW1/MW2…) ----
   // matterId: true = piloté en local via matterjs-server (MATTER_DEVICES=… dans .env).
   // Le mapping est id Orion : node_id Matter (voir GET /api/matter/nodes).
@@ -180,13 +209,26 @@ export const initialDevices = {
   //   matterId: true,
   // },
 
-  // ---- Cave à vin (TP-Link Kasa HS110) — coin haut droit du Séjour ----
-  // Prise Kasa « Ensemble TV » renommée temporairement « Cave à vin » : elle
-  // alimente la cave à vin pour l'instant. À remettre « Prise Ensemble TV »
-  // quand elle alimentera réellement la TV. L'id reste `tplink-tv`.
-  'tplink-tv': {
-    id: 'tplink-tv', name: 'Prise Cave à vin', type: DEVICE_TYPES.TPLINK, room: 'sejour',
-    x: 590, y: 58, on: true, watts: 0, voltage: null, energyKwh: null, hasEmeter: true, color: '#38bdf8',
+  // ---- Têtes thermostatiques Zigbee (SONOFF TRVZB via Zigbee2MQTT) ----
+  // zigbeeId: true = pilotée via MQTT (ZIGBEE_DEVICES=… dans .env).
+  // Mapping : id Orion : nom Zigbee2MQTT (ex. trv-chambre1:trv_chambre1).
+  // Le widget dédié reste à faire : l'API /api/zigbee répond déjà et le store
+  // suit on / targetTemp / currentTemp / battery. En attendant, on peut piloter
+  // avec setClimateState / setTargetTemp depuis la console du store.
+  // 'trv-chambre1': {
+  //   id: 'trv-chambre1', name: 'Tête Chambre 1', type: DEVICE_TYPES.TRV, room: 'chambre1',
+  //   x: 300, y: 690, on: false, mode: 'off', targetTemp: 19, currentTemp: 18.5,
+  //   battery: 90, valveOpening: 0, color: '#fb923c',
+  //   zigbeeId: true,
+  // },
+
+  // ---- Prise PC (TP-Link Kasa HS110) — bureau (chambre 2), derrière le PC ----
+  // Ancienne prise « Cave à vin » (ex-« Ensemble TV ») réaffectée au PC.
+  // La cave n'est plus mesurée : sa moyenne (0,197 kWh/j) est une charge fixe
+  // déclarée dans src/data/energy.js (FIXED_LOADS).
+  'tplink-pc': {
+    id: 'tplink-pc', name: 'Prise PC', type: DEVICE_TYPES.TPLINK, room: 'chambre2',
+    x: 255, y: 560, on: true, watts: 0, voltage: null, energyKwh: null, hasEmeter: true, color: '#38bdf8',
     kasaId: true,
   },
 
@@ -364,11 +406,12 @@ export const scenes = [
     emoji: '🏃',
     icon: 'footprints',
     description: 'Lumières, TV, prises et clim',
-    // Tout éteint (lumières + TV + prises + clim + prise clim) — plus large que « Lumières off »
+    // Tout éteint (lumières + TV + prises + clim + prise clim) — plus large que « Lumières off ».
+    // La prise PC est volontairement exclue : couper son alimentation éteindrait
+    // le PC brutalement.
     deviceStates: {
       ...ALL_LIGHTS_OFF,
       'tplink-verres': { on: false },
-      'tplink-tv': { on: false },
       'clim-mobile': { on: false },
       'tplink-clim': { on: false },
       tv: { on: false },

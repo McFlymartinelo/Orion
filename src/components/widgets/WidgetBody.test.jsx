@@ -51,7 +51,7 @@ const CASES = [
   { type: 'climate', expected: 'consigne' },
   { type: 'scenes', expected: 'Salon + SAM' },
   { type: 'lights', expected: 'Lumière Salon 1' },
-  { type: 'plugs', expected: 'Prise Cave à vin' },
+  { type: 'plugs', expected: 'Prise Meuble TV' },
   { type: 'alexa', expected: 'Alexa Salon' },
   { type: 'connections', expected: 'Netatmo' },
   { type: 'history', expected: 'Historique en cours de collecte' },
