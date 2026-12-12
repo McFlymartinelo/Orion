@@ -53,7 +53,8 @@ const TYPE_PROFILES = {
     model: 'Midea PortaSplit',
     tagline: 'Climatiseur mobile · 3 500 W froid',
     accent: '#a78bfa',
-    fit: 0.94,
+    // Deux blocs côte à côte (unité intérieure + groupe extérieur) : cadrer large.
+    fit: 0.86,
     nominalWatts: 1_100,
     hoursPerDay: 3,
     specs: [

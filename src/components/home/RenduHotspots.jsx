@@ -115,6 +115,11 @@ export default function RenduHotspots() {
         const libelle = groupeData.libelle;
         const isTv = groupeData.appareils.some((id) => devices[id]?.tvId);
         const ouvreFiche = Boolean(groupeData.ouvreFiche);
+        // Une prise (clim) n'a pas de luminosité : son état se résume à on/off.
+        const aLuminosite = groupeData.appareils.some(
+          (id) => typeof devices[id]?.brightness === 'number'
+        );
+        const etat = on ? (aLuminosite ? `${Math.round(brightness)}\u00A0%` : 'allumée') : 'éteinte';
         const tipVisible = tip === groupe;
 
         return (
@@ -145,7 +150,7 @@ export default function RenduHotspots() {
                   ? `${libelle}. Ouvrir la fiche 3D.`
                   : isTv
                     ? `${libelle}, ${on ? 'allumée' : 'éteinte'}. Toucher pour ${on ? 'mettre en veille' : 'allumer'}, appui long pour ouvrir la télécommande.`
-                    : `${libelle}, ${on ? `allumée à ${Math.round(brightness)}\u00A0%` : 'éteinte'}. Toucher pour ${on ? 'éteindre' : 'allumer'}, appui long pour régler.`
+                    : `${libelle}, ${on ? (aLuminosite ? `allumée à ${Math.round(brightness)}\u00A0%` : 'allumée') : 'éteinte'}. Toucher pour ${on ? 'éteindre' : 'allumer'}${aLuminosite ? ', appui long pour régler' : ''}.`
               }
               aria-pressed={ouvreFiche ? undefined : on}
               title={
@@ -153,9 +158,7 @@ export default function RenduHotspots() {
                   ? `${libelle} · ouvrir la fiche`
                   : isTv
                     ? `${libelle} · ${on ? 'allumée' : 'éteinte'}`
-                    : on
-                      ? `${libelle} · ${Math.round(brightness)}\u00A0%`
-                      : `${libelle} · éteint`
+                    : `${libelle} · ${etat}`
               }
               className="group flex h-11 w-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80"
             >
@@ -185,7 +188,7 @@ export default function RenduHotspots() {
                 role="status"
                 className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-field border border-border bg-surface-2/95 px-2.5 py-1.5 text-[11px] font-medium text-text shadow-xl"
               >
-                {libelle} · {isTv ? (on ? 'allumée' : 'éteinte') : on ? `${Math.round(brightness)}\u00A0%` : 'éteint'}
+                {libelle} · {etat}
               </span>
             )}
           </div>

@@ -4,7 +4,7 @@ import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import useOrionStore from '../../store/useOrionStore';
 import { kelvinToHex } from '../../utils/hueColor';
-import { createGlowTexture, createScreenTexture } from './textures';
+import { createClimateDisplayTexture, createFabricTexture, createGlowTexture, createMideaLogoTexture, createScreenTexture } from './textures';
 
 /** Couleur active d'une lampe (couleur RGB, sinon température, sinon ambre). */
 function lightColor(device) {
@@ -263,12 +263,166 @@ export function TvModel({ device }) {
 
 /* ───────────────────────────── Climatiseur ─────────────────────────────── */
 
+/**
+ * Midea PortaSplit : deux blocs. À droite l'unité intérieure (tour blanche,
+ * bandeau textile gris avec afficheur de consigne, roulettes), à gauche le
+ * groupe extérieur (caisson clair, grille circulaire, ventilateur animé).
+ * Le souffle monte de la fente haute de la tour quand la clim tourne.
+ */
 function AirParticle() {
   return (
     <mesh>
-      <sphereGeometry args={[0.032, 8, 8]} />
+      <sphereGeometry args={[0.022, 8, 8]} />
       <meshBasicMaterial color="#c7f0ff" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
     </mesh>
+  );
+}
+
+/** Unité intérieure : caisse blanche, bandeau textile gris et afficheur. */
+function IndoorUnit({ displayTex, logoTex, fabricTex, on }) {
+  return (
+    <group position={[0.31, 0, 0]}>
+      {/* Caisse blanche, arêtes douces */}
+      <RoundedBox args={[0.55, 0.74, 0.35]} radius={0.018} smoothness={3} position={[0, -0.29, 0]}>
+        <meshStandardMaterial color="#f1efeb" roughness={0.42} metalness={0.03} />
+      </RoundedBox>
+
+      {/* Bandeau textile, légèrement débordant sur la caisse */}
+      <RoundedBox args={[0.562, 0.54, 0.361]} radius={0.018} smoothness={3} position={[0, 0.35, 0]}>
+        <meshStandardMaterial map={fabricTex} roughness={0.96} metalness={0.02} />
+      </RoundedBox>
+
+      {/* Ligne de séparation bandeau / caisse */}
+      <mesh position={[0, 0.081, 0]}>
+        <boxGeometry args={[0.564, 0.006, 0.363]} />
+        <meshStandardMaterial color="#8e8b87" roughness={0.7} />
+      </mesh>
+
+      {/* Dessus clair */}
+      <mesh position={[0, 0.621, 0]}>
+        <boxGeometry args={[0.54, 0.012, 0.345]} />
+        <meshStandardMaterial color="#f4f2ee" roughness={0.5} />
+      </mesh>
+
+      {/* Afficheur de consigne, s'atténue quand la clim est à l'arrêt */}
+      <mesh position={[0.075, 0.39, 0.1815]}>
+        <planeGeometry args={[0.2, 0.1]} />
+        <meshBasicMaterial map={displayTex} transparent opacity={on ? 1 : 0.28} toneMapped={false} />
+      </mesh>
+
+      {/* Signature Midea */}
+      <mesh position={[-0.155, 0.475, 0.1815]}>
+        <planeGeometry args={[0.15, 0.0375]} />
+        <meshBasicMaterial map={logoTex} transparent opacity={0.92} toneMapped={false} />
+      </mesh>
+
+      {/* Poignée latérale droite */}
+      <RoundedBox args={[0.004, 0.09, 0.13]} radius={0.008} smoothness={2} position={[0.282, 0.42, 0.02]}>
+        <meshStandardMaterial color="#a9a6a1" roughness={0.6} metalness={0.15} />
+      </RoundedBox>
+
+      {/* Roulettes */}
+      {[
+        [-0.21, 0.12],
+        [0.21, 0.12],
+        [-0.21, -0.12],
+        [0.21, -0.12],
+      ].map(([x, z]) => (
+        <mesh key={`${x}-${z}`} position={[x, -0.667, z]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.024, 0.024, 0.018, 16]} />
+          <meshStandardMaterial color="#191b1f" roughness={0.6} metalness={0.3} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Groupe extérieur : grille circulaire claire, pales sombres, panneau de service. */
+function OutdoorUnit({ fanRef }) {
+  return (
+    <group position={[-0.4, 0, -0.015]}>
+      <RoundedBox args={[0.74, 0.56, 0.34]} radius={0.045} smoothness={4} position={[0, -0.38, 0]}>
+        <meshStandardMaterial color="#d9dbd8" roughness={0.66} metalness={0.12} />
+      </RoundedBox>
+
+      {/* Renfoncement et ventilateur */}
+      <mesh position={[-0.14, -0.38, 0.172]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.205, 0.205, 0.016, 48]} />
+        <meshStandardMaterial color="#1e2429" roughness={0.7} metalness={0.3} />
+      </mesh>
+      <group ref={fanRef} position={[-0.14, -0.38, 0.176]}>
+        {[0, 1, 2, 3, 4].map((index) => {
+          const angle = (index * Math.PI * 2) / 5;
+          return (
+            <mesh
+              key={index}
+              position={[Math.cos(angle) * 0.075, Math.sin(angle) * 0.075, 0]}
+              rotation={[0, 0, angle + 0.35]}
+            >
+              <boxGeometry args={[0.17, 0.036, 0.006]} />
+              <meshStandardMaterial color="#3f464d" roughness={0.55} metalness={0.3} />
+            </mesh>
+          );
+        })}
+        <mesh position={[0, 0, 0.004]}>
+          <cylinderGeometry args={[0.035, 0.035, 0.014, 20]} />
+          <meshStandardMaterial color="#8f979e" roughness={0.35} metalness={0.6} />
+        </mesh>
+      </group>
+
+      {/* Grille : armature claire par-dessus les pales */}
+      <mesh position={[-0.14, -0.38, 0.184]}>
+        <ringGeometry args={[0.2, 0.21, 48]} />
+        <meshStandardMaterial color="#c9ccca" roughness={0.5} metalness={0.35} />
+      </mesh>
+      {[0.05, 0.115, 0.185].map((r) => (
+        <mesh key={r} position={[-0.14, -0.38, 0.188]}>
+          <ringGeometry args={[r, r + 0.006, 48]} />
+          <meshStandardMaterial color="#d3d6d3" roughness={0.45} metalness={0.4} />
+        </mesh>
+      ))}
+      {Array.from({ length: 12 }).map((_, index) => {
+        const angle = (index * Math.PI) / 6;
+        return (
+          <mesh key={`ray-${index}`} position={[-0.14, -0.38, 0.188]} rotation={[0, 0, angle]}>
+            <boxGeometry args={[0.39, 0.007, 0.006]} />
+            <meshStandardMaterial color="#d3d6d3" roughness={0.45} metalness={0.4} />
+          </mesh>
+        );
+      })}
+
+      {/* Panneau de service à droite */}
+      <RoundedBox args={[0.2, 0.4, 0.012]} radius={0.02} smoothness={2} position={[0.24, -0.38, 0.171]}>
+        <meshStandardMaterial color="#e4e5e2" roughness={0.7} metalness={0.08} />
+      </RoundedBox>
+      {[-0.46, -0.38, -0.3].map((y) => (
+        <mesh key={y} position={[0.24, y, 0.179]}>
+          <boxGeometry args={[0.13, 0.012, 0.004]} />
+          <meshStandardMaterial color="#a2a7a9" roughness={0.6} />
+        </mesh>
+      ))}
+
+      {/* Poignée, socle et pieds */}
+      <mesh position={[0.05, -0.085, 0.07]}>
+        <boxGeometry args={[0.24, 0.028, 0.05]} />
+        <meshStandardMaterial color="#3f4449" roughness={0.55} metalness={0.3} />
+      </mesh>
+      <mesh position={[0, -0.652, 0]}>
+        <boxGeometry args={[0.56, 0.024, 0.3]} />
+        <meshStandardMaterial color="#171a1e" roughness={0.75} metalness={0.2} />
+      </mesh>
+      {[
+        [-0.32, 0.12],
+        [0.32, 0.12],
+        [-0.32, -0.12],
+        [0.32, -0.12],
+      ].map(([x, z]) => (
+        <mesh key={`${x}-${z}`} position={[x, -0.673, z]}>
+          <boxGeometry args={[0.05, 0.026, 0.05]} />
+          <meshStandardMaterial color="#1b1e22" roughness={0.8} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
@@ -276,82 +430,34 @@ export function ClimModel({ device }) {
   const on = Boolean(device.on);
   const fanRef = useRef();
   const flowRef = useRef();
+  const consigne = Math.round(device.targetTemp ?? 21);
+  const displayTex = useMemo(() => createClimateDisplayTexture(consigne), [consigne]);
+  const logoTex = useMemo(() => createMideaLogoTexture(), []);
+  const fabricTex = useMemo(() => createFabricTexture(), []);
 
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
-    if (fanRef.current) fanRef.current.rotation.y -= delta * (on ? 7 : 0);
+    if (fanRef.current) fanRef.current.rotation.z -= delta * (on ? 9 : 0);
     if (flowRef.current) {
       flowRef.current.children.forEach((child, index) => {
-        const p = (t * 0.52 + index / 16) % 1;
+        const p = (t * 0.5 + index / 18) % 1;
         child.position.set(
-          Math.sin(index * 1.7 + t * 0.8) * 0.17,
-          0.52 - p * 0.9,
-          0.18 + p * 0.55
+          0.31 + Math.sin(index * 1.7 + t * 0.7) * 0.1,
+          0.65 + p * 0.42,
+          0.06 + p * 0.3
         );
-        child.scale.setScalar(0.7 + p * 1.1);
-        child.material.opacity = on ? 0.24 * (1 - p) : 0;
+        child.scale.setScalar(0.5 + p * 0.8);
+        child.material.opacity = on ? 0.14 * (1 - p) : 0;
       });
     }
   });
 
   return (
-    <group position={[0, -0.04, 0]}>
-      <RoundedBox args={[0.56, 1.34, 0.42]} radius={0.1} smoothness={5} position={[0, -0.06, 0]}>
-        <meshStandardMaterial color="#e8e7e2" roughness={0.52} metalness={0.08} />
-      </RoundedBox>
+    <group position={[0.09, -0.12, 0]}>
+      <OutdoorUnit fanRef={fanRef} />
+      <IndoorUnit displayTex={displayTex} logoTex={logoTex} fabricTex={fabricTex} on={on} />
 
-      {/* Sortie d'air / grille */}
-      <RoundedBox args={[0.46, 0.2, 0.03]} radius={0.03} smoothness={3} position={[0, 0.47, 0.205]}>
-        <meshStandardMaterial color="#202329" roughness={0.55} metalness={0.4} />
-      </RoundedBox>
-      {[-0.07, -0.035, 0, 0.035, 0.07].map((x) => (
-        <mesh key={x} position={[x, 0.47, 0.222]}>
-          <boxGeometry args={[0.012, 0.15, 0.012]} />
-          <meshStandardMaterial color="#69717d" roughness={0.4} metalness={0.6} />
-        </mesh>
-      ))}
-
-      {/* Ventilateur visible sous la grille */}
-      <group ref={fanRef} position={[0, 0.47, 0.16]}>
-        {[0, 1, 2].map((index) => (
-          <mesh key={index} rotation={[0, (index * Math.PI * 2) / 3, 0]} position={[0, 0, 0]}>
-            <boxGeometry args={[0.2, 0.014, 0.055]} />
-            <meshStandardMaterial color="#3a404a" roughness={0.4} metalness={0.5} />
-          </mesh>
-        ))}
-        <mesh>
-          <cylinderGeometry args={[0.03, 0.03, 0.05, 12]} />
-          <meshStandardMaterial color="#8b929c" roughness={0.3} metalness={0.7} />
-        </mesh>
-      </group>
-
-      {/* Face avant */}
-      <RoundedBox args={[0.4, 0.5, 0.02]} radius={0.03} smoothness={3} position={[0, 0.08, 0.211]}>
-        <meshStandardMaterial color="#f4f3ef" roughness={0.62} metalness={0.04} />
-      </RoundedBox>
-      <mesh position={[0, 0.2, 0.223]}>
-        <planeGeometry args={[0.2, 0.075]} />
-        <meshStandardMaterial color="#071016" emissive="#67e8f9" emissiveIntensity={on ? 1.1 : 0.12} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, 0.18, 0.224]}>
-        <planeGeometry args={[0.13, 0.008]} />
-        <meshBasicMaterial color="#a5f3fc" toneMapped={false} />
-      </mesh>
-
-      {/* Roues */}
-      {[
-        [-0.2, 0.13],
-        [0.2, 0.13],
-        [-0.2, -0.13],
-        [0.2, -0.13],
-      ].map(([x, z]) => (
-        <mesh key={`${x}-${z}`} position={[x, -0.76, z]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.045, 0.045, 0.03, 14]} />
-          <meshStandardMaterial color="#111318" roughness={0.6} metalness={0.3} />
-        </mesh>
-      ))}
-
-      {/* Souffle animé */}
+      {/* Souffle animé au-dessus de l'unité intérieure */}
       <group ref={flowRef}>
         {Array.from({ length: 16 }).map((_, index) => (
           <AirParticle key={index} />

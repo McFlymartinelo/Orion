@@ -1050,7 +1050,13 @@ def verifier_pc():
 
 
 def ecrire_lampes(dossier):
-    """lampes.json : position 2D normalisee (0..1, origine en haut a gauche) de chaque groupe."""
+    """lampes.json : position 2D normalisee (0..1, origine en haut a gauche) de chaque groupe.
+
+    x/y = projection de la lampe elle-meme ; xSol/ySol = projection du point au sol
+    sous la lampe. La camera est orthographique a 35 deg : une lampe de plafond
+    (1,95 m) sort ~16,8 % plus haut dans l'image que sa piece. Pour des pastilles
+    tactiles, utiliser xSol/ySol (la pastille reste dans la bonne piece).
+    """
     cam = scene.camera
     res = {"image": {"largeur": scene.render.resolution_x, "hauteur": scene.render.resolution_y}, "groupes": {}}
     for groupe in GROUPES_LUMIERE:
@@ -1060,7 +1066,14 @@ def ecrire_lampes(dossier):
             continue
         centre = sum(pts, Vector((0.0, 0.0, 0.0))) / len(pts)
         co = world_to_camera_view(scene, cam, centre)
-        res["groupes"][groupe] = {"x": round(co.x, 4), "y": round(1.0 - co.y, 4)}
+        sol = Vector((centre.x, centre.y, 0.0))
+        co_sol = world_to_camera_view(scene, cam, sol)
+        res["groupes"][groupe] = {
+            "x": round(co.x, 4),
+            "y": round(1.0 - co.y, 4),
+            "xSol": round(co_sol.x, 4),
+            "ySol": round(1.0 - co_sol.y, 4),
+        }
     with open(os.path.join(dossier, "lampes.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, indent=2, ensure_ascii=False)
     log("lampes.json ecrit")

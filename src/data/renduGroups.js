@@ -8,20 +8,29 @@
  * bureau partagent chacune un calque unique (les deux appareils du groupe basculent ensemble).
  *
  * `appareils: []` = pas d'appareil dans Orion : le calque n'est jamais affiché.
+ *
+ * `hotspot` = position de la pastille dans le repère de l'image (x, y en %).
+ * Pour les lampes au plafond, on ne garde que la MOITIÉ de l'écart entre la
+ * projection de la lampe et celle du point au sol sous la lampe : la caméra du
+ * rendu est orthographique à 35°, donc un point à 1,95 m sort ~16,8 % plus HAUT
+ * dans l'image (~2,8 m de plan) et la pastille tomberait sur le canapé ou dans
+ * la pièce voisine. Le compromis (~8,4 %) la laisse « sous » le luminaire tout
+ * en la ramenant dans sa pièce. x/z restent ceux de la lampe.
+ * Les appareils posés (TV, cave, rubans, PC…) gardent leur vraie hauteur.
  */
 export const RENDU_GROUPES = {
-  plafonnier_cuisine: { libelle: 'Plafonnier cuisine', appareils: ['hue-cuisine'], hotspot: { x: 53.7, y: 35.9 } },
-  plafonnier_entree: { libelle: 'Plafonnier entrée', appareils: ['hue-entree'], hotspot: { x: 65.9, y: 47.4 } },
-  plafonnier_degagement: { libelle: 'Plafonnier dégagement', appareils: ['hue-degagement'], hotspot: { x: 54, y: 55.4 } },
-  plafonnier_bureau: { libelle: 'Plafonnier bureau', appareils: ['hue-bureau'], hotspot: { x: 44.6, y: 44.3 } },
-  plafonnier_chambre1: { libelle: 'Plafonnier chambre 1', appareils: ['hue-chambre-1'], hotspot: { x: 33.1, y: 55.7 } },
-  plafonnier_wc: { libelle: 'Plafonnier WC', appareils: ['hue-wc'], hotspot: { x: 54.1, y: 63.9 } },
-  plafonnier_sdb: { libelle: 'Plafonnier salle de bain', appareils: ['yeelight-sdb'], hotspot: { x: 41.1, y: 71.5 } },
+  plafonnier_cuisine: { libelle: 'Plafonnier cuisine', appareils: ['hue-cuisine'], hotspot: { x: 53.7, y: 44.1 } },
+  plafonnier_entree: { libelle: 'Plafonnier entrée', appareils: ['hue-entree'], hotspot: { x: 65.9, y: 55.8 } },
+  plafonnier_degagement: { libelle: 'Plafonnier dégagement', appareils: ['hue-degagement'], hotspot: { x: 54.1, y: 63.8 } },
+  plafonnier_bureau: { libelle: 'Plafonnier bureau', appareils: ['hue-bureau'], hotspot: { x: 44.6, y: 52.7 } },
+  plafonnier_chambre1: { libelle: 'Plafonnier chambre 1', appareils: ['hue-chambre-1'], hotspot: { x: 33.1, y: 64.1 } },
+  plafonnier_wc: { libelle: 'Plafonnier WC', appareils: ['hue-wc'], hotspot: { x: 54.1, y: 72.3 } },
+  plafonnier_sdb: { libelle: 'Plafonnier salle de bain', appareils: ['yeelight-sdb'], hotspot: { x: 41.1, y: 79.9 } },
   // Ordre des globes = SALON_LUSTRE_IDS de FloorPlan3D.jsx (globe 1 → 5, x croissant)
   lustre_sejour: {
     libelle: 'Lustre séjour',
     appareils: ['hue-salon-1', 'hue-salon-2', 'hue-sam-3', 'hue-sam-2', 'hue-sam-1'],
-    hotspot: { x: 69.1, y: 27 },
+    hotspot: { x: 69.1, y: 35.2 },
   },
   ruban_tv: { libelle: 'Ruban TV', appareils: ['yeelight-tv'], hotspot: { x: 74.5, y: 21.9 } },
   // Écran du séjour : toucher = allumer/veille, appui long = télécommande.
@@ -41,7 +50,7 @@ export const RENDU_GROUPES = {
     // Descendu sous la pastille TV : les deux zones tactiles se chevauchaient.
     hotspot: { x: 73.6, y: 31.4 },
   },
-  bande_sejour: { libelle: 'Ruban salon', appareils: ['yeelight-sejour'], hotspot: { x: 61.2, y: 36.3 } },
+  bande_sejour: { libelle: 'Ruban salon', appareils: ['yeelight-sejour'], hotspot: { x: 60.4, y: 40.7 } },
   cave: {
     libelle: 'Cave à vin',
     appareils: ['cave-a-vin'],
@@ -50,6 +59,16 @@ export const RENDU_GROUPES = {
     ouvreFiche: true,
     // Petit volume lumineux local : il ne doit pas teinter toute l'ambiance.
     sansAmbiance: true,
+  },
+  // Clim Midea du séjour, devant la baie vitrée. Toucher ouvre sa fiche 3D
+  // (modèle ClimModel), comme la cave à vin ; la clim n'a pas de calque lumineux
+  // dans le rendu Blender, donc pas de zone éclairée associée.
+  clim: {
+    libelle: 'Clim Midea',
+    appareils: ['clim-mobile'],
+    hotspot: { x: 57, y: 33.5 },
+    sansCalque: true,
+    ouvreFiche: true,
   },
   lampes_bureau: {
     libelle: 'Lampes de bureau',

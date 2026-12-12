@@ -105,3 +105,69 @@ export function createScreenTexture() {
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
+
+/**
+ * Bandeau « textile » de l'unité intérieure PortaSplit : gris chaud constellé
+ * de micro-taches, pour lire la matière tissu au lieu d'un plastique lisse.
+ */
+export function createFabricTexture() {
+  const canvas = canvas2d(256, 256);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#c2bfba';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 14000; i += 1) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const v = Math.random();
+    ctx.fillStyle =
+      v > 0.5
+        ? `rgba(255,255,255,${0.05 + Math.random() * 0.16})`
+        : `rgba(90,86,82,${0.04 + Math.random() * 0.12})`;
+    ctx.fillRect(x, y, 1 + Math.random() * 1.4, 1 + Math.random() * 1.4);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 2);
+  return texture;
+}
+
+/**
+ * Petit afficheur de climatiseur : consigne claire sur fond transparent.
+ * Utilisé par ClimModel (unité intérieure du Midea PortaSplit).
+ */
+export function createClimateDisplayTexture(consigne = 21) {
+  const canvas = canvas2d(256, 128);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 256, 128);
+  ctx.fillStyle = '#f7f5f1';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '300 96px Inter, system-ui, sans-serif';
+  ctx.fillText(String(consigne), 128, 66);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** Signature « ⊂ Midea » du bandeau, en clair sur fond transparent. */
+export function createMideaLogoTexture() {
+  const canvas = canvas2d(512, 128);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 512, 128);
+  ctx.strokeStyle = 'rgba(240,238,234,0.92)';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(52, 64, 30, Math.PI * 0.62, Math.PI * 0.38, false);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(240,238,234,0.92)';
+  ctx.font = '500 62px Inter, system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Midea', 96, 68);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
