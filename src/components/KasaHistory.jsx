@@ -3,6 +3,7 @@ import { ChevronDown, Plug, X } from 'lucide-react';
 import { fetchKasaHistory, fetchKasaTotalHistory } from '../services/kasaApi';
 import usePolling from '../hooks/usePolling';
 import { formatCost, formatEnergy } from '../data/energy';
+import { addFixedToHistory, buildVirtualHistory } from './energy/fixedHistory';
 
 const DAY_LABEL = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit' });
 const WEEKDAY_LABEL = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' });
@@ -215,9 +216,12 @@ function shortMonth(monthKey) {
  * périodes où Orion est éteint : c'est la prise qui enregistre.
  *
  * `plugs` sert au sélecteur ; « Toutes les prises » agrège les compteurs.
+ * `fixedPlugs` ajoute les charges sans compteur (cave à vin) sous forme de
+ * série synthétique, sans appel API.
  */
 export default function KasaHistory({
   plugs = [],
+  fixedPlugs = [],
   className = '',
   bare = false,
   showHeader = true,
@@ -234,12 +238,20 @@ export default function KasaHistory({
   const [hoveredDate, setHoveredDate] = useState(null);
   const pickerRef = useRef(null);
 
-  const idsKey = plugs.map((plug) => plug.id).join(',');
+  // Les charges fixes (cave à vin) sont présentées comme des prises : elles
+  // ont une série synthétique et n'appellent jamais /api/kasa.
+  const allPlugs = [...plugs, ...fixedPlugs];
+  const idsKey = allPlugs.map((plug) => plug.id).join(',');
+  const fixedKey = fixedPlugs.map((plug) => `${plug.id}:${plug.kwhPerDay}`).join(',');
+  // Dernière liste de charges fixes : l'effet de chargement dépend de `fixedKey`
+  // (valeurs) et non de l'identité du tableau, souvent recréée par le parent.
+  const fixedRef = useRef(fixedPlugs);
+  fixedRef.current = fixedPlugs;
   const effectiveSelection =
-    selection === 'all' || plugs.some((plug) => plug.id === selection) ? selection : 'all';
+    selection === 'all' || allPlugs.some((plug) => plug.id === selection) ? selection : 'all';
   const pickerOptions = [
     { id: 'all', label: 'Toutes les prises' },
-    ...plugs.map((plug) => ({ id: plug.id, label: plug.name })),
+    ...allPlugs.map((plug) => ({ id: plug.id, label: plug.name })),
   ];
   const selectedLabel =
     pickerOptions.find((option) => option.id === effectiveSelection)?.label ?? 'Toutes les prises';
@@ -247,17 +259,17 @@ export default function KasaHistory({
   // Chaque prise garde la couleur qu'elle a sur le plan / dans les widgets ;
   // une couleur de secours est attribuée si l'appareil n'en déclare pas.
   const plugColors = new Map(
-    plugs.map((plug, index) => [
+    allPlugs.map((plug, index) => [
       plug.id,
       softenColor(plug.color || PLUG_FALLBACK_COLORS[index % PLUG_FALLBACK_COLORS.length]),
     ])
   );
   const colorFor = (id) => plugColors.get(id) ?? TOTAL_COLOR;
-  const allColorsGradient = plugs.length
-    ? `conic-gradient(${plugs
+  const allColorsGradient = allPlugs.length
+    ? `conic-gradient(${allPlugs
         .map((plug, index) => {
-          const from = (index / plugs.length) * 100;
-          const to = ((index + 1) / plugs.length) * 100;
+          const from = (index / allPlugs.length) * 100;
+          const to = ((index + 1) / allPlugs.length) * 100;
           return `${colorFor(plug.id)} ${from}% ${to}%`;
         })
         .join(', ')})`
@@ -271,10 +283,20 @@ export default function KasaHistory({
   useEffect(() => {
     let cancelled = false;
     setState({ loading: true, data: null, error: null });
-    const loader =
-      effectiveSelection === 'all'
-        ? fetchKasaTotalHistory()
-        : fetchKasaHistory(effectiveSelection);
+
+    const selectedFixed = fixedRef.current.find((plug) => plug.id === effectiveSelection);
+    let loader;
+
+    if (effectiveSelection === 'all') {
+      loader = fetchKasaTotalHistory().then((data) =>
+        addFixedToHistory(data, fixedRef.current)
+      );
+    } else if (selectedFixed) {
+      // Charge fixe : pas d'appel API, la série est synthétique.
+      loader = Promise.resolve(buildVirtualHistory(selectedFixed));
+    } else {
+      loader = fetchKasaHistory(effectiveSelection);
+    }
 
     loader
       .then((data) => {
@@ -286,7 +308,7 @@ export default function KasaHistory({
     return () => {
       cancelled = true;
     };
-  }, [effectiveSelection, idsKey, refreshKey]);
+  }, [effectiveSelection, idsKey, fixedKey, refreshKey]);
 
   // Une sélection de barre n'a de sens que sur la vue 7 jours de la prise
   // courante : on la referme dès que la période ou la prise change.
@@ -418,7 +440,7 @@ export default function KasaHistory({
     ])
   );
   const stacked = effectiveSelection === 'all' && seriesByPlug.size > 0;
-  const legendPlugs = stacked ? plugs.filter((plug) => seriesByPlug.has(plug.id)) : [];
+  const legendPlugs = stacked ? allPlugs.filter((plug) => seriesByPlug.has(plug.id)) : [];
   const singleColor = effectiveSelection === 'all' ? TOTAL_COLOR : colorFor(effectiveSelection);
   const pickerDot = effectiveSelection === 'all' ? allColorsGradient : singleColor;
 
@@ -443,7 +465,7 @@ export default function KasaHistory({
   const activeDay = activeIndex >= 0 ? sevenDays[activeIndex] : null;
   const activeSegments =
     activeDay && stacked && !compactWidth
-      ? plugs
+      ? allPlugs
           .map((plug) => ({
             id: plug.id,
             name: plug.name,
@@ -492,7 +514,7 @@ export default function KasaHistory({
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-          {plugs.length > 0 && (
+          {allPlugs.length > 0 && (
             <div ref={pickerRef} className="relative">
               <button
                 type="button"
@@ -692,7 +714,7 @@ export default function KasaHistory({
                   const dimmed = selectedDate != null && !isSelected;
                   // Détail de la journée par prise (mode « Toutes les prises »).
                   const segments = stacked
-                    ? plugs
+                    ? allPlugs
                         .map((plug) => ({
                           id: plug.id,
                           name: plug.name,

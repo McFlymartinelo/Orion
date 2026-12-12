@@ -629,7 +629,9 @@ let energyCollecting = false;
 
 /** Enregistre un relevé à partir de statuts Kasa déjà récupérés. */
 function recordEnergyFromStatuses(statuses) {
-  const measured = (statuses ?? []).filter((s) => s && !s.error && s.hasEmeter);
+  const measured = (statuses ?? []).filter(
+    (s) => s && !s.error && (s.hasEmeter ?? s.hasMeter)
+  );
   if (!measured.length) return null; // aucune prise joignable : surtout pas un faux 0 W
   const watts = measured.reduce((sum, s) => sum + (s.on ? s.watts || 0 : 0), 0);
   addEnergySample(Date.now(), watts);
@@ -637,13 +639,18 @@ function recordEnergyFromStatuses(statuses) {
 }
 
 async function collectEnergySample() {
-  if (energyCollecting || !isKasaConfigured()) return;
+  if (energyCollecting) return;
+  if (!isKasaConfigured() && !isMatterConfigured()) return;
   // Un client vient peut-être de relever les prises : on ne double pas l'appel.
   const { lastSample } = getEnergyMeta();
   if (lastSample && Date.now() - lastSample < ENERGY_SAMPLE_INTERVAL_MS * 0.7) return;
   energyCollecting = true;
   try {
-    recordEnergyFromStatuses(await getAllPlugStatuses());
+    const [kasa, matter] = await Promise.all([
+      isKasaConfigured() ? getAllPlugStatuses().catch(() => []) : [],
+      isMatterConfigured() ? getAllMatterStatuses().catch(() => []) : [],
+    ]);
+    recordEnergyFromStatuses([...kasa, ...matter]);
   } catch (err) {
     console.warn('[energy] relevé ignoré :', err.message);
   } finally {
@@ -653,7 +660,7 @@ async function collectEnergySample() {
 
 let energyTimer = null;
 function startEnergyCollector() {
-  if (!isKasaConfigured() || energyTimer) return;
+  if ((!isKasaConfigured() && !isMatterConfigured()) || energyTimer) return;
   collectEnergySample();
   energyTimer = setInterval(collectEnergySample, ENERGY_SAMPLE_INTERVAL_MS);
   energyTimer.unref?.();
@@ -664,7 +671,7 @@ app.get('/api/energy/samples', (req, res) => {
   const since = req.query.since != null ? Number(req.query.since) : undefined;
   res.json({
     available: true,
-    sampling: isKasaConfigured(),
+    sampling: isKasaConfigured() || isMatterConfigured(),
     historyMs: ENERGY_HISTORY_MS,
     intervalMs: ENERGY_SAMPLE_INTERVAL_MS,
     now: Date.now(),

@@ -19,14 +19,28 @@ import {
 import { useIsMobile, useIsPhone } from '../hooks/useMediaQuery';
 import { PERIODS, analyse, formatDuration, useNow } from './energy/energyUtils';
 
-function Stat({ label, value, sub, tone = 'text-white' }) {
-  return (
-    <div className="orion-tile min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-2.5">
+function Stat({ label, value, sub, tone = 'text-white', onClick }) {
+  const content = (
+    <>
       <p className="truncate text-[9px] uppercase tracking-wide text-slate-500">{label}</p>
       <p className={`mt-0.5 truncate font-display text-xl font-bold tabular-nums ${tone}`}>{value}</p>
       <p className="truncate text-[10px] text-slate-500">{sub}</p>
-    </div>
+    </>
   );
+  const className =
+    'orion-tile min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-2.5';
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={`${className} text-left transition-colors hover:border-white/25 hover:bg-white/[0.05] active:scale-[0.995]`}
+      >
+        {content}
+      </button>
+    );
+  }
+  return <div className={className}>{content}</div>;
 }
 
 /**
@@ -76,6 +90,12 @@ export default function EnergyPage() {
   const coverage = period.ms ? Math.min(1, measuredMs / period.ms) : 0;
   const partial = points.length > 1 && coverage < 0.9;
   const firstSample = samples[0]?.[0];
+  // La cave et les groupes non mesurés (multiprise estimée du meuble TV) sont
+  // des charges fixes : on les ajoute au prorata de la fenêtre réellement
+  // relevée pour que le total et le coût restent justes.
+  const estimatedKwh =
+    (estimate.fixedW + (estimate.groupEstimatedW ?? 0)) * (measuredMs / 3_600_000) / 1000;
+  const displayKwh = kwh + estimatedKwh;
   const counterKwh = plugs.reduce((sum, d) => sum + (d.energyKwh || 0), 0);
   const maxPlug = Math.max(1, ...plugs.map((d) => (d.on ? d.watts || 0 : 0)));
 
@@ -242,19 +262,26 @@ export default function EnergyPage() {
         />
         <Stat
           label={`Consommé · ${period.label}`}
-          value={formatEnergy(kwh)}
+          value={formatEnergy(displayKwh)}
           sub={
             partial
-              ? `relevés sur ${formatDuration(measuredMs)} / ${period.label}`
-              : 'd’après l’historique relevé'
+              ? `relevés sur ${formatDuration(measuredMs)} / ${period.label} · + charges estimées`
+              : 'relevés + cave et groupes estimés'
           }
           tone={partial ? 'text-amber-200' : 'text-white'}
         />
         <Stat
           label={`Coût estimé · ${period.label}`}
-          value={formatCost(kwh)}
+          value={formatCost(displayKwh)}
           sub={`à ${String(ELECTRICITY_PRICE_PER_KWH).replace('.', ',')} €/kWh`}
           tone="text-amber-300"
+        />
+        <Stat
+          label="Cave à vin · fixe"
+          value={`${formatEnergy(estimate.fixedKwhPerDay)}/j`}
+          sub={`≈ ${formatWatts(estimate.fixedW)} en continu · ouvrir la fiche 3D`}
+          tone="text-slate-300"
+          onClick={() => selectDevice('cave-a-vin')}
         />
         <Stat label={`Pic · ${period.label}`} value={points.length ? formatWatts(peak) : '—'} sub="puissance maximale relevée" />
       </div>
