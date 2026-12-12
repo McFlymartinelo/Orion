@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   MonitorPlay,
@@ -42,7 +41,6 @@ function QuickKey({ label, onClick, disabled = false, accent = false, children }
  */
 export default function RoomTvCard({ device }) {
   const tv = useOrionStore((s) => s.tv);
-  const devices = useOrionStore((s) => s.devices);
   const syncTvStatus = useOrionStore((s) => s.syncTvStatus);
   const toggleTvPower = useOrionStore((s) => s.toggleTvPower);
   const sendTvKey = useOrionStore((s) => s.sendTvKey);
@@ -70,15 +68,6 @@ export default function RoomTvCard({ device }) {
   const ambilightOn = tv.ambilight?.power === 'On';
   const source = activityLabel(tv.activity);
   const status = tvPowerLabel(tv);
-
-  // Ne lie pas la prise à la TV : la prise « Ensemble TV » alimente aussi la
-  // cave à vin. On se contente d'avertir si elle est coupée.
-  const tvPlug =
-    devices['tplink-tv'] ??
-    Object.values(devices).find(
-      (item) => item.type === 'tplink' && /ensemble tv|cave à vin/i.test(item.name)
-    );
-  const plugCut = Boolean(tvPlug && tvPlug.on === false);
 
   return (
     <article
@@ -280,13 +269,6 @@ export default function RoomTvCard({ device }) {
             </div>
           </div>
         </div>
-      )}
-
-      {plugCut && (
-        <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-4 text-[#f5d19b]">
-          <AlertTriangle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
-          Prise du meuble TV coupée : la TV ne peut pas s’allumer
-        </p>
       )}
 
       <TvPairingModal open={pairingOpen} onClose={() => setPairingOpen(false)} />

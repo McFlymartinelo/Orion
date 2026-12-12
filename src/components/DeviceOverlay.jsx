@@ -1,14 +1,18 @@
 import { ArrowLeft } from 'lucide-react';
 import useOrionStore from '../store/useOrionStore';
 import { DEVICE_TYPES } from '../data/mockData';
+import { deviceProfile } from '../data/deviceProfiles';
 import ClimateControlWidget from './ClimateControlWidget';
 import PlugControlWidget from './PlugControlWidget';
 import LightControlWidget from './LightControlWidget';
 import AssistantWidget from './AssistantWidget';
 import TvControlWidget from './TvControlWidget';
+import WineCellarWidget from './WineCellarWidget';
+import DeviceHero from './DeviceHero';
 
 function DeviceOverlayHeader({ device, onBack }) {
   const roomName = useOrionStore((s) => s.rooms.find((r) => r.id === device.room)?.name);
+  const profile = deviceProfile(device);
   return (
     <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
       <button
@@ -21,7 +25,9 @@ function DeviceOverlayHeader({ device, onBack }) {
         <span className="text-sm font-medium">Retour</span>
       </button>
       <div className="min-w-0">
-        <p className="text-[11px] text-muted-2">{roomName || 'Orion'}</p>
+        <p className="truncate text-[11px] text-muted-2">
+          {roomName || 'Orion'} · {profile.model}
+        </p>
         <h2 className="truncate text-base font-semibold text-text">{device.name}</h2>
       </div>
     </div>
@@ -43,6 +49,8 @@ function deviceWidget(device) {
       return <AssistantWidget deviceId={device.id} />;
     case DEVICE_TYPES.TV:
       return <TvControlWidget deviceId={device.id} />;
+    case DEVICE_TYPES.WINE_CELLAR:
+      return <WineCellarWidget device={device} />;
     default:
       return (
         <div className="rounded-card border border-border bg-surface p-5 text-sm text-muted">
@@ -76,7 +84,12 @@ export default function DeviceOverlay() {
       }`}
     >
       <DeviceOverlayHeader device={device} onBack={clearSelection} />
-      <div className="orion-scroll min-h-0 flex-1 overflow-y-auto p-3">{deviceWidget(device)}</div>
+      <div className="orion-scroll min-h-0 flex-1 overflow-y-auto p-3">
+        <div className="flex flex-col gap-3">
+          <DeviceHero device={device} />
+          {deviceWidget(device)}
+        </div>
+      </div>
     </div>
   );
 }

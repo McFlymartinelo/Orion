@@ -92,6 +92,10 @@ export default function RenduHotspots() {
       return;
     }
     event.preventDefault();
+    if (RENDU_GROUPES[groupe].ouvreFiche) {
+      openDetail(groupe, useOrionStore.getState().devices);
+      return;
+    }
     toggleGroup(groupe);
     showTip(groupe);
   };
@@ -110,6 +114,7 @@ export default function RenduHotspots() {
         const { on, brightness, color } = groupInfo(devices, groupe);
         const libelle = groupeData.libelle;
         const isTv = groupeData.appareils.some((id) => devices[id]?.tvId);
+        const ouvreFiche = Boolean(groupeData.ouvreFiche);
         const tipVisible = tip === groupe;
 
         return (
@@ -128,7 +133,7 @@ export default function RenduHotspots() {
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
-                  if (event.shiftKey) openDetail(groupe, devices);
+                  if (event.shiftKey || ouvreFiche) openDetail(groupe, devices);
                   else {
                     toggleGroup(groupe);
                     showTip(groupe);
@@ -136,17 +141,21 @@ export default function RenduHotspots() {
                 }
               }}
               aria-label={
-                isTv
-                  ? `${libelle}, ${on ? 'allumée' : 'éteinte'}. Toucher pour ${on ? 'mettre en veille' : 'allumer'}, appui long pour ouvrir la télécommande.`
-                  : `${libelle}, ${on ? `allumée à ${Math.round(brightness)}\u00A0%` : 'éteinte'}. Toucher pour ${on ? 'éteindre' : 'allumer'}, appui long pour régler.`
+                ouvreFiche
+                  ? `${libelle}. Ouvrir la fiche 3D.`
+                  : isTv
+                    ? `${libelle}, ${on ? 'allumée' : 'éteinte'}. Toucher pour ${on ? 'mettre en veille' : 'allumer'}, appui long pour ouvrir la télécommande.`
+                    : `${libelle}, ${on ? `allumée à ${Math.round(brightness)}\u00A0%` : 'éteinte'}. Toucher pour ${on ? 'éteindre' : 'allumer'}, appui long pour régler.`
               }
-              aria-pressed={on}
+              aria-pressed={ouvreFiche ? undefined : on}
               title={
-                isTv
-                  ? `${libelle} · ${on ? 'allumée' : 'éteinte'}`
-                  : on
-                    ? `${libelle} · ${Math.round(brightness)}\u00A0%`
-                    : `${libelle} · éteint`
+                ouvreFiche
+                  ? `${libelle} · ouvrir la fiche`
+                  : isTv
+                    ? `${libelle} · ${on ? 'allumée' : 'éteinte'}`
+                    : on
+                      ? `${libelle} · ${Math.round(brightness)}\u00A0%`
+                      : `${libelle} · éteint`
               }
               className="group flex h-11 w-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80"
             >

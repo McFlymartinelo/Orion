@@ -32,14 +32,25 @@ export const RENDU_GROUPES = {
     appareils: ['tv'],
     hotspot: { x: 72.4, y: 25.4 },
     sansCalque: true,
+    // Un appareil (par opposition à une lampe) ouvre sa fiche 3D au toucher.
+    ouvreFiche: true,
   },
   hueplay_tv: {
     libelle: 'Hue Play TV',
     appareils: ['hueplay-tv-gauche', 'hueplay-tv-droite'],
-    hotspot: { x: 73.6, y: 29.6 },
+    // Descendu sous la pastille TV : les deux zones tactiles se chevauchaient.
+    hotspot: { x: 73.6, y: 31.4 },
   },
   bande_sejour: { libelle: 'Ruban salon', appareils: ['yeelight-sejour'], hotspot: { x: 61.2, y: 36.3 } },
-  cave: { libelle: 'Cave à vin', appareils: [], hotspot: { x: 87.2, y: 41.2 } },
+  cave: {
+    libelle: 'Cave à vin',
+    appareils: ['cave-a-vin'],
+    hotspot: { x: 87.2, y: 41.2 },
+    // Toucher la cave ouvre sa fiche (modèle 3D + suivi conso), sans la couper.
+    ouvreFiche: true,
+    // Petit volume lumineux local : il ne doit pas teinter toute l'ambiance.
+    sansAmbiance: true,
+  },
   lampes_bureau: {
     libelle: 'Lampes de bureau',
     appareils: ['hueplay-bureau-gauche', 'hueplay-bureau-droite'],

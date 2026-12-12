@@ -138,7 +138,7 @@ function PlanPane({
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex items-center">
           <p className="flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-surface/90 px-3 text-[10px] leading-4 text-muted shadow-lg backdrop-blur-md sm:text-[11px]">
             <Info size={12} className="shrink-0 text-accent-hover" aria-hidden="true" />
-            Touchez une lampe pour l’allumer · appui long pour la régler
+            Lampe : toucher = on/off · TV et cave : fiche 3D
           </p>
         </div>
       )}

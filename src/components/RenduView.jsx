@@ -75,9 +75,15 @@ const GROUPES_CALQUES = RENDU_GROUPES_ACTIFS.filter(
   (groupe) => !RENDU_GROUPES[groupe].sansCalque
 );
 
+// Certains calques (cave à vin) n'éclairent qu'un volume local : ils ne
+// participent pas à la teinte d'ambiance générale de l'appartement.
+const GROUPES_AMBIANCE = GROUPES_CALQUES.filter(
+  (groupe) => !RENDU_GROUPES[groupe].sansAmbiance
+);
+
 /** Teinte d'ambiance : moyenne de toutes les lumières allumées du rendu. */
 function couleurAmbiance(devices) {
-  const ids = GROUPES_CALQUES.flatMap((groupe) => RENDU_GROUPES[groupe].appareils);
+  const ids = GROUPES_AMBIANCE.flatMap((groupe) => RENDU_GROUPES[groupe].appareils);
   return moyenneCouleurs(itemsAllumes(devices, ids)) ?? COULEUR_DEFAUT;
 }
 
@@ -122,7 +128,7 @@ export default function RenduView({
   const soir = choix === 'soir' || (choix === 'auto' && estSoir(maintenant));
   const luminositeAmbiance = Math.max(
     0,
-    ...GROUPES_CALQUES.map((g) => luminositeGroupe(devices, g))
+    ...GROUPES_AMBIANCE.map((g) => luminositeGroupe(devices, g))
   );
   const couleurAmbiante = couleurAmbiance(devices);
 
@@ -208,15 +214,28 @@ export default function RenduView({
             if (!p) return null;
             const allume = luminositeGroupe(devices, groupe) > 0;
             const couleur = couleurGroupe(devices, groupe);
-            const libelle = RENDU_GROUPES[groupe].libelle;
+            const groupeData = RENDU_GROUPES[groupe];
+            const libelle = groupeData.libelle;
+            const ouvreFiche = Boolean(groupeData.ouvreFiche);
             return (
               <button
                 key={groupe}
                 type="button"
-                onClick={() => basculer(groupe)}
-                aria-label={`${allume ? 'Éteindre' : 'Allumer'} : ${libelle}`}
-                aria-pressed={allume}
-                title={libelle}
+                onClick={() => {
+                  if (ouvreFiche) {
+                    const cible = groupeData.appareils[0];
+                    if (cible) useOrionStore.getState().selectDevice(cible);
+                  } else {
+                    basculer(groupe);
+                  }
+                }}
+                aria-label={
+                  ouvreFiche
+                    ? `Ouvrir la fiche : ${libelle}`
+                    : `${allume ? 'Éteindre' : 'Allumer'} : ${libelle}`
+                }
+                aria-pressed={ouvreFiche ? undefined : allume}
+                title={ouvreFiche ? `Ouvrir la fiche · ${libelle}` : libelle}
                 className={`absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border transition ${
                   allume ? '' : 'border-white/60 bg-black/40 hover:bg-white/30'
                 }`}

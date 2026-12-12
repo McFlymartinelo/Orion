@@ -219,6 +219,12 @@ canvas {
   touch-action: none;
 }
 
+/* Showcase appareil : un glissement vertical doit continuer à faire défiler
+   la fiche (le canvas ne capture que les gestes horizontaux/rotatifs). */
+.orion-device-stage canvas {
+  touch-action: pan-y;
+}
+
 @keyframes orion-scan {
   0% {
     transform: translateX(-100%);

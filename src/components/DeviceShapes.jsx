@@ -92,6 +92,48 @@ export function HuePlayDot({ device, selected }) {
   );
 }
 
+/** Cave à vin : meuble vitré, bouteilles et liseré lumineux. */
+export function WineCellarBadge({ device, selected }) {
+  const on = Boolean(device.on);
+  const baseColor = device.color || '#fbbf24';
+  return (
+    <g style={glowStyle(on, on ? baseColor : null, 0.9)}>
+      <SelectionRing selected={selected} r={22} />
+      <HitArea r={30} />
+      <rect
+        x={-12}
+        y={-15}
+        width={24}
+        height={30}
+        rx={3}
+        fill={on ? '#1d160c' : '#2b2f3a'}
+        stroke={on ? baseColor : OFF_STROKE}
+        strokeWidth={1.3}
+      />
+      <rect
+        x={-8.5}
+        y={-10.5}
+        width={17}
+        height={22}
+        rx={1.5}
+        fill={on ? '#3a250d' : '#1b1e26'}
+        stroke="rgba(255,255,255,0.18)"
+        strokeWidth={0.8}
+      />
+      {[-4.4, 0, 4.4].map((x) => (
+        <g key={x} fill={on ? '#fbbf24' : '#4b5563'} opacity={on ? 0.85 : 0.6}>
+          <rect x={x - 1.6} y={-7} width={3.2} height={12} rx={1.1} />
+          <rect x={x - 0.55} y={-10} width={1.1} height={3.2} rx={0.5} />
+        </g>
+      ))}
+      <rect x={-6} y={11.5} width={12} height={1.8} rx={0.9} fill={on ? baseColor : OFF_STROKE} />
+      <text textAnchor="middle" dominantBaseline="central" fontSize="9" y={19}>
+        🍷
+      </text>
+    </g>
+  );
+}
+
 export function TplinkTriangle({ device, selected }) {
   const baseColor = device.color || '#f59e0b';
   const color = device.on ? baseColor : OFF_FILL;
@@ -434,6 +476,9 @@ export function DeviceIcon({ device, selected }) {
       break;
     case DEVICE_TYPES.TV:
       icon = <TvScreen device={shaped} selected={selected} />;
+      break;
+    case DEVICE_TYPES.WINE_CELLAR:
+      icon = <WineCellarBadge device={shaped} selected={selected} />;
       break;
     default:
       return null;
