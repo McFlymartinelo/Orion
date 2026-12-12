@@ -54,6 +54,7 @@ export function createDevicesSlice(set, get, sync) {
       sync.syncClimate(device, { on });
       sync.syncKasa(device, { on });
       sync.syncMatter(device, { on });
+      sync.syncZigbee(device, { on });
       sync.syncYeelight(device, { on });
       sync.syncAlexa(device, { on });
       // Clim et prise Kasa restent indépendants (pas de syncPowerPlug).

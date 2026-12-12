@@ -9,6 +9,7 @@ import { createPlugsSlice } from './slices/plugsSlice';
 import { createScenesSlice } from './slices/scenesSlice';
 import { createSensorsSlice } from './slices/sensorsSlice';
 import { createTvSlice } from './slices/tvSlice';
+import { createZigbeeSlice } from './slices/zigbeeSlice';
 
 /**
  * Store principal d'Orion.
@@ -29,6 +30,7 @@ const useOrionStore = create((set, get) => {
     ...createLightsSlice(set, get, sync),
     ...createPlugsSlice(set, get),
     ...createClimateSlice(set, get, sync),
+    ...createZigbeeSlice(set, get),
     ...createAlexaSlice(set, get, sync),
     ...createTvSlice(set, get),
   };

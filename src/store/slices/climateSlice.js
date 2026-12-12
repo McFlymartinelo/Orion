@@ -93,6 +93,7 @@ export function createClimateSlice(set, get, sync) {
       }));
       // Après le set : la synchronisation Midea pose `controlling` dans le store.
       sync.syncClimate(get().devices[id], patch);
+      sync.syncZigbee(get().devices[id], patch);
     },
 
     // --- Climatisation (thermostat / Tuya) ---

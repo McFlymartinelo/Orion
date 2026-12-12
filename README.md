@@ -534,6 +534,67 @@ et saisir le code (valable 15 min).
   `ElectricalPowerMeasurement` / `ElectricalEnergyMeasurement` (vérifier via
   `/api/matter/nodes` : `watts` / `energyKwh` non nuls).
 
+## Connexion aux têtes thermostatiques (Zigbee / Zigbee2MQTT)
+
+Les têtes SONOFF `TRVZB` sont **Zigbee 3.0** : elles ne parlent pas Matter.
+Orion ne les voit pas directement — Zigbee2MQTT fait le pont radio et publie
+l'état sur MQTT, Orion s'y abonne.
+
+> Prérequis : un **dongle Zigbee** (ZBDongle-E, ~25 €) sur la box maison, plus
+> Mosquitto et Zigbee2MQTT. Voir [`deploy/home-box/README.md`](deploy/home-box/README.md)
+> §4bis. Sans dongle, les têtes ne peuvent être contrôlées que par un hub
+> propriétaire (ZBBridge, iHost, Echo avec radio Zigbee) — et Orion serait alors
+> aveugle : pas de consigne, pas de piles, pas de planning.
+
+### 1. Mapper les têtes
+
+```dotenv
+# .env
+MQTT_URL=mqtt://100.x.y.z:1883          # broker de la box, via Tailscale
+ZIGBEE_DEVICES=trv-chambre1:trv_chambre1,trv-chambre2:trv_chambre2
+```
+
+`trv_chambre1` est le « friendly name » de l'appareil dans Zigbee2MQTT (topic
+`zigbee2mqtt/trv_chambre1`). Puis `zigbeeId: true` sur l'équipement dans
+`src/data/mockData.js`.
+
+### 2. Ce qui est pilotable
+
+| Commande | Effet |
+|---|---|
+| `{ "on": true }` | `system_mode: heat` (le programme embarqué reprend la main) |
+| `{ "targetTemp": 20.5 }` | consigne, pas de 0,5 °C, bornée 4–35 °C |
+| `{ "mode": "off" }` | hors gel / arrêt |
+| `{ "childLock": true }` | verrouillage des boutons |
+| `{ "openWindow": false }` | désactive la détection de fenêtre locale |
+
+Tout passe par `PUT /api/zigbee/devices/<id>` ; l'état revient normalisé
+(`targetTemp`, `currentTemp`, `battery`, `valveOpening`, `runningState`).
+
+### 3. Corriger le biais du radiateur
+
+La sonde d'une tête est collée au radiateur : elle lit souvent 1 à 3 °C de trop.
+On pousse donc la température d'une sonde de pièce dans la valve :
+
+```bash
+curl -X PUT http://127.0.0.1:4000/api/zigbee/devices/trv-chambre1/external-temperature \
+  -H "Content-Type: application/json" -d '{"temperature": 19.5}'
+```
+
+La valve bascule sur `remote_temperature` et régule sur cette valeur. La
+température Netatmo intérieure peut servir de source, mais **le push doit être
+répété** (toutes les 30 min) : certains firmwares rebasculent sur la sonde
+interne, et Zigbee2MQTT ne fait pas la synchronisation à ta place.
+
+### Limites connues
+
+- 3× AA par tête, ~1 saison (alcalines, NiMH déconseillées).
+- Le firmware **1.4.4+** ajoute la régulation PID (`smart_temperature_control`) ;
+  en dessous, la valve est en tout-ou-rien et dépasse la consigne.
+- Moteur audible en phase de réglage — à éviter juste à côté d'un lit.
+- Portée Zigbee : une prise Zigbee sur secteur (~10 €) sert de répéteur si la
+  box est loin des chambres.
+
 ## Connexion à la TV Philips (jointSPACE local)
 
 La TV (`65OLED760/12` ou modèle Philips compatible jointSPACE) est pilotée en
@@ -631,6 +692,7 @@ server/
   tuyaClient.js                   Tuya Cloud OpenAPI (HMAC) — clim DrPrepare (secours)
   kasaClient.js                   TP-Link Kasa local (prises)
   matterClient.js                 Contrôleur Matter (serveur Matter, WS JSON-RPC)
+  zigbeeClient.js                 Têtes thermostatiques Zigbee (Zigbee2MQTT via MQTT)
   philipsTvClient.js              TV Philips locale (jointSPACE v6, digest + PIN, WoL)
   philips-tv-auth.js              Appairage one-shot TV (npm run tv:auth)
 
@@ -647,6 +709,7 @@ src/
     tuyaApi.js                   Client clim Tuya (/api/tuya)
     kasaApi.js                   Client prises Kasa (/api/kasa)
     matterApi.js                 Client appareils Matter (/api/matter)
+    zigbeeApi.js                 Client têtes Zigbee (/api/zigbee)
     tvApi.js                     Client TV Philips (/api/tv)
   store/
     useOrionStore.js             Store Zustand : équipements, Netatmo, Tuya, Kasa, TV, actions

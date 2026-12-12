@@ -102,6 +102,12 @@ const SERVICE_DEFINITIONS = [
     connected: (state) => Boolean(state.matter?.connected),
   },
   {
+    id: 'zigbee',
+    label: 'Zigbee',
+    configured: (devices) => devices.some((d) => Boolean(d.zigbeeId)),
+    connected: (state) => Boolean(state.zigbee?.connected),
+  },
+  {
     id: 'tuya',
     label: 'Tuya · Clim',
     configured: (devices) => devices.some((d) => Boolean(d.tuyaId)),

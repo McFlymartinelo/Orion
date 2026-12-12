@@ -51,6 +51,7 @@ export function createScenesSlice(set, get, sync) {
         sync.syncClimate(device, patch);
         sync.syncKasa(device, patch);
         sync.syncMatter(device, patch);
+        sync.syncZigbee(device, patch);
         sync.syncYeelight(device, patch);
         sync.syncTv(device, patch);
       }

@@ -65,6 +65,15 @@ import {
   MatterUnavailableError,
 } from './matterClient.js';
 import {
+  getAllZigbeeStatuses,
+  getZigbeeDeviceStatus,
+  getZigbeeStatus,
+  setZigbeeState,
+  setZigbeeExternalTemperature,
+  isZigbeeConfigured,
+  ZigbeeUnavailableError,
+} from './zigbeeClient.js';
+import {
   addSample as addEnergySample,
   getSamples as getEnergySamples,
   getMeta as getEnergyMeta,
@@ -899,6 +908,82 @@ app.delete('/api/matter/devices/:id', async (req, res) => {
   }
 });
 
+// ── Zigbee (têtes thermostatiques via Zigbee2MQTT) ───────────────────────────
+
+/** GET /api/zigbee/status - configuration MQTT + état du pont Zigbee2MQTT. */
+app.get('/api/zigbee/status', (_req, res) => {
+  res.json(getZigbeeStatus());
+});
+
+/** GET /api/zigbee/devices - statut de toutes les têtes listées dans ZIGBEE_DEVICES. */
+app.get('/api/zigbee/devices', async (_req, res) => {
+  try {
+    if (!isZigbeeConfigured()) {
+      return res.status(503).json({
+        error: 'ZIGBEE_DEVICES manquant dans .env (ex. trv-chambre1:trv_chambre1)',
+      });
+    }
+    res.json(await getAllZigbeeStatuses());
+  } catch (err) {
+    const code = err instanceof ZigbeeUnavailableError ? 503 : 502;
+    console.error('[zigbee]', err.message);
+    res.status(code).json({ error: err.message });
+  }
+});
+
+/** GET /api/zigbee/devices/:id - statut d'une tête (id Orion). */
+app.get('/api/zigbee/devices/:id', async (req, res) => {
+  try {
+    res.json(await getZigbeeDeviceStatus(req.params.id));
+  } catch (err) {
+    const code = err instanceof ZigbeeUnavailableError ? 503 : 502;
+    console.error('[zigbee]', err.message);
+    res.status(code).json({ error: err.message });
+  }
+});
+
+/**
+ * PUT /api/zigbee/devices/:id - Body :
+ * { on?, mode?, targetTemp?, childLock?, openWindow?, externalTemp?, temperatureSource? }
+ */
+app.put('/api/zigbee/devices/:id', async (req, res) => {
+  const body = req.body ?? {};
+  if (!Object.keys(body).length) {
+    return res.status(400).json({
+      error: 'Body attendu : { on } | { targetTemp } | { mode } | { childLock } …',
+    });
+  }
+  try {
+    res.json(await setZigbeeState(req.params.id, body));
+  } catch (err) {
+    const code = err instanceof ZigbeeUnavailableError ? 503 : 502;
+    console.error('[zigbee]', err.message);
+    res.status(code).json({ error: err.message });
+  }
+});
+
+/**
+ * PUT /api/zigbee/devices/:id/external-temperature - Body : { temperature, setSource? }.
+ * Pousse la température d'un capteur de pièce (Netatmo…) dans la valve.
+ */
+app.put('/api/zigbee/devices/:id/external-temperature', async (req, res) => {
+  const temperature = Number(req.body?.temperature);
+  if (!Number.isFinite(temperature)) {
+    return res.status(400).json({ error: 'Body attendu : { temperature: 19.5 }' });
+  }
+  try {
+    res.json(
+      await setZigbeeExternalTemperature(req.params.id, temperature, {
+        setSource: req.body?.setSource !== false,
+      })
+    );
+  } catch (err) {
+    const code = err instanceof ZigbeeUnavailableError ? 503 : 502;
+    console.error('[zigbee]', err.message);
+    res.status(code).json({ error: err.message });
+  }
+});
+
 // ── Santé ────────────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
@@ -953,6 +1038,11 @@ app.listen(PORT, '0.0.0.0', () => {
   if (!isMatterConfigured()) {
     console.warn(
       '[matter] MATTER_DEVICES manquant — appareils Matter simulés (ex. matter-prise:12, lance `npm run matter:server`)'
+    );
+  }
+  if (!isZigbeeConfigured()) {
+    console.warn(
+      '[zigbee] ZIGBEE_DEVICES manquant — têtes thermostatiques simulées (ex. trv-chambre1:trv_chambre1, MQTT_URL vers Zigbee2MQTT)'
     );
   }
   if (!isAlexaConfigured()) {

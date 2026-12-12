@@ -29,6 +29,7 @@
     "express": "^5.2.1",
     "lucide-react": "^1.29.0",
     "midea-local": "0.1.2",
+    "mqtt": "^5.17.0",
     "postprocessing": "^6.39.5",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

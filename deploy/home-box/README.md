@@ -109,6 +109,38 @@ Sans Bluetooth sur la box : appaire depuis un téléphone (Apple Home / Google
 Home) qui ouvre un « pairing mode », et utilise le code à 11 chiffres dans
 `POST /api/matter/commission` **sans** `ssid` (commissioning IP).
 
+## 4bis. Zigbee (têtes thermostatiques) — optionnel
+
+Même box, un dongle en plus. Les têtes `TRVZB` ne parlent pas Matter : elles
+passent par **Zigbee2MQTT**, qui publie leur état sur MQTT.
+
+```bash
+# 1. dongle branché (ZBDongle-E recommandé), chemin stable :
+ls -l /dev/serial/by-id/
+# 2. dans deploy/home-box/.env : ZIGBEE_SERIAL_PORT=/dev/serial/by-id/usb-…
+# 3. démarrer le profil zigbee
+docker compose --profile zigbee up -d
+docker compose logs -f zigbee2mqtt
+```
+
+- Interface d'appairage : `http://<ip-tailscale-box>:8080` (tailnet uniquement).
+- Appaire la tête (molette à fond + bouton), puis **renomme-la** : le nom
+  « friendly name » doit correspondre à `ZIGBEE_DEVICES`.
+- Le broker n'écoute que sur l'IP Tailscale (port publié dans `compose.yaml`).
+
+Côté Orion (OCI) :
+
+```dotenv
+MQTT_URL=mqtt://100.x.y.z:1883
+ZIGBEE_DEVICES=trv-chambre1:trv_chambre1,trv-chambre2:trv_chambre2
+```
+
+> Le dossier `zigbee2mqtt-data/` contient la **clé réseau Zigbee**. Sans lui,
+> toutes les têtes sont à ré-appairer. À sauvegarder comme `data/` pour Matter.
+
+> Un dongle sur un NAS n'est pas toujours possible (passthrough USB limité) :
+> c'est le point qui pousse le plus vers une Raspberry Pi.
+
 ## 5. Côté Orion (OCI)
 
 Dans le `.env` d'Orion sur OCI :

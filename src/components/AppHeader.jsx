@@ -218,6 +218,7 @@ export default function AppHeader() {
       store.syncHueStatus,
       store.syncKasaStatus,
       store.syncMatterStatus,
+      store.syncZigbeeStatus,
       store.syncMideaStatus,
       store.syncTuyaStatus,
       store.syncYeelightStatus,
