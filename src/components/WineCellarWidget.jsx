@@ -1,12 +1,21 @@
-import { Euro, Info, Snowflake, Zap } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Euro, Info, Snowflake, Wine, Zap } from 'lucide-react';
 import useOrionStore from '../store/useOrionStore';
 import useLayoutStore from '../store/useLayoutStore';
 import { deviceProfile } from '../data/deviceProfiles';
 import { deviceEnergy } from '../utils/deviceEnergy';
 import { formatCost, formatEnergy, formatWatts } from '../data/energy';
+import { fetchVinoraSummary, VinoraUnavailableError } from '../services/vinoraApi';
+
+const VINORA_REFRESH_MS = 60_000;
+
+function plural(count, singular, pluralForm) {
+  return count > 1 ? pluralForm : singular;
+}
 
 /**
- * Fiche de la cave à vin : suivi énergétique d'une charge fixe, sans actionneur.
+ * Fiche de la cave à vin : nombre de bouteilles (Vinora) et suivi énergétique
+ * d'une charge fixe, sans actionneur.
  * La consommation est déjà comptée dans les totaux de la page Énergie.
  */
 export default function WineCellarWidget({ device }) {
@@ -18,6 +27,35 @@ export default function WineCellarWidget({ device }) {
   const temp = device.tempC ?? profile.tempC;
   const annual = energy?.dailyKwh != null ? energy.dailyKwh * 365 : null;
 
+  const [cellar, setCellar] = useState(null);
+  const [cellarError, setCellarError] = useState(null);
+  const [cellarLoading, setCellarLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const summary = await fetchVinoraSummary();
+        if (cancelled) return;
+        setCellar(summary);
+        setCellarError(null);
+      } catch (err) {
+        if (cancelled) return;
+        setCellarError(
+          err instanceof VinoraUnavailableError ? err.message : 'Vinora indisponible'
+        );
+      } finally {
+        if (!cancelled) setCellarLoading(false);
+      }
+    };
+    void load();
+    const timer = setInterval(load, VINORA_REFRESH_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
+
   const openEnergy = () => {
     clearSelection();
     setPage('energy');
@@ -25,6 +63,34 @@ export default function WineCellarWidget({ device }) {
 
   return (
     <div className="orion-fade-in space-y-2.5">
+      <div
+        className="flex items-center gap-2.5 rounded-card border border-border bg-surface px-3 py-2"
+        aria-live="polite"
+        aria-busy={cellarLoading}
+      >
+        <span
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-field bg-[#f5d19b18] text-[#f5d19b]"
+          aria-hidden="true"
+        >
+          <Wine size={15} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-2">
+            Bouteilles en cave
+          </p>
+          <p className="truncate text-[11px] leading-4 text-muted" title={cellarError ?? undefined}>
+            {cellar
+              ? `${cellar.referenceCount} ${plural(cellar.referenceCount, 'référence', 'références')}${cellar.stale ? ' · dernière valeur connue' : ''}`
+              : cellarError
+                ? 'Vinora indisponible'
+                : 'Chargement de Vinora…'}
+          </p>
+        </div>
+        <p className="shrink-0 text-[22px] font-semibold leading-none tabular-nums text-[#f5d19b]">
+          {cellar ? cellar.bottlesCount : cellarLoading ? '…' : '—'}
+        </p>
+      </div>
+
       <div className="rounded-card border border-border bg-surface p-4">
         <div className="flex items-start justify-between gap-3">
           <div>

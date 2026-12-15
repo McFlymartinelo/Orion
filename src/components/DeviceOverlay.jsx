@@ -60,6 +60,14 @@ function deviceWidget(device) {
   }
 }
 
+// Équipements dont la fiche est une feuille latérale : 560 px collée à droite
+// sur tablette/PC, feuille montante sur téléphone.
+const SIDE_SHEET_TYPES = new Set([
+  DEVICE_TYPES.TV,
+  DEVICE_TYPES.WINE_CELLAR,
+  DEVICE_TYPES.CLIM_MOBILE,
+]);
+
 /**
  * Détail d'un équipement : panneau plein hauteur sur la moitié droite du tableau de bord
  * (positionné par rapport au conteneur `relative` du Dashboard, donc dans le cadre tablette).
@@ -70,17 +78,16 @@ export default function DeviceOverlay() {
   const clearSelection = useOrionStore((s) => s.clearSelection);
   if (!device) return null;
 
-  // La télécommande TV est une feuille latérale sur tablette/PC et une feuille
-  // qui monte du bas sur téléphone (les autres équipements gardent le panneau
-  // plein écran existant).
-  const isTv = device.type === DEVICE_TYPES.TV;
+  // TV, Cave à vin et Clim utilisent la même feuille latérale ; les autres
+  // équipements gardent le panneau plein écran existant.
+  const isSideSheet = SIDE_SHEET_TYPES.has(device.type);
 
   return (
     <div
-      className={`orion-slide-in absolute right-0 z-40 flex w-full flex-col border-l border-white/10 bg-[var(--orion-overlay)] ${
-        isTv
-          ? 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:z-50 max-lg:max-h-[92dvh] max-lg:rounded-t-panel max-lg:border-t max-lg:border-l-0 lg:inset-y-0 lg:w-[560px]'
-          : 'inset-y-0 max-lg:fixed max-lg:z-50 lg:w-1/2'
+      className={`orion-slide-in absolute right-0 z-40 flex w-full flex-col overflow-hidden bg-[var(--orion-overlay)] ${
+        isSideSheet
+          ? 'border-l border-white/10 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:z-50 max-lg:max-h-[92dvh] max-lg:rounded-t-panel max-lg:border-t max-lg:border-l-0 lg:inset-y-0 lg:w-[560px]'
+          : 'inset-y-0 border-l border-white/10 max-lg:fixed max-lg:z-50 lg:w-1/2'
       }`}
     >
       <DeviceOverlayHeader device={device} onBack={clearSelection} />

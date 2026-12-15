@@ -26,6 +26,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY server ./server
+# Le programmateur serveur lit le catalogue d'équipements et les scènes.
+COPY --from=builder /app/src/data/mockData.js ./src/data/mockData.js
 COPY --from=builder /app/dist ./dist
 
 EXPOSE 4000

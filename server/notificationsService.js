@@ -1,4 +1,5 @@
 import { getCachedIndoorOutdoorTemperatures } from './netatmoClient.js';
+import { getSamples as getEnergySamples } from './energyHistory.js';
 
 const CO2_WARNING_PPM = 1000;
 const CO2_CRITICAL_PPM = 1400;
@@ -94,6 +95,26 @@ export async function getOrionNotifications() {
       severity: 'info',
       title: 'Température intérieure élevée',
       message: `${climate.indoorTemp} °C à l'intérieur.`,
+      at,
+    });
+  }
+
+  // Surconsommation : dernier relevé de puissance mesurée (prises Kasa / Matter)
+  // au-dessus du seuil configurable (2500 W par défaut).
+  const powerThreshold = Number(process.env.NOTIFY_POWER_WARN_W) || 2500;
+  const recentSamples = getEnergySamples(Date.now() - 10 * 60 * 1000);
+  const latestSample = recentSamples[recentSamples.length - 1];
+  if (
+    latestSample &&
+    Date.now() - latestSample[0] <= 10 * 60 * 1000 &&
+    latestSample[1] >= powerThreshold
+  ) {
+    items.push({
+      id: `overconsumption-${Math.round(latestSample[1] / 100) * 100}`,
+      type: 'energy',
+      severity: 'warning',
+      title: 'Surconsommation détectée',
+      message: `${Math.round(latestSample[1])} W mesurés (seuil ${powerThreshold} W).`,
       at,
     });
   }

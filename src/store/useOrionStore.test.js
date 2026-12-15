@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import useOrionStore from './useOrionStore';
 import useActivityStore from './useActivityStore';
+import useToastStore from './useToastStore';
 
 // État de référence capturé au chargement : les actions créent de nouveaux
 // objets, donc cette copie reste intacte entre les tests.
@@ -9,6 +10,7 @@ const initialState = useOrionStore.getState();
 beforeEach(() => {
   useOrionStore.setState(initialState, true);
   useActivityStore.setState({ entries: [] });
+  for (const toast of useToastStore.getState().toasts) useToastStore.getState().dismiss(toast.id);
 });
 
 describe('applyScene', () => {
@@ -41,6 +43,23 @@ describe('applyScene', () => {
     const state = useOrionStore.getState();
     expect(state.activeScene).toBeNull();
     expect(state.devices['hue-salon-1'].on).toBe(false);
+  });
+
+  it('propose un toast « Annuler » qui restaure l’état précédent', () => {
+    const before = useOrionStore.getState().devices;
+    useOrionStore.getState().applyScene('salon-sam');
+
+    const toast = useToastStore.getState().toasts.at(-1);
+    expect(toast.message).toBe('Scène « Salon + SAM » appliquée');
+    expect(toast.actionLabel).toBe('Annuler');
+
+    useToastStore.getState().act(toast.id);
+
+    const state = useOrionStore.getState();
+    expect(state.devices['hue-salon-1']).toBe(before['hue-salon-1']);
+    expect(state.devices['hue-salon-1'].on).toBe(false);
+    expect(state.activeScene).toBeNull();
+    expect(useToastStore.getState().toasts).toHaveLength(0);
   });
 });
 

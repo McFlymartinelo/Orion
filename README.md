@@ -118,6 +118,86 @@ appareils LAN et Caddy/Tailscale Serve pour l’accès sécurisé, voir
 Pour la découverte LAN (Hue / Kasa / Yeelight), si le mode bridge ne suffit pas,
 décommentez `network_mode: host` dans `compose.yaml` (Linux uniquement).
 
+## Temps réel, programmations serveur, alertes et sauvegarde
+
+### Temps réel (SSE) et repli polling
+
+Le serveur expose un flux **Server-Sent Events** sur `GET /api/events`. Après
+chaque mutation réussie (`PUT`/`POST`/`DELETE /api/*`), il diffuse un événement
+`state` avec la ressource concernée (`hue`, `kasa`, `midea`, `matter`…) ; le
+frontend resynchronise aussitôt la seule intégration concernée. Un événement
+`state` avec `resource: "all"` (après une programmation serveur) recharge tout.
+
+Quand le flux est connecté, les boucles `usePolling` ralentissent fortement
+(×6) et ne servent plus que de filet de sécurité ; si le flux tombe, le polling
+reprend sa cadence normale et `EventSource` se reconnecte automatiquement. Le
+popover **Réseau** indique « Temps réel actif » ou « Mode polling ».
+
+### Programmations exécutées côté serveur
+
+Les programmations de `useScheduleStore` (scènes, lumières, prises, TV, clim…)
+sont synchronisées vers `GET/PUT /api/schedules` et exécutées par le serveur
+toutes les 20 s, **même tablette éteinte ou navigateur fermé**. Elles sont
+persistées dans `ORION_DATA_DIR/.schedules.json` (volume Docker `orion-data`).
+
+- Si le serveur est joignable, il devient la source de vérité : le
+  programmateur local (`useScheduler`) se met en veille pour éviter les doubles
+  envois. Hors ligne, le comportement local précédent est conservé.
+- Le programme de chauffage optimisé Midea reste prioritaire : une
+  programmation `clim-mobile` est ignorée tant qu'il est actif.
+- `exit` propre : le fichier est réécrit à l'arrêt (SIGINT/SIGTERM).
+
+### Notifications hors écran (ntfy / webhook)
+
+Le serveur vérifie les alertes (`/api/notifications`) toutes les minutes et les
+pousse sur les canaux configurés même si personne n'est devant la tablette :
+
+```dotenv
+# ntfy (https://ntfy.sh) — topic privé conseillé
+NOTIFY_NTFY_URL=https://ntfy.sh/orion-xxxxxxxx
+NOTIFY_NTFY_TOKEN=
+
+# Webhook générique : Discord ({ content }), Slack ({ text }) ou JSON Orion
+NOTIFY_WEBHOOK_URL=https://discord.com/api/webhooks/...
+```
+
+Alertes couvertes : CO₂ élevé/critique, température intérieure élevée, station
+Netatmo indisponible ou inactive, et surconsommation (dernier relevé de
+puissance ≥ `NOTIFY_POWER_WARN_W`, 2500 W par défaut).
+
+Anti-spam : une alerte n'est renvoyée qu'après un délai de refroidissement
+(15 min pour `critical`, 60 min pour `warning`, 4 h pour `info`) et l'état des
+derniers envois est persisté dans `.notifications-state.json`. Test manuel :
+`POST /api/notifications/test` (renvoie `{ ok, channels }`) ; sans canal
+configuré, la route répond `400`.
+
+### Sauvegarde de configuration et mode absent
+
+- **Réglages → Sauvegarde** : export/import d'un fichier JSON (dispositions,
+  programmations, profil de confort, journal) et copie serveur via
+  `GET/PUT/DELETE /api/config` (stockée dans `ORION_DATA_DIR/.orion-config.json`
+  pour partager ou restaurer ses réglages entre appareils).
+- **Mode absent** : bouton dans l'en-tête (et interrupteur dans les réglages
+  téléphone) qui applique la scène « Départ » (lumières, TV, prises, clim) et
+  affiche un bandeau sur l'accueil. Annulable via le toast.
+- **Annuler** : chaque scène appliquée affiche un toast « Annuler » qui restaure
+  les équipements dans leur état précédent et renvoie les commandes inverses.
+
+### Tests E2E (Playwright)
+
+```bash
+npx playwright install chromium   # une seule fois (ou définir PLAYWRIGHT_CHANNEL=chrome)
+npm run test:e2e
+```
+
+Les parcours couvrent la tablette (1280×800 tactile) et le téléphone
+(390×844) en mode simulé : chargement sans débordement horizontal, navigation
+entre les pages, scène + toast « Annuler », réglages/export, mode absent. Le
+lanceur démarre Vite sur le port `5199` pour ne pas gêner un serveur de dev
+ouvert sur `5173`. Sur Windows, si le binaire headless de Playwright est bloqué
+par une stratégie de contrôle d'application, le Chrome installé est utilisé
+(`PLAYWRIGHT_CHANNEL=chrome` par défaut).
+
 ## Connexion à Netatmo (température intérieure/extérieure réelle)
 
 Le frontend ne parle jamais directement à l'API Netatmo (le `client_secret` ne
@@ -186,6 +266,35 @@ absents, token expiré, station hors ligne…), l’app retombe automatiquement 
 les valeurs simulées de `mockData.js` sans jamais planter. Le rafraîchissement
 automatique a lieu toutes les 5 minutes (Netatmo ne met de toute façon à jour
 ses capteurs que toutes les 5-10 minutes).
+
+## Connexion à Vinora (nombre de bouteilles de la cave)
+
+La fiche **Cave à vin** d'Orion affiche le nombre de bouteilles et de références
+enregistrées dans l'app Vinora. Les données ne transitent que par un pont
+serveur protégé par un jeton partagé, jamais exposé au navigateur.
+
+1. Dans le `.env` de Vinora, renseigner un jeton d'au moins 32 caractères
+   (par exemple `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`) :
+
+   ```dotenv
+   ORION_BRIDGE_TOKEN=le-jeton-partage
+   ```
+
+2. Dans le `.env` d'Orion, renseigner la même valeur et l'URL de Vinora :
+
+   ```dotenv
+   # En local (serveur Vinora lancé sur le port 3000)
+   VINORA_API_URL=http://localhost:3000
+   # En production
+   # VINORA_API_URL=https://vinora.martylab.fr
+   VINORA_API_TOKEN=le-jeton-partage
+   ```
+
+3. Redémarrer les deux serveurs. Orion expose `GET /api/vinora/summary`
+   (`?refresh=1` ignore le cache de 30 s) ; Vinora répond sur
+   `GET /api/integrations/orion/summary` uniquement avec
+   `Authorization: Bearer <jeton>`. Sans configuration, la fiche indique
+   simplement « Vinora indisponible ».
 
 ## Connexion à la clim Midea PortaSplit (LAN local)
 
@@ -681,7 +790,13 @@ suivi vidéo ou couleur fixe) et saisie de texte.
 
 ```
 server/
-  index.js                       Serveur Express : /api/netatmo, /api/hue, /api/midea, /api/tuya, /api/kasa, /api/matter, /api/energy
+  index.js                       Point d'entrée Express (routes enregistrées par routes/index.js)
+  routes/                        Modules de routes : sensors, hue, tv, climate, kasa, energy, yeelight, alexa, matter, zigbee, schedules, config
+  events.js                      Hub SSE (/api/events) + diffusion des mutations
+  schedules.js / scheduleCore.js Programmations générales côté serveur + fonctions pures
+  deviceActions.js / hueState.js Exécution des scènes et équipements côté serveur
+  notificationDispatcher.js / notificationCore.js  Alertes hors écran (ntfy / webhook)
+  configStore.js                 Sauvegarde serveur de configuration (/api/config)
   energyHistory.js               Relevés de puissance (30 s) persistés sur disque pour la page Énergie
   netatmoClient.js                OAuth2 (refresh token) + appel getstationsdata
   tokenStore.js                   Cache disque du token (rotation refresh_token)

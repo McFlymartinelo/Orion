@@ -8,10 +8,14 @@ import EnergyPage from './components/EnergyPage';
 import FullscreenPrompt from './components/FullscreenPrompt';
 import StandbyScreen from './components/standby/StandbyScreen';
 import MobileTabBar from './components/mobile/MobileTabBar';
+import ToastHost from './components/ToastHost';
 import useOrionStore from './store/useOrionStore';
 import useLayoutStore from './store/useLayoutStore';
 import useEnergyStore from './store/useEnergyStore';
 import useClimateProgramStore from './store/useClimateProgramStore';
+import useRealtimeStore from './store/useRealtimeStore';
+import useRealtime from './hooks/useRealtime';
+import useServerSchedules from './hooks/useServerSchedules';
 import { measuredWatts } from './data/energy';
 import { useTier, useIsPhone } from './hooks/useMediaQuery';
 import usePolling from './hooks/usePolling';
@@ -33,12 +37,20 @@ const HUE_POLL_INTERVAL_MS = 30 * 1000; // état réel des lampes Hue (bridge lo
 const ENERGY_SAMPLE_INTERVAL_MS = 30 * 1000; // relevé de l'historique de puissance (page Énergie)
 const ENERGY_FIRST_SAMPLE_DELAY_MS = 8 * 1000; // laisse le temps à la 1re synchro Kasa
 
+// Quand le flux temps réel (SSE) est connecté, le polling ne sert plus que de
+// filet de sécurité : sa cadence est fortement ralentie.
+const LIVE_FALLBACK_FACTOR = 6;
+const withLiveFallback = (baseMs) => () =>
+  useRealtimeStore.getState().connected ? baseMs * LIVE_FALLBACK_FACTOR : baseMs;
+
 // Délai Tuya : si l'API a rate-limité (412), on ralentit fortement le polling.
 const tuyaPollDelay = () => {
   const { tuya } = useOrionStore.getState();
-  return tuya.error && /412|rate|bloqué|security risk/i.test(tuya.error)
-    ? 15 * 60 * 1000
-    : TUYA_POLL_INTERVAL_MS;
+  const base =
+    tuya.error && /412|rate|bloqué|security risk/i.test(tuya.error)
+      ? 15 * 60 * 1000
+      : TUYA_POLL_INTERVAL_MS;
+  return useRealtimeStore.getState().connected ? base * LIVE_FALLBACK_FACTOR : base;
 };
 
 // Relevé de secours de la puissance (mode dev sans serveur). On n'enregistre
@@ -82,6 +94,9 @@ export default function App() {
   const pollOptions = { standby: idle };
 
   useScheduler();
+  // Temps réel (SSE) + synchro des programmations avec le serveur.
+  useRealtime();
+  useServerSchedules();
 
   // Thème actif posé sur <html> : les variables CSS (index.css) s'adaptent.
   useLayoutEffect(() => {
@@ -101,21 +116,21 @@ export default function App() {
 
   // Tous les pollings passent par usePolling : pause onglet caché + reprise
   // immédiate au retour, pour ne plus consommer le réseau en arrière-plan.
-  usePolling(syncNetatmo, NETATMO_POLL_INTERVAL_MS, pollOptions);
+  usePolling(syncNetatmo, withLiveFallback(NETATMO_POLL_INTERVAL_MS), pollOptions);
   usePolling(syncTuyaStatus, tuyaPollDelay, pollOptions);
 
   // Clim Midea (PortaSplit) : LAN local, polling court. Ne fait rien si le
   // device n'est pas marqué `mideaId` (fallback Tuya possible).
-  usePolling(syncMideaStatus, MIDEA_POLL_INTERVAL_MS, pollOptions);
-  usePolling(syncKasaStatus, KASA_POLL_INTERVAL_MS, pollOptions);
-  usePolling(syncMatterStatus, MATTER_POLL_INTERVAL_MS, pollOptions);
-  usePolling(syncZigbeeStatus, ZIGBEE_POLL_INTERVAL_MS, pollOptions);
+  usePolling(syncMideaStatus, withLiveFallback(MIDEA_POLL_INTERVAL_MS), pollOptions);
+  usePolling(syncKasaStatus, withLiveFallback(KASA_POLL_INTERVAL_MS), pollOptions);
+  usePolling(syncMatterStatus, withLiveFallback(MATTER_POLL_INTERVAL_MS), pollOptions);
+  usePolling(syncZigbeeStatus, withLiveFallback(ZIGBEE_POLL_INTERVAL_MS), pollOptions);
 
   // Historique de puissance : la source fiable est le serveur, qui relève les
   // prises toutes les 30 s et persiste l'historique sur disque (donc pas de
   // trou quand ce navigateur est fermé ni après un rebuild Docker).
   usePolling(fetchServerSamples, ENERGY_SAMPLE_INTERVAL_MS, pollOptions);
-  usePolling(syncClimateProgram, 60 * 1000, pollOptions);
+  usePolling(syncClimateProgram, withLiveFallback(60 * 1000), pollOptions);
 
   // Historique de puissance : relevé de secours tant que l'appli tourne, utilisé
   // si l'API /api/energy/samples n'est pas joignable (dev sans serveur). Le
@@ -125,11 +140,11 @@ export default function App() {
     initialDelayMs: ENERGY_FIRST_SAMPLE_DELAY_MS,
   });
 
-  usePolling(syncYeelightStatus, YEELIGHT_POLL_INTERVAL_MS, pollOptions);
-  usePolling(syncAlexaStatus, ALEXA_POLL_INTERVAL_MS, pollOptions);
-  usePolling(syncHueStatus, HUE_POLL_INTERVAL_MS, pollOptions);
-  usePolling(syncHueScenes, 5 * 60 * 1000, pollOptions);
-  usePolling(syncTvStatus, TV_POLL_INTERVAL_MS, pollOptions);
+  usePolling(syncYeelightStatus, withLiveFallback(YEELIGHT_POLL_INTERVAL_MS), pollOptions);
+  usePolling(syncAlexaStatus, withLiveFallback(ALEXA_POLL_INTERVAL_MS), pollOptions);
+  usePolling(syncHueStatus, withLiveFallback(HUE_POLL_INTERVAL_MS), pollOptions);
+  usePolling(syncHueScenes, withLiveFallback(5 * 60 * 1000), pollOptions);
+  usePolling(syncTvStatus, withLiveFallback(TV_POLL_INTERVAL_MS), pollOptions);
 
   return (
     <div
@@ -183,6 +198,7 @@ export default function App() {
         nightStart={standbyNightStart}
         nightEnd={standbyNightEnd}
       />
+      <ToastHost variant={isPhone ? 'mobile' : 'default'} />
     </div>
   );
 }

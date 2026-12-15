@@ -22,6 +22,14 @@ server/.alexa-cookie.json
 server/.philips-tv-token.json
 server/.energy-samples.json
 server/.climate-schedule.json
+server/.schedules.json
+server/.orion-config.json
+server/.notifications-state.json
+
+# Tests E2E Playwright
+test-results/
+playwright-report/
+playwright/.cache/
 
 # Matter : clés des fabrics du serveur de la box maison (deploy/home-box)
 deploy/home-box/data/

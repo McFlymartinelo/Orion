@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Check, Home, LayoutGrid, Settings, Wind, X, Zap } from 'lucide-react';
+import { Check, Footprints, Home, LayoutGrid, Settings, Wind, X, Zap } from 'lucide-react';
 import useLayoutStore, { HOME_MODES, THEMES } from '../../store/useLayoutStore';
 import useAirData from '../../hooks/useAirData';
 import { triggeredAirAlerts } from '../../utils/airAdvice';
+import { toggleAwayMode } from '../../utils/awayMode';
 import StandbySettings from '../standby/StandbySettings';
 import ComfortSettings from '../comfort/ComfortSettings';
+import ConfigBackupSettings from '../settings/ConfigBackupSettings';
 
 const TABS = [
   { id: 'home', label: 'Maison', icon: Home },
@@ -25,6 +27,7 @@ export default function MobileTabBar() {
   const theme = useLayoutStore((s) => s.theme);
   const setTheme = useLayoutStore((s) => s.setTheme);
   const airAlertsEnabled = useLayoutStore((s) => s.airAlertsEnabled);
+  const awayMode = useLayoutStore((s) => s.awayMode);
   const air = useAirData();
   const airAlert = airAlertsEnabled && triggeredAirAlerts(air.data).length > 0;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -114,6 +117,24 @@ export default function MobileTabBar() {
               </button>
             </div>
 
+            <button
+              type="button"
+              role="switch"
+              aria-checked={awayMode}
+              onClick={toggleAwayMode}
+              className={`mb-2 flex min-h-12 w-full items-center justify-between gap-2 rounded-field border px-3 py-2 text-left transition-colors ${
+                awayMode
+                  ? 'border-[#f5b45388] bg-[#f5b4531f] text-[#f5d19b]'
+                  : 'border-border bg-surface-2 text-text'
+              }`}
+            >
+              <span className="flex items-center gap-2 text-[13px] font-medium">
+                <Footprints size={17} aria-hidden="true" />
+                Mode absent
+              </span>
+              <span className="text-[11px] text-muted-2">{awayMode ? 'Actif' : 'Désactivé'}</span>
+            </button>
+
             <p className="px-1 pb-1 pt-1 text-[12px] font-semibold text-muted-2">Accueil</p>
             {HOME_MODES.map((mode) => (
               <button
@@ -156,6 +177,7 @@ export default function MobileTabBar() {
 
             <StandbySettings />
             <ComfortSettings />
+            <ConfigBackupSettings />
           </div>
         </>
       )}

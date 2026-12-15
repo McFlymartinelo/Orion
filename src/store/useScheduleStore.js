@@ -25,7 +25,7 @@ let idCounter = 0;
 const makeScheduleId = () =>
   `s-${Date.now().toString(36)}${(idCounter++).toString(36)}`;
 
-const sanitizeSchedule = (raw) => {
+export const sanitizeSchedule = (raw) => {
   if (!raw || typeof raw.id !== 'string' || !TIME_RE.test(raw.at)) return null;
   if (typeof raw.scene === 'string' && REMOVED_SCENE_IDS.has(raw.scene)) return null;
   const hasTarget =
@@ -56,6 +56,31 @@ const useScheduleStore = create(
     (set) => ({
       schedules: DEFAULT_SCHEDULES,
       lastRun: {},
+      // Synchronisation serveur : quand le serveur exécute les programmations
+      // (`serverManaged`), le programmateur local se met en veille.
+      serverManaged: false,
+      serverStatus: 'idle',
+
+      /**
+       * Remplace la liste locale par celle du serveur (source de vérité).
+       * @param {Array<Object>} list
+       */
+      replaceFromServer: (list) =>
+        set((state) => ({
+          schedules: Array.isArray(list)
+            ? list.map(sanitizeSchedule).filter(Boolean)
+            : state.schedules,
+        })),
+
+      /**
+       * Met à jour l'état de la synchro serveur.
+       * @param {boolean} managed
+       */
+      setServerStatus: (managed) =>
+        set({
+          serverManaged: Boolean(managed),
+          serverStatus: managed ? 'ready' : 'offline',
+        }),
 
       toggleSchedule: (id) =>
         set((state) => ({

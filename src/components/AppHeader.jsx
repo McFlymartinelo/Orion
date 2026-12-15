@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Maximize2, Minimize2, RefreshCw, Settings } from 'lucide-react';
+import { Check, Footprints, Maximize2, Minimize2, RefreshCw, Settings } from 'lucide-react';
 import useOrionStore from '../store/useOrionStore';
 import useLayoutStore, { HOME_MODES, THEMES } from '../store/useLayoutStore';
+import useRealtimeStore from '../store/useRealtimeStore';
 import useWeatherStore from '../store/useWeatherStore';
 import useAirData from '../hooks/useAirData';
 import { triggeredAirAlerts } from '../utils/airAdvice';
+import { toggleAwayMode } from '../utils/awayMode';
 import StandbySettings from './standby/StandbySettings';
 import ComfortSettings from './comfort/ComfortSettings';
+import ConfigBackupSettings from './settings/ConfigBackupSettings';
 import {
   enterBrowserFullscreen,
   exitBrowserFullscreen,
@@ -114,6 +117,8 @@ export default function AppHeader() {
   const theme = useLayoutStore((s) => s.theme);
   const setTheme = useLayoutStore((s) => s.setTheme);
   const airAlertsEnabled = useLayoutStore((s) => s.airAlertsEnabled);
+  const awayMode = useLayoutStore((s) => s.awayMode);
+  const realtimeConnected = useRealtimeStore((s) => s.connected);
   const air = useAirData();
   const airAlert = airAlertsEnabled && triggeredAirAlerts(air.data).length > 0;
   const weatherStatus = useWeatherStore((s) => s.status);
@@ -298,6 +303,26 @@ export default function AppHeader() {
           <p className="mt-1 hidden text-[11px] text-muted-2 sm:block">{dateDisplay}</p>
         </div>
 
+        <button
+          type="button"
+          onClick={toggleAwayMode}
+          aria-pressed={awayMode}
+          aria-label={awayMode ? 'Désactiver le mode absent' : 'Activer le mode absent'}
+          title={
+            awayMode
+              ? 'Mode absent actif — toucher pour désactiver'
+              : 'Mode absent : coupe lumières, TV, prises et clim'
+          }
+          className={`flex h-11 items-center gap-1.5 rounded-field border px-2.5 text-[11px] font-medium transition-colors ${
+            awayMode
+              ? 'border-[#f5b45388] bg-[#f5b4531f] text-[#f5d19b] shadow-[0_0_14px_rgba(245,180,83,0.25)]'
+              : 'border-border bg-surface text-muted hover:border-accent-hover/70 hover:text-text'
+          }`}
+        >
+          <Footprints size={17} aria-hidden="true" />
+          <span className="hidden xl:inline">{awayMode ? 'Absent' : 'Mode absent'}</span>
+        </button>
+
         {!isStandalonePwa() && (
           <button
             type="button"
@@ -372,6 +397,7 @@ export default function AppHeader() {
 
               <StandbySettings />
               <ComfortSettings />
+              <ConfigBackupSettings />
             </div>
           )}
         </div>
@@ -421,6 +447,10 @@ export default function AppHeader() {
               {offlineCount > 1 ? 's' : ''}. Vérifiez le serveur local, puis réessayez.
             </p>
           )}
+          <p className="flex items-center gap-1.5 px-1.5 pt-1 text-[10px] text-muted-2">
+            <StatusDot state={realtimeConnected ? 'online' : 'idle'} />
+            {realtimeConnected ? 'Temps réel actif' : 'Mode polling (temps réel indisponible)'}
+          </p>
         </div>
       )}
     </header>

@@ -75,6 +75,8 @@ const useLayoutStore = create(
       // Alertes air (CO₂, humidité, température basse) : pastille sur l'onglet
       // et notification discrète sur l'accueil. Persisté avec la disposition.
       airAlertsEnabled: true,
+      // Mode absent : drapeau posé par le bouton « Mode absent » (scène Départ).
+      awayMode: false,
       // Page affichée ('home' | 'rooms' | 'air' | 'energy') : volontairement hors persistance, on démarre sur la maison.
       page: INITIAL_PIECE ? 'rooms' : 'home',
       // Pièce sélectionnée sur la page « Pièces » (hors persistance, comme la page).
@@ -93,6 +95,7 @@ const useLayoutStore = create(
       setStandbyNightEnd: (hour) =>
         set({ standbyNightEnd: clamp(Math.round(Number(hour) || 0), 0, 23) }),
       setAirAlertsEnabled: (enabled) => set({ airAlertsEnabled: Boolean(enabled) }),
+      setAwayMode: (awayMode) => set({ awayMode: Boolean(awayMode) }),
       setSelectedRoomId: (selectedRoomId) => set({ selectedRoomId }),
       addWidget: (widget) => set((s) => ({ widgets: [...s.widgets, widget] })),
       removeWidget: (id) => set((s) => ({ widgets: s.widgets.filter((w) => w.id !== id) })),
@@ -139,6 +142,7 @@ const useLayoutStore = create(
         standbyNightStart: s.standbyNightStart,
         standbyNightEnd: s.standbyNightEnd,
         airAlertsEnabled: s.airAlertsEnabled,
+        awayMode: s.awayMode,
       }),
       merge: (persisted, current) => {
         const widgets = Array.isArray(persisted?.widgets)
@@ -176,6 +180,8 @@ const useLayoutStore = create(
             typeof persisted?.airAlertsEnabled === 'boolean'
               ? persisted.airAlertsEnabled
               : current.airAlertsEnabled,
+          awayMode:
+            typeof persisted?.awayMode === 'boolean' ? persisted.awayMode : current.awayMode,
         };
       },
     }

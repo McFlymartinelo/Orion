@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'jsdom',
+    // Les parcours Playwright (e2e/) ont leur propre lanceur (`npm run test:e2e`).
+    include: ['src/**/*.{test,spec}.{js,jsx}', 'server/**/*.test.js'],
     setupFiles: ['./src/test/setup.js'],
     restoreMocks: true,
     clearMocks: true,

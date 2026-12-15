@@ -8,6 +8,7 @@ import HomeHeaderSummary from './HomeHeaderSummary';
 import AirStrip from './AirStrip';
 import HomeEnergyAdvice from './HomeEnergyAdvice';
 import AirAlertBanner from './AirAlertBanner';
+import AwayBanner from './AwayBanner';
 import SceneBar from './SceneBar';
 import RenduHotspots from './RenduHotspots';
 import RoomTiles from './RoomTiles';
@@ -173,6 +174,7 @@ export default function HomeScreen() {
       <div className="orion-home relative flex h-full min-h-0 w-full flex-col overflow-hidden text-text">
         <AirAlertBanner />
         <HomeHeaderSummary variant="compact" />
+        <AwayBanner />
 
         <div className="orion-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pb-4">
           <MobileStats />
@@ -235,6 +237,7 @@ export default function HomeScreen() {
       <AirAlertBanner />
       <div className="orion-home-top flex shrink-0 flex-col">
         <HomeHeaderSummary />
+        <AwayBanner />
         <AirStrip />
       </div>
       <HomeEnergyAdvice />

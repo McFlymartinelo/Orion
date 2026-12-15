@@ -13,11 +13,14 @@ const dayKey = (date) =>
 
 /** Exécute les programmations locales dont l'heure correspond à la minute courante. */
 function runDueSchedules() {
+  const scheduleStore = useScheduleStore.getState();
+  // Le serveur exécute déjà les programmations (tablette éteinte comprise) :
+  // on ne double pas les commandes.
+  if (scheduleStore.serverManaged) return;
   const now = new Date();
   const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const today = dayKey(now);
   const weekday = now.getDay();
-  const scheduleStore = useScheduleStore.getState();
   const orion = useOrionStore.getState();
   const climateProgram = useClimateProgramStore.getState();
   const serverActive =
