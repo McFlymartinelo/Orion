@@ -25,6 +25,13 @@ confortable à bout de bras. Réglages → Affichage permet de choisir Normal
 (100 %), Grand (110 %) ou Très grand (120 %) ; le choix est persisté par
 appareil (`useLayoutStore.uiScale`).
 
+En mode tablette (1024–1599 px), les fiches latérales **Cave / TV / Clim**
+occupent environ 41 % de la largeur visible (`.orion-side-sheet`) et leur
+contenu est compacté (bloc 3D réduit, commandes TV/clim/wine cellar
+réorganisées) pour tenir entièrement à l'écran **sans défilement vertical**.
+Sur web/PC (≥ 1600 px), elles gardent leur largeur de 560 px et la mise en page
+aérée ; sur téléphone, elles restent des feuilles montantes.
+
 ## Disposition des widgets
 
 La disposition par défaut s'adapte à l'appareil :

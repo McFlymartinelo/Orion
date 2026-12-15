@@ -73,23 +73,48 @@ test.describe('Orion — parcours principaux', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
-  test('tablette : la fiche Cave/TV/Clim reste compacte', async ({ page }, testInfo) => {
+  test('tablette : les fiches Cave/TV/Clim vont jusqu’à ~41 % sans défilement', async ({
+    page,
+  }, testInfo) => {
     test.skip(isPhone(testInfo), 'feuille latérale tablette uniquement');
 
     await openHome(page);
     const scale = await rootScale(page);
     // En mode tablette, l'interface est agrandie par défaut (110 %).
     expect(scale).toBeCloseTo(1.1, 2);
+    const viewport = page.viewportSize();
 
-    await page.getByRole('button', { name: 'Cave à vin. Ouvrir la fiche 3D.' }).click();
-    const sheet = page.locator('.orion-slide-in');
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole('heading', { name: 'Cave à vin' })).toBeVisible();
-    const box = await sheet.boundingBox();
-    expect(box.width / scale).toBeLessThanOrEqual(421);
-    const hero = sheet.locator('section[aria-label^="Aperçu 3D"] > div').first();
-    const heroBox = await hero.boundingBox();
-    expect(heroBox.height / scale).toBeLessThanOrEqual(201);
+    const openCases = [
+      ['Cave à vin. Ouvrir la fiche 3D.', /Cave à vin/],
+      ['TV. Ouvrir la fiche 3D.', /TV Philips/],
+      ['Clim Midea. Ouvrir la fiche 3D.', /Clim Midea/],
+    ];
+
+    for (const [buttonName, heading] of openCases) {
+      await page.getByRole('button', { name: buttonName }).click();
+      const sheet = page.locator('.orion-slide-in');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole('heading', { name: heading }).first()).toBeVisible();
+
+      // Largeur visuelle ≈ 40,7 % de l'écran, comme la « ligne rouge » demandée.
+      const box = await sheet.boundingBox();
+      expect(box.width / viewport.width).toBeGreaterThanOrEqual(0.39);
+      expect(box.width / viewport.width).toBeLessThanOrEqual(0.425);
+
+      // Le contenu tient entièrement dans la fiche : aucun défilement vertical
+      // ni horizontal.
+      const scroll = await sheet.locator('.orion-scroll').evaluate((el) => ({
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+      expect(scroll.scrollHeight).toBeLessThanOrEqual(scroll.clientHeight + 1);
+      expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth + 1);
+
+      await sheet.getByRole('button', { name: 'Retour' }).first().click();
+      await expect(sheet).toBeHidden();
+    }
   });
 
   test('tablette : réglage de la taille de l’interface', async ({ page }, testInfo) => {

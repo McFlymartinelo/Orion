@@ -58,7 +58,20 @@ function deviceIsOn(device, tv) {
   return Boolean(device.on) && !device.offline;
 }
 
-function Stat({ icon: Icon, label, value, sub, accent }) {
+function Stat({ icon: Icon, label, value, sub, accent, compact = false }) {
+  if (compact) {
+    return (
+      <div className="flex min-w-0 items-center gap-1 px-1.5 py-1.5" title={`${label} : ${value}`}>
+        <Icon size={11} aria-hidden="true" style={{ color: accent }} className="shrink-0" />
+        <span className="truncate text-[8px] font-semibold uppercase tracking-[0.04em] text-white/40">
+          {label}
+        </span>
+        <span className="ml-auto truncate text-[11px] font-semibold tabular-nums text-white">
+          {value}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="min-w-0 px-3 py-2.5">
       <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-white/40">
@@ -75,7 +88,7 @@ function Stat({ icon: Icon, label, value, sub, accent }) {
  * En-tête visuel de la fiche appareil : modèle 3D animé + conso du moment.
  * Les contrôles existants restent rendus sous ce bloc par `DeviceOverlay`.
  */
-export default function DeviceHero({ device }) {
+export default function DeviceHero({ device, compact = false }) {
   const devices = useOrionStore((s) => s.devices);
   const tv = useOrionStore((s) => s.tv);
   const profile = useMemo(() => deviceProfile(device), [device]);
@@ -109,7 +122,13 @@ export default function DeviceHero({ device }) {
       className="orion-fade-in relative overflow-hidden rounded-card border border-white/10 bg-[#090a11]"
       aria-label={`Aperçu 3D de ${device.name}`}
     >
-      <div className="relative h-[200px] sm:h-[220px] lg:h-[190px] xl:h-[200px] min-[1600px]:h-[248px]">
+      <div
+        className={
+          compact
+            ? 'relative h-[110px] xl:h-[114px]'
+            : 'relative h-[200px] sm:h-[220px] lg:h-[190px] xl:h-[200px] min-[1600px]:h-[248px]'
+        }
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -138,7 +157,7 @@ export default function DeviceHero({ device }) {
             {profile.model}
           </p>
           <p className="truncate text-[10px] leading-4 text-white/45">{profile.tagline}</p>
-          {profile.specs?.length > 0 && (
+          {!compact && profile.specs?.length > 0 && (
             <div className="mt-1.5 hidden flex-wrap gap-1 sm:flex">
               {profile.specs.slice(0, 3).map((spec) => (
                 <span
@@ -165,10 +184,12 @@ export default function DeviceHero({ device }) {
           <span className="text-[9px] font-semibold text-white/70">{status}</span>
         </div>
 
-        <div className="pointer-events-none absolute bottom-2 left-3 hidden items-center gap-1.5 rounded-full border border-white/10 bg-black/35 px-2 py-1 text-[9px] text-white/45 backdrop-blur-md sm:flex">
-          <Move3d size={11} aria-hidden="true" />
-          Glisser pour tourner
-        </div>
+        {!compact && (
+          <div className="pointer-events-none absolute bottom-2 left-3 hidden items-center gap-1.5 rounded-full border border-white/10 bg-black/35 px-2 py-1 text-[9px] text-white/45 backdrop-blur-md sm:flex">
+            <Move3d size={11} aria-hidden="true" />
+            Glisser pour tourner
+          </div>
+        )}
       </div>
 
       <div className="relative grid grid-cols-3 divide-x divide-white/10 border-t border-white/10 bg-black/35">
@@ -178,6 +199,7 @@ export default function DeviceHero({ device }) {
           value={formatWatts(power)}
           sub={energy?.detail ?? '—'}
           accent={accent}
+          compact={compact}
         />
         <Stat
           icon={Activity}
@@ -185,6 +207,7 @@ export default function DeviceHero({ device }) {
           value={energyValue}
           sub={energySub}
           accent={accent}
+          compact={compact}
         />
         <Stat
           icon={Euro}
@@ -192,6 +215,7 @@ export default function DeviceHero({ device }) {
           value={formatCost(energy?.dailyKwh)}
           sub={costSub}
           accent={accent}
+          compact={compact}
         />
       </div>
     </section>

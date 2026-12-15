@@ -702,6 +702,17 @@ html .orion-compact .orion-plan-legend {
   }
 }
 
+/* Feuille latérale Cave/TV/Clim en mode tablette (1024–1599 px) : elle occupe
+   environ 41 % de la largeur visible (jusqu'à la « ligne rouge » demandée),
+   quelle que soit l'échelle d'interface choisie. Le contenu est compacté pour
+   tenir sans défilement vertical sur la tablette. En web/PC (≥ 1600 px), la
+   largeur reste 560 px et le contenu reprend sa mise en page aérée. */
+@media (min-width: 1024px) and (max-width: 1599.98px) {
+  .orion-side-sheet {
+    width: calc(40.7vw / var(--orion-ui-scale, 1));
+  }
+}
+
 @keyframes orion-shimmer {
   0% {
     background-position: 200% 0;

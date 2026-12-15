@@ -126,7 +126,7 @@ function OfflinePanel({ error, onRetry }) {
  * Panneau de télécommande Philips jointSPACE. Réutilisé tel quel dans
  * `DeviceOverlay` (plan) et dans `TvRemotePanel` (carte de la fiche Séjour).
  */
-export default function TvControlWidget({ deviceId }) {
+export default function TvControlWidget({ deviceId, compact = false }) {
   const device = useOrionStore((s) => (deviceId ? s.devices[deviceId] : null));
   const tv = useOrionStore((s) => s.tv);
   const syncTvStatus = useOrionStore((s) => s.syncTvStatus);
@@ -200,16 +200,22 @@ export default function TvControlWidget({ deviceId }) {
   const statusDetail = isOn && sourceLabel ? ` · ${sourceLabel}` : '';
 
   return (
-    <div className="orion-fade-in flex min-h-0 flex-col gap-2.5">
+    <div className={`orion-fade-in flex min-h-0 flex-col ${compact ? 'gap-1.5' : 'gap-2.5'}`}>
       {/* État + alimentation */}
-      <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2">
+      <div
+        className={`flex items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 ${
+          compact ? 'py-1.5' : 'py-2'
+        }`}
+      >
         <div className="flex min-w-0 items-center gap-2.5">
           <div
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-field ${
+            className={`flex shrink-0 items-center justify-center rounded-field ${
+              compact ? 'h-9 w-9' : 'h-11 w-11'
+            } ${
               isOn ? 'bg-accent/20 text-accent-hover' : 'bg-surface-2 text-muted-2'
             }`}
           >
-            <Tv size={20} aria-hidden="true" />
+            <Tv size={compact ? 17 : 20} aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold text-text">
@@ -282,64 +288,102 @@ export default function TvControlWidget({ deviceId }) {
       ) : !connected ? (
         <OfflinePanel error={tv.error} onRetry={() => syncTvStatus({ force: true })} />
       ) : (
-        <div className="grid min-h-0 gap-2 min-[1600px]:grid-cols-[204px_minmax(0,1fr)]">
+        <div
+          className={
+            compact
+              ? 'grid grid-cols-[188px_minmax(0,1fr)] gap-2'
+              : 'grid min-h-0 gap-2 min-[1600px]:grid-cols-[204px_minmax(0,1fr)]'
+          }
+        >
           {/* Colonne gauche : D-pad + touches de navigation */}
-          <div className="flex flex-col items-center gap-2">
-            <div className="grid grid-cols-3 gap-1.5">
+          <div className={`flex flex-col items-center ${compact ? 'gap-1.5' : 'gap-2'}`}>
+            <div className={`grid grid-cols-3 ${compact ? 'gap-1' : 'gap-1.5'}`}>
               <span aria-hidden="true" />
-              <RemoteKey label="Haut" size="h-16 w-16" onPress={() => press('CursorUp')}>
-                <ArrowUp size={22} aria-hidden="true" />
+              <RemoteKey
+                label="Haut"
+                size={compact ? 'h-11 w-11' : 'h-16 w-16'}
+                onPress={() => press('CursorUp')}
+              >
+                <ArrowUp size={compact ? 18 : 22} aria-hidden="true" />
               </RemoteKey>
               <span aria-hidden="true" />
 
-              <RemoteKey label="Gauche" size="h-16 w-16" onPress={() => press('CursorLeft')}>
-                <ArrowLeft size={22} aria-hidden="true" />
+              <RemoteKey
+                label="Gauche"
+                size={compact ? 'h-11 w-11' : 'h-16 w-16'}
+                onPress={() => press('CursorLeft')}
+              >
+                <ArrowLeft size={compact ? 18 : 22} aria-hidden="true" />
               </RemoteKey>
               <RemoteKey
                 label="OK"
-                size="h-16 w-16"
+                size={compact ? 'h-11 w-11' : 'h-16 w-16'}
                 accent
                 onPress={() => press('Confirm')}
               >
-                <Circle size={16} fill="currentColor" aria-hidden="true" />
+                <Circle size={compact ? 14 : 16} fill="currentColor" aria-hidden="true" />
               </RemoteKey>
-              <RemoteKey label="Droite" size="h-16 w-16" onPress={() => press('CursorRight')}>
-                <ArrowRight size={22} aria-hidden="true" />
+              <RemoteKey
+                label="Droite"
+                size={compact ? 'h-11 w-11' : 'h-16 w-16'}
+                onPress={() => press('CursorRight')}
+              >
+                <ArrowRight size={compact ? 18 : 22} aria-hidden="true" />
               </RemoteKey>
 
               <span aria-hidden="true" />
-              <RemoteKey label="Bas" size="h-16 w-16" onPress={() => press('CursorDown')}>
-                <ArrowDown size={22} aria-hidden="true" />
+              <RemoteKey
+                label="Bas"
+                size={compact ? 'h-11 w-11' : 'h-16 w-16'}
+                onPress={() => press('CursorDown')}
+              >
+                <ArrowDown size={compact ? 18 : 22} aria-hidden="true" />
               </RemoteKey>
               <span aria-hidden="true" />
             </div>
 
             <div className="grid w-full grid-cols-4 gap-1">
-              <RemoteKey label="Retour" onPress={() => press('Back')}>
-                <ArrowLeft size={18} aria-hidden="true" />
+              <RemoteKey
+                label="Retour"
+                size={compact ? 'h-11 w-11' : undefined}
+                onPress={() => press('Back')}
+              >
+                <ArrowLeft size={compact ? 16 : 18} aria-hidden="true" />
               </RemoteKey>
-              <RemoteKey label="Accueil" onPress={() => press('Home')}>
-                <Home size={18} aria-hidden="true" />
+              <RemoteKey
+                label="Accueil"
+                size={compact ? 'h-11 w-11' : undefined}
+                onPress={() => press('Home')}
+              >
+                <Home size={compact ? 16 : 18} aria-hidden="true" />
               </RemoteKey>
-              <RemoteKey label="Sources" onPress={() => press('Source')}>
-                <ListVideo size={18} aria-hidden="true" />
+              <RemoteKey
+                label="Sources"
+                size={compact ? 'h-11 w-11' : undefined}
+                onPress={() => press('Source')}
+              >
+                <ListVideo size={compact ? 16 : 18} aria-hidden="true" />
               </RemoteKey>
-              <RemoteKey label="Lecture / pause" onPress={() => press('PlayPause')}>
-                <MonitorPlay size={18} aria-hidden="true" />
+              <RemoteKey
+                label="Lecture / pause"
+                size={compact ? 'h-11 w-11' : undefined}
+                onPress={() => press('PlayPause')}
+              >
+                <MonitorPlay size={compact ? 16 : 18} aria-hidden="true" />
               </RemoteKey>
             </div>
           </div>
 
           {/* Colonne droite : volume, chaînes, sources, Ambilight, clavier */}
-          <div className="flex min-h-0 flex-col gap-2">
-            <div className="rounded-card border border-border bg-surface p-2">
+          <div className={`flex min-h-0 flex-col ${compact ? 'gap-1.5' : 'gap-2'}`}>
+            <div className={`rounded-card border border-border bg-surface ${compact ? 'p-1.5' : 'p-2'}`}>
               <div className="mb-0.5 flex items-center justify-between">
                 <h3 className="text-[12px] font-semibold text-text">Volume</h3>
                 <span className="text-[12px] font-semibold tabular-nums text-muted">
                   {volume ? `${percent}\u00A0%` : '—'}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className={`flex items-center ${compact ? 'gap-1' : 'gap-2'}`}>
                 <button
                   type="button"
                   onClick={() => setTvMuted()}
@@ -382,10 +426,10 @@ export default function TvControlWidget({ deviceId }) {
               </div>
             </div>
 
-            <div className="rounded-card border border-border bg-surface p-2">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[12px] font-semibold text-text">Chaînes</h3>
-                <div className="flex gap-1.5">
+            <div className={`rounded-card border border-border bg-surface ${compact ? 'p-1.5' : 'p-2'}`}>
+              <div className={`flex items-center justify-between ${compact ? 'gap-1' : 'gap-2'}`}>
+                <h3 className="whitespace-nowrap text-[12px] font-semibold text-text">Chaînes</h3>
+                <div className={`flex ${compact ? 'gap-1' : 'gap-1.5'}`}>
                   <RemoteKey
                     label="Chaîne précédente"
                     size="h-11 w-11"
@@ -407,10 +451,12 @@ export default function TvControlWidget({ deviceId }) {
                     onClick={() => setKeyboardOpen((value) => !value)}
                     aria-expanded={keyboardOpen}
                     aria-label="Afficher le clavier"
-                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-field border border-border bg-surface-2 px-2 text-[11px] font-medium text-text transition-colors hover:border-accent-hover/60 active:scale-95"
+                    className={`flex min-h-11 items-center justify-center gap-1.5 rounded-field border border-border bg-surface-2 text-[11px] font-medium text-text transition-colors hover:border-accent-hover/60 active:scale-95 ${
+                      compact ? 'w-11 px-0' : 'px-2'
+                    }`}
                   >
-                    <Keyboard size={15} aria-hidden="true" />
-                    Clavier
+                    <Keyboard size={compact ? 17 : 15} aria-hidden="true" />
+                    {!compact && 'Clavier'}
                   </button>
                 </div>
               </div>
@@ -446,7 +492,7 @@ export default function TvControlWidget({ deviceId }) {
             </div>
 
             {canSources && (
-              <div className="rounded-card border border-border bg-surface p-2">
+              <div className={`rounded-card border border-border bg-surface ${compact ? 'p-1.5' : 'p-2'}`}>
                 <h3 className="mb-1 text-[12px] font-semibold text-text">Sources</h3>
                 <div className="grid grid-cols-5 gap-1">
                   {SOURCES.map((source) => (
@@ -455,7 +501,9 @@ export default function TvControlWidget({ deviceId }) {
                       type="button"
                       disabled={!isOn}
                       onClick={() => setTvSource(source.id)}
-                      className="min-h-11 rounded-field border border-border bg-surface-2 px-1 text-[10px] font-medium text-text transition-colors hover:border-accent-hover/60 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+                      className={`${
+                        compact ? 'min-h-10' : 'min-h-11'
+                      } rounded-field border border-border bg-surface-2 px-1 text-[10px] font-medium text-text transition-colors hover:border-accent-hover/60 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35`}
                     >
                       {source.name}
                     </button>
@@ -464,7 +512,7 @@ export default function TvControlWidget({ deviceId }) {
               </div>
             )}
 
-            {canAmbilight && (
+            {!compact && canAmbilight && (
               <div className="rounded-card border border-border bg-surface p-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
@@ -531,6 +579,73 @@ export default function TvControlWidget({ deviceId }) {
               </div>
             )}
 
+          </div>
+        </div>
+      )}
+
+      {/* Ambilight en pleine largeur sous la grille en variante compacte :
+          tient ainsi sans défilement vertical sur la tablette. */}
+      {compact && canAmbilight && (
+        <div className="rounded-card border border-border bg-surface p-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Sun size={14} className="text-on" aria-hidden="true" />
+              <h3 className="text-[12px] font-semibold text-text">Ambilight</h3>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={!isOn}
+                onClick={() => setTvAmbilight({ power: 'On', mode: 'internal' })}
+                aria-pressed={tv.ambilight?.mode === 'internal'}
+                className={`min-h-9 rounded-field border px-2 text-[10px] font-medium transition-colors active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 ${
+                  tv.ambilight?.mode === 'internal'
+                    ? 'border-accent bg-accent/20 text-text'
+                    : 'border-border bg-surface-2 text-muted hover:text-text'
+                }`}
+              >
+                Vidéo
+              </button>
+              <button
+                type="button"
+                disabled={!isOn}
+                onClick={() => setTvAmbilight({ power: 'On', mode: 'manual' })}
+                aria-pressed={tv.ambilight?.mode === 'manual'}
+                className={`min-h-9 rounded-field border px-2 text-[10px] font-medium transition-colors active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 ${
+                  tv.ambilight?.mode === 'manual'
+                    ? 'border-accent bg-accent/20 text-text'
+                    : 'border-border bg-surface-2 text-muted hover:text-text'
+                }`}
+              >
+                Couleur fixe
+              </button>
+              <Switch44
+                on={ambilightOn}
+                disabled={!isOn}
+                label={ambilightOn ? 'Éteindre l’Ambilight' : 'Allumer l’Ambilight'}
+                onClick={() => setTvAmbilight({ power: ambilightOn ? 'Off' : 'On' })}
+              />
+            </div>
+          </div>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {AMBILIGHT_COLORS.map((color) => (
+              <button
+                key={color.hex}
+                type="button"
+                disabled={!isOn}
+                aria-label={`Ambilight ${color.name}`}
+                title={color.name}
+                onClick={() =>
+                  setTvAmbilight({
+                    power: 'On',
+                    mode: 'manual',
+                    color: hexToRgb(color.hex),
+                  })
+                }
+                className="h-10 w-10 shrink-0 rounded-full border border-border transition hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+                style={{ backgroundColor: color.hex }}
+              />
+            ))}
           </div>
         </div>
       )}

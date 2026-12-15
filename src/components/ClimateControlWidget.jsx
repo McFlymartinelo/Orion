@@ -73,7 +73,7 @@ function formatPrice(kwh) {
   return `${(Number(kwh) * ELECTRICITY_PRICE_PER_KWH).toFixed(2)} €`;
 }
 
-export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
+export default function ClimateControlWidget({ deviceId = 'clim-mobile', compact = false }) {
   const device = useOrionStore((s) => s.devices[deviceId]);
   const powerPlug = useOrionStore((s) => {
     const clim = s.devices[deviceId];
@@ -148,6 +148,222 @@ export default function ClimateControlWidget({ deviceId = 'clim-mobile' }) {
   const knobPos = polarToCartesian(knobAngle);
   const trackPath = describeArc(START_ANGLE, END_ANGLE);
   const progressPath = describeArc(START_ANGLE, knobAngle);
+
+  // Variante compacte (feuille latérale tablette) : jauge à gauche, réglages à
+  // droite, pour tenir dans la hauteur de l'écran sans défilement.
+  if (compact) {
+    return (
+      <div className="orion-fade-in rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur-md">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h3 className="truncate text-[13px] font-semibold text-white">{device.name}</h3>
+              {climateLink && (
+                <span
+                  title={
+                    climateLink.status.connected
+                      ? `${climateLink.label} connecté`
+                      : climateLink.status.error || `${climateLink.label} hors ligne`
+                  }
+                  className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+                    climateLink.status.connected
+                      ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+                      : 'bg-slate-500'
+                  }`}
+                />
+              )}
+            </div>
+            <p className="truncate text-[10px] text-slate-400">Climatisation mobile · Séjour</p>
+          </div>
+          <button
+            onClick={() => toggleDevice(deviceId)}
+            disabled={climateUnknown}
+            className={`min-h-9 shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide transition ${
+              climateOn
+                ? 'bg-sky-400/20 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.4)]'
+                : 'bg-white/5 text-slate-400'
+            } disabled:cursor-not-allowed disabled:opacity-60`}
+          >
+            {climateUnknown
+              ? climateBusy || climatePending
+                ? 'Synchro…'
+                : 'Hors ligne'
+              : climateOn
+                ? 'Marche'
+                : 'Arrêt'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-[160px_minmax(0,1fr)] items-start gap-3">
+          <div>
+            <div className="relative mx-auto flex h-[150px] w-[150px] items-center justify-center">
+              <svg
+                ref={svgRef}
+                viewBox={`0 0 ${GAUGE_SIZE} ${GAUGE_SIZE}`}
+                className="h-full w-full touch-none"
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+              >
+                <path d={trackPath} fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth={10} strokeLinecap="round" />
+                <path
+                  d={progressPath}
+                  fill="none"
+                  stroke={climateOn ? '#38bdf8' : '#64748b'}
+                  strokeWidth={10}
+                  strokeLinecap="round"
+                  style={climateOn ? { filter: 'drop-shadow(0 0 6px rgba(56,189,248,0.7))' } : undefined}
+                />
+                <circle
+                  cx={knobPos.x}
+                  cy={knobPos.y}
+                  r={9}
+                  fill="#0b1120"
+                  stroke={climateOn ? '#38bdf8' : '#64748b'}
+                  strokeWidth={3}
+                />
+              </svg>
+              <div className="pointer-events-none absolute flex flex-col items-center">
+                <span className="font-display text-3xl font-bold tabular-nums text-white">{targetTemp}°</span>
+                <span className="mt-0.5 text-[10px] text-slate-400">
+                  Ressenti {formatTemp(device.currentTemp, { unit: '°C' })}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-1 flex items-center justify-center gap-5">
+              <button
+                onClick={() => adjustTargetTemp(deviceId, -1)}
+                disabled={climateUnknown}
+                aria-label="Baisser la consigne"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition hover:bg-white/10 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Minus size={18} />
+              </button>
+              <button
+                onClick={() => adjustTargetTemp(deviceId, 1)}
+                disabled={climateUnknown}
+                aria-label="Augmenter la consigne"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition hover:bg-white/10 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Plus size={18} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2">
+            {powerPlug && (
+              <div
+                className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition ${
+                  powerPlug.on
+                    ? 'border-amber-400/50 bg-amber-400/10 shadow-[0_0_16px_rgba(245,158,11,0.25)]'
+                    : 'border-white/10 bg-white/[0.03]'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                      powerPlug.on ? 'bg-amber-400/20 text-amber-300' : 'bg-white/5 text-slate-500'
+                    }`}
+                  >
+                    <Zap size={13} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-medium text-white">{powerPlug.name}</p>
+                    <p className="truncate text-[10px] text-slate-400">
+                      {powerPlugUnknown
+                        ? powerPlugUnknownLabel
+                        : powerPlug.on
+                          ? formatWatts(powerPlug.watts)
+                          : 'Éteint'}
+                    </p>
+                  </div>
+                </div>
+                {powerPlugUnknown ? (
+                  <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[8px] font-semibold uppercase tracking-wide text-slate-500">
+                    {powerPlugUnknownLabel}
+                  </span>
+                ) : (
+                  <div
+                    role="switch"
+                    aria-checked={powerPlug.on}
+                    aria-label={`Activer ${powerPlug.name}`}
+                    onClick={() => toggleDevice(powerPlug.id)}
+                    className={`flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border px-0.5 transition ${
+                      powerPlug.on
+                        ? 'justify-end border-amber-400/60 bg-amber-400/30'
+                        : 'justify-start border-white/10 bg-white/5'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white shadow transition ${
+                        powerPlug.on ? 'text-amber-500' : 'text-slate-400'
+                      }`}
+                    >
+                      <Power size={12} />
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div>
+              <p className="mb-1 text-[9px] uppercase tracking-wider text-slate-500">Mode</p>
+              <div className={`grid gap-1.5 ${modes.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                {modes.map(({ id, label, Icon }) => {
+                  const active = device.mode === id;
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => setClimateMode(deviceId, id)}
+                      disabled={climateUnknown}
+                      className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-1 text-[10px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                        active
+                          ? 'border-sky-400/50 bg-sky-400/15 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.3)]'
+                          : 'border-white/10 bg-white/[0.02] text-slate-400 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <Icon size={13} />
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-1 text-[9px] uppercase tracking-wider text-slate-500">Ventilation</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {FAN_SPEEDS.map(({ value, label }) => {
+                  const active = device.fanSpeed === value;
+                  return (
+                    <button
+                      key={value}
+                      onClick={() => setFanSpeed(deviceId, value)}
+                      disabled={climateUnknown}
+                      className={`min-h-10 rounded-xl border px-1 text-[10px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                        active
+                          ? 'border-sky-400/50 bg-sky-400/15 text-sky-300'
+                          : 'border-white/10 bg-white/[0.02] text-slate-400 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {device.controlError && (
+          <p role="alert" className="mt-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-[10px] text-amber-200">
+            {device.controlError}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="orion-fade-in rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-md">

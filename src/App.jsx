@@ -151,15 +151,19 @@ export default function App() {
   // Échelle globale : le contenu est mis en page dans une zone logique réduite
   // puis agrandi par transform, pour que toute l'interface (y compris les
   // feuilles et overlays fixed) suive le réglage « Taille de l'interface ».
-  const rootScaleStyle =
-    scaleFactor !== 1
+  // `--orion-ui-scale` permet aux largeurs en vw (feuille latérale) de rester
+  // proportionnelles à l'écran physique quel que soit le facteur choisi.
+  const rootScaleStyle = {
+    '--orion-ui-scale': String(scaleFactor),
+    ...(scaleFactor !== 1
       ? {
           width: `calc(100% / ${scaleFactor})`,
           height: `calc(100% / ${scaleFactor})`,
           transform: `scale(${scaleFactor})`,
           transformOrigin: 'top left',
         }
-      : undefined;
+      : {}),
+  };
 
   return (
     <div
