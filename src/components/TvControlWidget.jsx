@@ -282,7 +282,7 @@ export default function TvControlWidget({ deviceId }) {
       ) : !connected ? (
         <OfflinePanel error={tv.error} onRetry={() => syncTvStatus({ force: true })} />
       ) : (
-        <div className="grid min-h-0 gap-2 lg:grid-cols-[204px_minmax(0,1fr)]">
+        <div className="grid min-h-0 gap-2 min-[1600px]:grid-cols-[204px_minmax(0,1fr)]">
           {/* Colonne gauche : D-pad + touches de navigation */}
           <div className="flex flex-col items-center gap-2">
             <div className="grid grid-cols-3 gap-1.5">

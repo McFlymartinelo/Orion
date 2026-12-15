@@ -3,6 +3,7 @@ import {
   getVinoraSummary,
   isVinoraConfigured,
   resetVinoraCache,
+  resolveVinoraBaseUrl,
   VinoraUnavailableError,
 } from './vinoraClient.js';
 
@@ -80,5 +81,43 @@ describe('vinoraClient', () => {
       }))
     );
     await expect(getVinoraSummary()).rejects.toThrow('Jeton d’intégration invalide.');
+  });
+
+  it('donne un message explicite si le jeton est refusé sans corps JSON', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) }))
+    );
+    await expect(getVinoraSummary()).rejects.toThrow(/Jeton Vinora refusé.*ORION_BRIDGE_TOKEN/);
+  });
+
+  it('indique l’URL injoignable en cas d’échec réseau', async () => {
+    const err = new Error('fetch failed');
+    err.cause = { code: 'ECONNREFUSED' };
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(err));
+    await expect(getVinoraSummary()).rejects.toThrow(
+      'Vinora injoignable (http://vinora.test) : ECONNREFUSED'
+    );
+  });
+});
+
+describe('resolveVinoraBaseUrl', () => {
+  it('réécrit localhost vers host.docker.internal dans Docker', () => {
+    expect(resolveVinoraBaseUrl('http://localhost:3000', { inDocker: true })).toBe(
+      'http://host.docker.internal:3000'
+    );
+    expect(resolveVinoraBaseUrl('http://127.0.0.1:3000/', { inDocker: true })).toBe(
+      'http://host.docker.internal:3000'
+    );
+  });
+
+  it('laisse les URLs distantes et le mode hors Docker inchangés', () => {
+    expect(resolveVinoraBaseUrl('https://vinora.martylab.fr', { inDocker: true })).toBe(
+      'https://vinora.martylab.fr'
+    );
+    expect(resolveVinoraBaseUrl('http://localhost:3000', { inDocker: false })).toBe(
+      'http://localhost:3000'
+    );
+    expect(resolveVinoraBaseUrl('   ')).toBeNull();
   });
 });

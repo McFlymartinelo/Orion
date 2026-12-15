@@ -6,6 +6,7 @@ import { deviceProfile } from '../data/deviceProfiles';
 import { deviceEnergy } from '../utils/deviceEnergy';
 import { formatCost, formatEnergy, formatWatts } from '../data/energy';
 import { fetchVinoraSummary, VinoraUnavailableError } from '../services/vinoraApi';
+import { vinoraErrorLabel } from '../utils/vinoraError';
 
 const VINORA_REFRESH_MS = 60_000;
 
@@ -82,7 +83,7 @@ export default function WineCellarWidget({ device }) {
             {cellar
               ? `${cellar.referenceCount} ${plural(cellar.referenceCount, 'référence', 'références')}${cellar.stale ? ' · dernière valeur connue' : ''}`
               : cellarError
-                ? 'Vinora indisponible'
+                ? vinoraErrorLabel(cellarError)
                 : 'Chargement de Vinora…'}
           </p>
         </div>

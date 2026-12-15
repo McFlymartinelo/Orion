@@ -30,7 +30,7 @@ export default function TvRemotePanel({ open, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-label="Télécommande de la TV"
-        className="orion-tv-panel flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-panel border border-border bg-[var(--orion-overlay)] shadow-[0_-18px_60px_rgba(0,0,0,0.55)] sm:h-full sm:max-h-none sm:w-[min(560px,94vw)] sm:rounded-none sm:border-y-0 sm:border-r-0"
+        className="orion-tv-panel flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-panel border border-border bg-[var(--orion-overlay)] shadow-[0_-18px_60px_rgba(0,0,0,0.55)] sm:h-full sm:max-h-none sm:w-[min(380px,94vw)] sm:rounded-none sm:border-y-0 sm:border-r-0 xl:w-[min(420px,94vw)] min-[1600px]:w-[min(560px,94vw)]"
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">

@@ -38,7 +38,19 @@ describe('WineCellarWidget', () => {
 
     render(<WineCellarWidget device={DEVICE} />);
 
-    expect(await screen.findByText('Vinora indisponible')).toBeTruthy();
+    expect(await screen.findByText('Vinora : délai dépassé')).toBeTruthy();
     expect(screen.getByText('—')).toBeTruthy();
+  });
+
+  it('distingue une intégration non configurée d’un jeton refusé', async () => {
+    const { vinoraErrorLabel } = await import('../utils/vinoraError');
+    expect(
+      vinoraErrorLabel('Intégration Vinora non configurée (VINORA_API_URL / VINORA_API_TOKEN).')
+    ).toBe('Vinora non configuré');
+    expect(vinoraErrorLabel('Jeton Vinora refusé (HTTP 401)')).toBe('Vinora : jeton refusé');
+    expect(vinoraErrorLabel('Vinora injoignable (http://x) : ECONNREFUSED')).toBe(
+      'Vinora injoignable'
+    );
+    expect(vinoraErrorLabel('')).toBe('Vinora indisponible');
   });
 });

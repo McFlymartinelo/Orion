@@ -109,7 +109,7 @@ export default function DeviceHero({ device }) {
       className="orion-fade-in relative overflow-hidden rounded-card border border-white/10 bg-[#090a11]"
       aria-label={`Aperçu 3D de ${device.name}`}
     >
-      <div className="relative h-[210px] sm:h-[248px]">
+      <div className="relative h-[200px] sm:h-[220px] lg:h-[190px] xl:h-[200px] min-[1600px]:h-[248px]">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"

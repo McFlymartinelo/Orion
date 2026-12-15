@@ -13,7 +13,7 @@ import { flush as flushEnergyHistory } from './energyHistory.js';
 import { flushClimateSchedule, startClimateScheduler } from './climateSchedule.js';
 import { flushSchedules, startScheduleScheduler } from './schedules.js';
 import { startNotificationWatcher } from './notificationDispatcher.js';
-import { isVinoraConfigured } from './vinoraClient.js';
+import { getVinoraBaseUrl, isVinoraConfigured } from './vinoraClient.js';
 import { isTuyaConfigured } from './tuyaClient.js';
 import { isMideaConfigured } from './mideaClient.js';
 import { isKasaConfigured } from './kasaClient.js';
@@ -108,5 +108,7 @@ app.listen(PORT, '0.0.0.0', () => {
     console.warn(
       '[vinora] VINORA_API_URL / VINORA_API_TOKEN manquants — compteur de bouteilles indisponible'
     );
+  } else {
+    console.log(`[vinora] Pont configuré : ${getVinoraBaseUrl()}`);
   }
 });

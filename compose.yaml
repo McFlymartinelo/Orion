@@ -8,6 +8,10 @@ services:
       - "${ORION_BIND:-0.0.0.0}:${ORION_PORT:-4000}:4000"
     env_file:
       - .env
+    extra_hosts:
+      # Permet à VINORA_API_URL=http://host.docker.internal:3000 de joindre
+      # Vinora lancé sur l'hôte (le client réécrit localhost dans le conteneur).
+      - "host.docker.internal:host-gateway"
     environment:
       PORT: "4000"
       NETATMO_PROXY_PORT: "4000"

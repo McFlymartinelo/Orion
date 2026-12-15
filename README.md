@@ -283,9 +283,13 @@ serveur protégé par un jeton partagé, jamais exposé au navigateur.
 2. Dans le `.env` d'Orion, renseigner la même valeur et l'URL de Vinora :
 
    ```dotenv
-   # En local (serveur Vinora lancé sur le port 3000)
+   # Orion lancé hors Docker (serveur Vinora sur le port 3000 de la même machine)
    VINORA_API_URL=http://localhost:3000
-   # En production
+   # Orion dans Docker : localhost = le conteneur ! Utiliser host.docker.internal
+   # (compose.yaml mappe déjà host.docker.internal:host-gateway ; une URL
+   # http://localhost:3000 est de toute façon réécrite automatiquement)
+   # VINORA_API_URL=http://host.docker.internal:3000
+   # En production (Vinora exposé derrière un domaine)
    # VINORA_API_URL=https://vinora.martylab.fr
    VINORA_API_TOKEN=le-jeton-partage
    ```
@@ -293,8 +297,14 @@ serveur protégé par un jeton partagé, jamais exposé au navigateur.
 3. Redémarrer les deux serveurs. Orion expose `GET /api/vinora/summary`
    (`?refresh=1` ignore le cache de 30 s) ; Vinora répond sur
    `GET /api/integrations/orion/summary` uniquement avec
-   `Authorization: Bearer <jeton>`. Sans configuration, la fiche indique
-   simplement « Vinora indisponible ».
+   `Authorization: Bearer <jeton>`.
+
+   Pour diagnostiquer : `curl http://localhost:4000/api/vinora/summary` et
+   `docker compose logs orion | Select-String vinora` (sous Linux :
+   `docker compose logs orion | grep vinora`). Le serveur logge l'URL du pont
+   au démarrage ; la fiche Cave distingue « non configuré », « jeton refusé »,
+   « injoignable » et « délai dépassé ». Vérifier aussi que `ORION_BRIDGE_TOKEN`
+   (Vinora) et `VINORA_API_TOKEN` (Orion) sont identiques et ≥ 32 caractères.
 
 ## Connexion à la clim Midea PortaSplit (LAN local)
 

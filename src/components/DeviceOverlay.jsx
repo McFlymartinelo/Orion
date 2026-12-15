@@ -60,8 +60,9 @@ function deviceWidget(device) {
   }
 }
 
-// Équipements dont la fiche est une feuille latérale : 560 px collée à droite
-// sur tablette/PC, feuille montante sur téléphone.
+// Équipements dont la fiche est une feuille latérale : 380 à 420 px en mode
+// tablette (< 1600 px, cible principale), 560 px sur web/PC (≥ 1600 px) ;
+// feuille montante sur téléphone.
 const SIDE_SHEET_TYPES = new Set([
   DEVICE_TYPES.TV,
   DEVICE_TYPES.WINE_CELLAR,
@@ -86,7 +87,7 @@ export default function DeviceOverlay() {
     <div
       className={`orion-slide-in absolute right-0 z-40 flex w-full flex-col overflow-hidden bg-[var(--orion-overlay)] ${
         isSideSheet
-          ? 'border-l border-white/10 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:z-50 max-lg:max-h-[92dvh] max-lg:rounded-t-panel max-lg:border-t max-lg:border-l-0 lg:inset-y-0 lg:w-[560px]'
+          ? 'border-l border-white/10 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:z-50 max-lg:max-h-[92dvh] max-lg:rounded-t-panel max-lg:border-t max-lg:border-l-0 lg:inset-y-0 lg:w-[380px] xl:w-[420px] min-[1600px]:w-[560px]'
           : 'inset-y-0 border-l border-white/10 max-lg:fixed max-lg:z-50 lg:w-1/2'
       }`}
     >

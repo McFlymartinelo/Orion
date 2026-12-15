@@ -63,6 +63,21 @@ test.describe('Orion — parcours principaux', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
+  test('tablette : la fiche Cave/TV/Clim reste compacte', async ({ page }, testInfo) => {
+    test.skip(isPhone(testInfo), 'feuille latérale tablette uniquement');
+
+    await openHome(page);
+    await page.getByRole('button', { name: 'Cave à vin. Ouvrir la fiche 3D.' }).click();
+    const sheet = page.locator('.orion-slide-in');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('heading', { name: 'Cave à vin' })).toBeVisible();
+    const box = await sheet.boundingBox();
+    expect(Math.round(box.width)).toBeLessThanOrEqual(420);
+    const hero = sheet.locator('section[aria-label^="Aperçu 3D"] > div').first();
+    const heroBox = await hero.boundingBox();
+    expect(Math.round(heroBox.height)).toBeLessThanOrEqual(200);
+  });
+
   test('tablette : réglages, export de sauvegarde et mode absent', async ({ page }, testInfo) => {
     test.skip(isPhone(testInfo), 'en-tête desktop/tablette uniquement');
 
