@@ -117,6 +117,36 @@ test.describe('Orion — parcours principaux', () => {
     }
   });
 
+  test('la fiche appareil n’est visible que sur la page Maison', async ({ page }, testInfo) => {
+    test.skip(isPhone(testInfo), 'navigation desktop/tablette uniquement');
+
+    await openHome(page);
+    await page.getByRole('button', { name: 'Cave à vin. Ouvrir la fiche 3D.' }).click();
+    await expect(page.locator('.orion-slide-in')).toBeVisible();
+
+    // Changer de page referme la fiche : elle ne déborde pas sur Énergie.
+    const nav = page.getByRole('navigation', { name: 'Pages' });
+    await nav.getByRole('button', { name: 'Énergie' }).click();
+    await expect(page.getByRole('heading', { name: 'Consommation mesurée' })).toBeVisible();
+    await expect(page.locator('.orion-slide-in')).toHaveCount(0);
+
+    // Retour à Maison : la fiche ne se rouvre pas toute seule.
+    await nav.getByRole('button', { name: 'Maison' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('.orion-slide-in')).toHaveCount(0);
+
+    // Depuis Énergie, la tuile Cave ouvre bien la fiche… sur la page Maison.
+    await nav.getByRole('button', { name: 'Énergie' }).click();
+    await page.getByRole('button', { name: /Cave à vin · fixe/ }).click();
+    await expect(page.locator('.orion-slide-in')).toBeVisible();
+    await expect(
+      page.locator('.orion-slide-in').getByRole('heading', { name: /Cave à vin/ })
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      /Bonjour|Bon après-midi|Bonsoir/
+    );
+  });
+
   test('tablette : réglage de la taille de l’interface', async ({ page }, testInfo) => {
     test.skip(isPhone(testInfo), 'réglages desktop/tablette uniquement');
 

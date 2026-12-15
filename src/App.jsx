@@ -100,6 +100,12 @@ export default function App() {
   useRealtime();
   useServerSchedules();
 
+  // La fiche d'un équipement (DeviceOverlay) n'est visible que sur la page
+  // Maison : dès qu'on quitte cette page, on referme la sélection en cours.
+  useEffect(() => {
+    if (page !== 'home') useOrionStore.getState().clearSelection();
+  }, [page]);
+
   // Thème actif posé sur <html> : les variables CSS (index.css) s'adaptent.
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;

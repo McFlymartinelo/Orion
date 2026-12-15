@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Lock, LockOpen, RotateCcw } from 'lucide-react';
-import DeviceOverlay from './DeviceOverlay';
 import EnergyGrid from './EnergyGrid';
 import WidgetCard from './widgets/WidgetCard';
 import { ENERGY_WIDGET_TYPES } from '../data/energyWidgets';
@@ -54,6 +53,7 @@ export default function EnergyPage() {
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
   const selectDevice = useOrionStore((s) => s.selectDevice);
   const samples = useEnergyStore((s) => s.samples);
+  const setPage = useLayoutStore((s) => s.setPage);
   const mockup = useLayoutStore((s) => s.theme) === 'mockup';
   const widgets = useEnergyLayoutStore((s) => s.widgets);
   const resetLayout = useEnergyLayoutStore((s) => s.resetLayout);
@@ -99,6 +99,13 @@ export default function EnergyPage() {
   const counterKwh = plugs.reduce((sum, d) => sum + (d.energyKwh || 0), 0);
   const maxPlug = Math.max(1, ...plugs.map((d) => (d.on ? d.watts || 0 : 0)));
 
+  // La fiche détaillée d'un équipement n'existe que sur la page Maison :
+  // depuis Énergie, on ouvre la sélection puis on bascule sur l'accueil.
+  const openDevice = (id) => {
+    selectDevice(id);
+    setPage('home');
+  };
+
   const energy = {
     periodId,
     setPeriodId,
@@ -115,7 +122,7 @@ export default function EnergyPage() {
     plugs,
     rooms,
     maxPlug,
-    selectDevice,
+    selectDevice: openDevice,
     toggleDevice,
     byRoom: estimate.byRoom,
     counterKwh,
@@ -281,7 +288,7 @@ export default function EnergyPage() {
           value={`${formatEnergy(estimate.fixedKwhPerDay)}/j`}
           sub={`≈ ${formatWatts(estimate.fixedW)} en continu · ouvrir la fiche 3D`}
           tone="text-slate-300"
-          onClick={() => selectDevice('cave-a-vin')}
+          onClick={() => openDevice('cave-a-vin')}
         />
         <Stat label={`Pic · ${period.label}`} value={points.length ? formatWatts(peak) : '—'} sub="puissance maximale relevée" />
       </div>
@@ -314,8 +321,6 @@ export default function EnergyPage() {
       ) : (
         <EnergyGrid energy={energy} />
       )}
-
-      <DeviceOverlay />
 
       <div
         role="status"
