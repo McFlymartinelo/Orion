@@ -22,6 +22,33 @@ export const THEMES = [
   { id: 'orion', label: 'Classique' },
   { id: 'mockup', label: 'Maquette' },
 ];
+
+/** Échelles d'affichage globales (facteur appliqué à toute l'interface). */
+export const UI_SCALES = [
+  { id: 'normal', label: 'Normal', factor: 1 },
+  { id: 'large', label: 'Grand', factor: 1.1 },
+  { id: 'xlarge', label: 'Très grand', factor: 1.2 },
+];
+
+/**
+ * Facteur d'échelle associé à l'identifiant stocké.
+ * @param {string} id
+ * @returns {number}
+ */
+export const uiScaleFactor = (id) =>
+  UI_SCALES.find((scale) => scale.id === id)?.factor ?? 1;
+
+// En mode tablette (< 1600 px, hors téléphone), l'interface est un peu
+// agrandie par défaut (110 %) pour rester confortable à bout de bras.
+// Le web/PC (≥ 1600 px) et le téléphone gardent l'échelle normale.
+const DEFAULT_UI_SCALE =
+  typeof window !== 'undefined' &&
+  window.innerWidth >= 768 &&
+  window.innerHeight > 500 &&
+  window.innerWidth < 1600
+    ? 'large'
+    : 'normal';
+
 const MAX_ROWS = 80;
 
 // Lien profond depuis l'accueil ou une notification : `?piece=sejour`
@@ -77,6 +104,8 @@ const useLayoutStore = create(
       airAlertsEnabled: true,
       // Mode absent : drapeau posé par le bouton « Mode absent » (scène Départ).
       awayMode: false,
+      // Taille de l'interface : 'normal' (100 %), 'large' (110 %) ou 'xlarge' (120 %).
+      uiScale: DEFAULT_UI_SCALE,
       // Page affichée ('home' | 'rooms' | 'air' | 'energy') : volontairement hors persistance, on démarre sur la maison.
       page: INITIAL_PIECE ? 'rooms' : 'home',
       // Pièce sélectionnée sur la page « Pièces » (hors persistance, comme la page).
@@ -96,6 +125,8 @@ const useLayoutStore = create(
         set({ standbyNightEnd: clamp(Math.round(Number(hour) || 0), 0, 23) }),
       setAirAlertsEnabled: (enabled) => set({ airAlertsEnabled: Boolean(enabled) }),
       setAwayMode: (awayMode) => set({ awayMode: Boolean(awayMode) }),
+      setUiScale: (uiScale) =>
+        set({ uiScale: UI_SCALES.some((scale) => scale.id === uiScale) ? uiScale : 'normal' }),
       setSelectedRoomId: (selectedRoomId) => set({ selectedRoomId }),
       addWidget: (widget) => set((s) => ({ widgets: [...s.widgets, widget] })),
       removeWidget: (id) => set((s) => ({ widgets: s.widgets.filter((w) => w.id !== id) })),
@@ -143,6 +174,7 @@ const useLayoutStore = create(
         standbyNightEnd: s.standbyNightEnd,
         airAlertsEnabled: s.airAlertsEnabled,
         awayMode: s.awayMode,
+        uiScale: s.uiScale,
       }),
       merge: (persisted, current) => {
         const widgets = Array.isArray(persisted?.widgets)
@@ -182,6 +214,9 @@ const useLayoutStore = create(
               : current.airAlertsEnabled,
           awayMode:
             typeof persisted?.awayMode === 'boolean' ? persisted.awayMode : current.awayMode,
+          uiScale: UI_SCALES.some((scale) => scale.id === persisted?.uiScale)
+            ? persisted.uiScale
+            : current.uiScale,
         };
       },
     }

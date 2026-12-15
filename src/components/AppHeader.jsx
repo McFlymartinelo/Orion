@@ -10,6 +10,7 @@ import { toggleAwayMode } from '../utils/awayMode';
 import StandbySettings from './standby/StandbySettings';
 import ComfortSettings from './comfort/ComfortSettings';
 import ConfigBackupSettings from './settings/ConfigBackupSettings';
+import DisplayScaleSettings from './settings/DisplayScaleSettings';
 import {
   enterBrowserFullscreen,
   exitBrowserFullscreen,
@@ -395,6 +396,7 @@ export default function AppHeader() {
                 </button>
               ))}
 
+              <DisplayScaleSettings />
               <StandbySettings />
               <ComfortSettings />
               <ConfigBackupSettings />

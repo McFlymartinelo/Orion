@@ -7,6 +7,7 @@ import { toggleAwayMode } from '../../utils/awayMode';
 import StandbySettings from '../standby/StandbySettings';
 import ComfortSettings from '../comfort/ComfortSettings';
 import ConfigBackupSettings from '../settings/ConfigBackupSettings';
+import DisplayScaleSettings from '../settings/DisplayScaleSettings';
 
 const TABS = [
   { id: 'home', label: 'Maison', icon: Home },
@@ -175,6 +176,7 @@ export default function MobileTabBar() {
               </button>
             ))}
 
+            <DisplayScaleSettings />
             <StandbySettings />
             <ComfortSettings />
             <ConfigBackupSettings />

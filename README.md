@@ -19,6 +19,12 @@ Sur PC, la scène occupe toute la largeur de l'écran (y compris les ultrawide) 
 le plan est plafonné pour rester lisible, l'espace restant profite aux widgets,
 et la grille gagne en hauteur (lignes de 10 à 16 px) sur les grands écrans.
 
+**Taille de l'interface** : en mode tablette (largeur 768–1599 px, hors
+téléphone), toute l'interface est agrandie par défaut à **110 %** pour rester
+confortable à bout de bras. Réglages → Affichage permet de choisir Normal
+(100 %), Grand (110 %) ou Très grand (120 %) ; le choix est persisté par
+appareil (`useLayoutStore.uiScale`).
+
 ## Disposition des widgets
 
 La disposition par défaut s'adapte à l'appareil :

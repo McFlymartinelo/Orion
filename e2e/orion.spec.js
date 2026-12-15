@@ -19,6 +19,16 @@ async function openHome(page) {
   }
 }
 
+/** Facteur d'échelle appliqué à l'interface (`.orion-root`). */
+async function rootScale(page) {
+  return page.evaluate(() => {
+    const root = document.querySelector('.orion-root');
+    const transform = root ? getComputedStyle(root).transform : 'none';
+    if (!transform || transform === 'none') return 1;
+    return new DOMMatrix(transform).a;
+  });
+}
+
 test.describe('Orion — parcours principaux', () => {
   test('l’accueil se charge sans erreur et sans débordement horizontal', async ({ page }) => {
     const pageErrors = [];
@@ -67,15 +77,38 @@ test.describe('Orion — parcours principaux', () => {
     test.skip(isPhone(testInfo), 'feuille latérale tablette uniquement');
 
     await openHome(page);
+    const scale = await rootScale(page);
+    // En mode tablette, l'interface est agrandie par défaut (110 %).
+    expect(scale).toBeCloseTo(1.1, 2);
+
     await page.getByRole('button', { name: 'Cave à vin. Ouvrir la fiche 3D.' }).click();
     const sheet = page.locator('.orion-slide-in');
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('heading', { name: 'Cave à vin' })).toBeVisible();
     const box = await sheet.boundingBox();
-    expect(Math.round(box.width)).toBeLessThanOrEqual(420);
+    expect(box.width / scale).toBeLessThanOrEqual(421);
     const hero = sheet.locator('section[aria-label^="Aperçu 3D"] > div').first();
     const heroBox = await hero.boundingBox();
-    expect(Math.round(heroBox.height)).toBeLessThanOrEqual(200);
+    expect(heroBox.height / scale).toBeLessThanOrEqual(201);
+  });
+
+  test('tablette : réglage de la taille de l’interface', async ({ page }, testInfo) => {
+    test.skip(isPhone(testInfo), 'réglages desktop/tablette uniquement');
+
+    await openHome(page);
+    await page.getByRole('button', { name: 'Réglages' }).click();
+    const group = page.getByRole('group', { name: 'Taille de l’interface' });
+    await expect(group).toBeVisible();
+
+    await group.getByRole('button', { name: /Normal/ }).click();
+    await expect.poll(() => rootScale(page)).toBeCloseTo(1, 2);
+
+    await group.getByRole('button', { name: /Très grand/ }).click();
+    await expect.poll(() => rootScale(page)).toBeCloseTo(1.2, 2);
+    await expectNoHorizontalOverflow(page);
+
+    await group.getByRole('button', { name: /Grand/ }).click();
+    await expect.poll(() => rootScale(page)).toBeCloseTo(1.1, 2);
   });
 
   test('tablette : réglages, export de sauvegarde et mode absent', async ({ page }, testInfo) => {
@@ -104,6 +137,7 @@ test.describe('Orion — parcours principaux', () => {
 
     await openHome(page);
     await expectNoHorizontalOverflow(page);
+    expect(await rootScale(page)).toBeCloseTo(1, 2);
 
     const tabbar = page.getByRole('navigation', { name: 'Navigation principale' });
     await expect(tabbar).toBeVisible();

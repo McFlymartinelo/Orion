@@ -10,7 +10,7 @@ import StandbyScreen from './components/standby/StandbyScreen';
 import MobileTabBar from './components/mobile/MobileTabBar';
 import ToastHost from './components/ToastHost';
 import useOrionStore from './store/useOrionStore';
-import useLayoutStore from './store/useLayoutStore';
+import useLayoutStore, { uiScaleFactor } from './store/useLayoutStore';
 import useEnergyStore from './store/useEnergyStore';
 import useClimateProgramStore from './store/useClimateProgramStore';
 import useRealtimeStore from './store/useRealtimeStore';
@@ -67,6 +67,8 @@ const syncClimateProgram = () => useClimateProgramStore.getState().fetchProgram(
 
 export default function App() {
   const theme = useLayoutStore((s) => s.theme);
+  const uiScale = useLayoutStore((s) => s.uiScale);
+  const scaleFactor = uiScaleFactor(uiScale);
   const page = useLayoutStore((s) => s.page);
   const homeMode = useLayoutStore((s) => s.homeMode);
   const standbyMinutes = useLayoutStore((s) => s.standbyMinutes);
@@ -146,9 +148,24 @@ export default function App() {
   usePolling(syncHueScenes, withLiveFallback(5 * 60 * 1000), pollOptions);
   usePolling(syncTvStatus, withLiveFallback(TV_POLL_INTERVAL_MS), pollOptions);
 
+  // Échelle globale : le contenu est mis en page dans une zone logique réduite
+  // puis agrandi par transform, pour que toute l'interface (y compris les
+  // feuilles et overlays fixed) suive le réglage « Taille de l'interface ».
+  const rootScaleStyle =
+    scaleFactor !== 1
+      ? {
+          width: `calc(100% / ${scaleFactor})`,
+          height: `calc(100% / ${scaleFactor})`,
+          transform: `scale(${scaleFactor})`,
+          transformOrigin: 'top left',
+        }
+      : undefined;
+
   return (
     <div
       className="orion-root relative flex h-full w-full items-center justify-center overflow-hidden text-slate-100"
+      style={rootScaleStyle}
+      data-ui-scale={uiScale}
       // Tablette : l'appui long sert aux gestes de l'app (plan, graphiques) ;
       // on empêche Chrome d'ouvrir son menu contextuel par-dessus.
       onContextMenu={(event) => {
