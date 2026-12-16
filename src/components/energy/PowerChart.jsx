@@ -5,8 +5,19 @@ import { fmtTime, formatDuration, niceMax } from './energyUtils';
 const CHART_W = 1000;
 const CHART_H = 300;
 
-/** Courbe de puissance : SVG étiré + libellés HTML (texte net), lecture au survol. */
-export default function PowerChart({ points, from, to, segments, gaps = [] }) {
+/**
+ * Courbe de puissance : SVG étiré + libellés HTML (texte net), lecture au survol.
+ * `color` / `label` permettent de teinter la courbe selon la prise choisie.
+ */
+export default function PowerChart({
+  points,
+  from,
+  to,
+  segments,
+  gaps = [],
+  color = '#38bdf8',
+  label = 'Global',
+}) {
   const wrapRef = useRef(null);
   const [hover, setHover] = useState(null);
   const peak = points.reduce((m, [, w]) => Math.max(m, w), 0);
@@ -45,7 +56,7 @@ export default function PowerChart({ points, from, to, segments, gaps = [] }) {
             preserveAspectRatio="none"
             className="h-full w-full overflow-visible"
             role="img"
-            aria-label="Courbe de puissance"
+            aria-label={`Courbe de puissance · ${label}`}
           >
             {[0, 0.5, 1].map((f) => (
               <line
@@ -82,19 +93,20 @@ export default function PowerChart({ points, from, to, segments, gaps = [] }) {
                 <g key={i}>
                   <path
                     d={`${line(seg)} L${x(seg[seg.length - 1][0])} ${y(0)} L${x(seg[0][0])} ${y(0)}Z`}
-                    className="fill-sky-400/15"
+                    fill={color}
+                    fillOpacity="0.15"
                   />
                   <path
                     d={line(seg)}
                     fill="none"
-                    className="stroke-sky-400"
+                    stroke={color}
                     strokeWidth="2"
                     strokeLinejoin="round"
                     vectorEffect="non-scaling-stroke"
                   />
                 </g>
               ) : (
-                <circle key={i} cx={x(seg[0][0])} cy={y(seg[0][1])} r="3" className="fill-sky-400" />
+                <circle key={i} cx={x(seg[0][0])} cy={y(seg[0][1])} r="3" fill={color} />
               )
             )}
           </svg>
@@ -114,6 +126,7 @@ export default function PowerChart({ points, from, to, segments, gaps = [] }) {
                   </span>
                 ) : (
                   <>
+                    <span className="mr-1 text-slate-400">{label} ·</span>
                     <b className="text-white">{formatWatts(hover.point[1])}</b>
                     <span className="ml-1.5 text-slate-400">
                       {fmtTime(hover.point[0])}

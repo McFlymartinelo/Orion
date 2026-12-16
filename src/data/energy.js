@@ -128,6 +128,21 @@ export const measuredWatts = (devices) =>
   Object.values(devices).reduce((sum, d) => sum + (isMeasuredPlug(d) && d.on ? d.watts || 0 : 0), 0);
 
 /**
+ * Détail par prise joignable de la puissance mesurée (mêmes critères que
+ * `measuredWatts`), pour l'historique par prise de la page Énergie.
+ * @param {Record<string, Object>} devices
+ * @returns {Record<string, number>}
+ */
+export function measuredPlugWatts(devices) {
+  const plugs = {};
+  for (const device of Object.values(devices)) {
+    if (!isMeasuredPlug(device)) continue;
+    plugs[device.id] = Math.round((device.on ? device.watts || 0 : 0) * 10) / 10;
+  }
+  return plugs;
+}
+
+/**
  * Puissance estimée (W) d'un équipement non instrumenté.
  * Lumières : nominal × luminosité si allumée ; Alexa : veille permanente.
  * Les prises et les appareils associés à une prise (clim) ne sont pas estimés

@@ -7,29 +7,59 @@ const MIN_GAP_MS = 20 * 1000;
 /** Deux relevés plus proches que ça (client + serveur) sont fusionnés. */
 const MERGE_MS = 15 * 1000;
 
-const isSample = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+const round1 = (value) => Math.round(value * 10) / 10;
+
+function normalizePlugs(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const plugs = {};
+  for (const [id, value] of Object.entries(raw)) {
+    const watts = Number(value);
+    if (!id || !Number.isFinite(watts) || watts < 0) continue;
+    plugs[id] = round1(watts);
+  }
+  return Object.keys(plugs).length ? plugs : null;
+}
 
 /**
- * Fusionne deux séries [timestamp ms, watts] triées. Quand deux relevés se
- * chevauchent (le navigateur et le serveur mesurent la même prise), on garde le
- * plus récent pour ce créneau.
+ * Normalise un relevé : `[t, total]` (ancien format) ou
+ * `[t, total, { idPrise: watts }]`.
+ * @param {unknown} sample
+ * @returns {any | null}
+ */
+export function normalizeSample(sample) {
+  if (!Array.isArray(sample)) return null;
+  const timestamp = Number(sample[0]);
+  const watts = Number(sample[1]);
+  if (!Number.isFinite(timestamp) || !Number.isFinite(watts) || watts < 0) return null;
+  const t = Math.round(timestamp);
+  const total = round1(watts);
+  const plugs = normalizePlugs(sample[2]);
+  return plugs ? [t, total, plugs] : [t, total];
+}
+
+/**
+ * Fusionne deux séries [timestamp ms, watts, plugs?] triées. Quand deux relevés
+ * se chevauchent (le navigateur et le serveur mesurent la même prise), on garde
+ * le plus récent ; un relevé sans détail par prise ne remplace pas un relevé
+ * qui en contient.
  */
 export function mergeSamples(a = [], b = []) {
-  if (!b.length) return a;
-  if (!a.length) return b.slice().sort((x, y) => x[0] - y[0]);
-  const merged = [...a, ...b].sort((x, y) => x[0] - y[0]);
+  const merged = [...a, ...b].map(normalizeSample).filter(Boolean).sort((x, y) => x[0] - y[0]);
+  if (!merged.length) return [];
   const out = [];
   for (const p of merged) {
     const last = out[out.length - 1];
-    if (last && p[0] - last[0] < MERGE_MS) out[out.length - 1] = p;
-    else out.push(p);
+    if (last && p[0] - last[0] < MERGE_MS) {
+      out[out.length - 1] = p[2] || !last[2] ? p : last;
+    } else out.push(p);
   }
   const cutoff = Date.now() - HISTORY_MS;
   return out.filter(([t]) => t >= cutoff);
 }
 
 /**
- * Historique de la puissance mesurée (somme des prises Kasa).
+ * Historique de la puissance mesurée : total des prises Kasa + détail par
+ * prise (`[t, watts, { idPrise: watts }]`) pour la sélection de courbe.
  *
  * La source principale est le serveur (`/api/energy/samples`) : il relève les
  * prises toutes les 30 s et persiste l'historique sur disque, donc la courbe
@@ -47,13 +77,15 @@ const useEnergyStore = create(
       serverBacked: false,
       lastSync: null,
 
-      addSample: (t, watts) =>
+      addSample: (t, watts, plugs = null) =>
         set((s) => {
+          const sample = normalizeSample([t, watts, plugs]);
+          if (!sample) return s;
           const last = s.samples[s.samples.length - 1];
-          if (last && t - last[0] < MIN_GAP_MS) return s;
-          const cutoff = t - HISTORY_MS;
+          if (last && sample[0] - last[0] < MIN_GAP_MS) return s;
+          const cutoff = sample[0] - HISTORY_MS;
           const kept = s.samples.filter(([ts]) => ts >= cutoff);
-          kept.push([t, Math.round(watts * 10) / 10]);
+          kept.push(sample);
           return { samples: kept };
         }),
 
@@ -63,7 +95,9 @@ const useEnergyStore = create(
           const res = await fetch('/api/energy/samples');
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          const incoming = Array.isArray(data?.samples) ? data.samples.filter(isSample) : [];
+          const incoming = Array.isArray(data?.samples)
+            ? data.samples.map(normalizeSample).filter(Boolean)
+            : [];
           set((s) => ({
             samples: mergeSamples(s.samples, incoming),
             serverBacked: true,
@@ -86,7 +120,8 @@ const useEnergyStore = create(
         const raw = Array.isArray(persisted?.samples) ? persisted.samples : [];
         const cutoff = Date.now() - HISTORY_MS;
         const samples = raw
-          .filter((p) => isSample(p) && p[0] >= cutoff)
+          .map(normalizeSample)
+          .filter((sample) => sample && sample[0] >= cutoff)
           .sort((a, b) => a[0] - b[0]);
         return { ...current, samples };
       },

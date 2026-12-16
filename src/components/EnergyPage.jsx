@@ -127,6 +127,7 @@ export default function EnergyPage() {
     byRoom: estimate.byRoom,
     counterKwh,
     estimate,
+    samples,
   };
 
   const resetButton = (

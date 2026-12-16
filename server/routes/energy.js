@@ -16,14 +16,24 @@ import { getAllMatterStatuses, isMatterConfigured } from '../matterClient.js';
 let energyCollecting = false;
 let energyTimer = null;
 
-/** Enregistre un relevé à partir de statuts Kasa déjà récupérés. */
+/**
+ * Enregistre un relevé à partir de statuts Kasa / Matter déjà récupérés.
+ * La puissance de chaque prise joignable est conservée en plus du total ;
+ * une prise hors ligne est simplement absente du relevé.
+ */
 export function recordEnergyFromStatuses(statuses) {
   const measured = (statuses ?? []).filter(
     (s) => s && !s.error && (s.hasEmeter ?? s.hasMeter)
   );
   if (!measured.length) return null; // aucune prise joignable : surtout pas un faux 0 W
-  const watts = measured.reduce((sum, s) => sum + (s.on ? s.watts || 0 : 0), 0);
-  addEnergySample(Date.now(), watts);
+  const plugs = {};
+  let watts = 0;
+  for (const status of measured) {
+    const value = status.on ? Number(status.watts) || 0 : 0;
+    watts += value;
+    if (status.id) plugs[status.id] = Math.round(value * 10) / 10;
+  }
+  addEnergySample(Date.now(), watts, plugs);
   return watts;
 }
 

@@ -2,7 +2,7 @@ import { ChevronDown, Plug } from 'lucide-react';
 
 /**
  * Sélecteur de prise : bouton compact ou complet et liste déroulante.
- * @param {{ allPlugs: Array<object>, pickerOptions: Array<{ id: string, label: string }>, effectiveSelection: string, selectedLabel: string, pickerOpen: boolean, onToggle: () => void, onSelect: (id: string) => void, pickerRef: React.RefObject<HTMLDivElement>, compactWidth: boolean, singleColor: string, allColorsGradient: string, colorFor: (id: string) => string }} props
+ * @param {{ allPlugs: Array<object>, pickerOptions: Array<{ id: string, label: string }>, effectiveSelection: string, selectedLabel: string, pickerOpen: boolean, onToggle: () => void, onSelect: (id: string) => void, pickerRef: React.RefObject<HTMLDivElement>, compactWidth: boolean, singleColor: string, allColorsGradient: string, colorFor: (id: string) => string, menuAlign?: 'left' | 'right' }} props
  */
 export default function PlugPicker({
   allPlugs,
@@ -17,6 +17,7 @@ export default function PlugPicker({
   singleColor,
   allColorsGradient,
   colorFor,
+  menuAlign = 'right',
 }) {
   if (allPlugs.length === 0) return null;
 
@@ -64,7 +65,9 @@ export default function PlugPicker({
         <div
           role="listbox"
           aria-label="Prise à afficher"
-          className="absolute right-0 top-full z-30 mt-1 min-w-[160px] overflow-hidden rounded-xl border border-white/15 bg-[var(--orion-modal)] p-1 shadow-[0_12px_30px_rgba(0,0,0,0.55)]"
+          className={`absolute top-full z-30 mt-1 min-w-[160px] overflow-hidden rounded-xl border border-white/15 bg-[var(--orion-modal)] p-1 shadow-[0_12px_30px_rgba(0,0,0,0.55)] ${
+            menuAlign === 'left' ? 'left-0' : 'right-0'
+          }`}
         >
           {pickerOptions.map((option) => {
             const active = option.id === effectiveSelection;

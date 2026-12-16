@@ -16,7 +16,7 @@ import useClimateProgramStore from './store/useClimateProgramStore';
 import useRealtimeStore from './store/useRealtimeStore';
 import useRealtime from './hooks/useRealtime';
 import useServerSchedules from './hooks/useServerSchedules';
-import { measuredWatts } from './data/energy';
+import { measuredPlugWatts, measuredWatts } from './data/energy';
 import { useTier, useIsPhone } from './hooks/useMediaQuery';
 import usePolling from './hooks/usePolling';
 import useScheduler from './hooks/useScheduler';
@@ -58,7 +58,11 @@ const tuyaPollDelay = () => {
 const sampleMeasuredWatts = () => {
   const { devices, kasa, matter } = useOrionStore.getState();
   if (kasa.connected || matter.connected) {
-    useEnergyStore.getState().addSample(Date.now(), measuredWatts(devices));
+    useEnergyStore.getState().addSample(
+      Date.now(),
+      measuredWatts(devices),
+      measuredPlugWatts(devices)
+    );
   }
 };
 

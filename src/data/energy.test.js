@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { estimateConsumption, FIXED_LOAD_KWH_PER_DAY, FIXED_LOAD_W } from './energy';
+import {
+  estimateConsumption,
+  FIXED_LOAD_KWH_PER_DAY,
+  FIXED_LOAD_W,
+  measuredPlugWatts,
+} from './energy';
 import { initialDevices } from './mockData';
 
 describe('estimateConsumption', () => {
@@ -101,6 +106,23 @@ describe('parc des prises', () => {
     expect(chambre2.plugs).toContainEqual(
       expect.objectContaining({ id: 'tplink-pc', name: 'Prise PC', watts: 219 })
     );
+  });
+
+  it('détaille la puissance par prise mesurée joignable', () => {
+    const devices = {
+      pc: { id: 'tplink-pc', type: 'tplink', hasEmeter: true, on: true, watts: 219.04 },
+      verres: { id: 'tplink-verres', type: 'tplink', hasEmeter: true, on: false, watts: 0 },
+      clim: {
+        id: 'tplink-clim',
+        type: 'tplink',
+        hasEmeter: true,
+        on: true,
+        watts: 9,
+        offline: true,
+      },
+    };
+
+    expect(measuredPlugWatts(devices)).toEqual({ 'tplink-pc': 219, 'tplink-verres': 0 });
   });
 
   it('garde la prise PC dans Chambre 2 même hors ligne ou en synchro', () => {

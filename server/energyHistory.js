@@ -1,4 +1,4 @@
-// Historique de la puissance mesurée (somme des prises Kasa), relevé côté
+// Historique de la puissance mesurée (total + détail par prise), relevé côté
 // serveur toutes les 30 s et persisté sur disque. C'est ce qui évite les trous
 // de la page Énergie quand le navigateur est fermé : le serveur continue de
 // collecter, et le fichier survit aux rebuilds Docker (volume orion-data).
@@ -20,12 +20,45 @@ const MIN_GAP_MS = 10 * 1000;
 /** Écriture disque groupée pour ne pas marteler le volume. */
 const SAVE_DEBOUNCE_MS = 15 * 1000;
 
-/** @type {[number, number][]} */
+/** @type {(number | { [deviceId: string]: number })[][]} */
 let samples = [];
 let saveTimer = null;
 
-const isPair = (p) =>
-  Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+const round1 = (value) => Math.round(value * 10) / 10;
+
+/**
+ * Nettoie la carte des puissances par prise d'un relevé.
+ * @param {unknown} raw
+ * @returns {Record<string, number> | null}
+ */
+function normalizePlugs(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const plugs = {};
+  for (const [id, value] of Object.entries(raw)) {
+    const watts = Number(value);
+    if (!id || !Number.isFinite(watts) || watts < 0) continue;
+    plugs[id] = round1(watts);
+  }
+  return Object.keys(plugs).length ? plugs : null;
+}
+
+/**
+ * Normalise un relevé : `[t, total]` (ancien format) ou
+ * `[t, total, { idPrise: watts }]`. Le troisième élément est optionnel pour
+ * rester compatible avec les relevés déjà enregistrés sur disque.
+ * @param {unknown} sample
+ * @returns {any | null}
+ */
+export function normalizeSample(sample) {
+  if (!Array.isArray(sample)) return null;
+  const timestamp = Number(sample[0]);
+  const watts = Number(sample[1]);
+  if (!Number.isFinite(timestamp) || !Number.isFinite(watts) || watts < 0) return null;
+  const t = Math.round(timestamp);
+  const total = round1(watts);
+  const plugs = normalizePlugs(sample[2]);
+  return plugs ? [t, total, plugs] : [t, total];
+}
 
 function load() {
   if (!existsSync(STORE_PATH)) return [];
@@ -34,8 +67,8 @@ function load() {
     const list = Array.isArray(raw) ? raw : raw?.samples;
     const cutoff = Date.now() - HISTORY_MS;
     return (Array.isArray(list) ? list : [])
-      .filter((p) => isPair(p) && p[0] >= cutoff)
-      .map(([t, w]) => [Math.round(t), Math.round(w * 10) / 10])
+      .map(normalizeSample)
+      .filter((sample) => sample && sample[0] >= cutoff)
       .sort((a, b) => a[0] - b[0]);
   } catch {
     return [];
@@ -68,16 +101,20 @@ function scheduleSave() {
   saveTimer.unref?.();
 }
 
-/** Ajoute un relevé [timestamp, watts] en respectant la fenêtre de 24 h. */
-export function addSample(t, watts) {
-  if (!Number.isFinite(t) || !Number.isFinite(watts) || watts < 0) return;
+/**
+ * Ajoute un relevé [timestamp, watts, plugs?] en respectant la fenêtre de 24 h.
+ * `plugs` associe chaque prise mesurée joignable à sa puissance en watts.
+ */
+export function addSample(t, watts, plugs = null) {
+  const sample = normalizeSample([t, watts, plugs]);
+  if (!sample) return;
   const last = samples[samples.length - 1];
-  if (last && t - last[0] < MIN_GAP_MS) return;
-  const cutoff = t - HISTORY_MS;
+  if (last && sample[0] - last[0] < MIN_GAP_MS) return;
+  const cutoff = sample[0] - HISTORY_MS;
   if (samples.length && samples[0][0] < cutoff) {
     samples = samples.filter(([ts]) => ts >= cutoff);
   }
-  samples.push([Math.round(t), Math.round(watts * 10) / 10]);
+  samples.push(sample);
   scheduleSave();
 }
 
@@ -92,7 +129,9 @@ export function getSamples(since) {
     if (samples[mid][0] < from) lo = mid + 1;
     else hi = mid;
   }
-  return samples.slice(lo).map(([t, w]) => [t, w]);
+  return samples.slice(lo).map((sample) =>
+    sample[2] ? [sample[0], sample[1], { ...sample[2] }] : [sample[0], sample[1]]
+  );
 }
 
 export function getMeta() {
