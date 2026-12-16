@@ -152,12 +152,23 @@ export default function EnergyRoomsBody({ energy }) {
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-0.5">
         {rows.map((row) => {
           const subs = [
-            ...row.plugs.map((plug) => ({
-              key: `plug-${plug.id}`,
-              name: plug.name,
-              value: plug.watts > 0 ? formatWatts(plug.watts) : 'éteinte',
-              hint: 'Prise avec compteur (mesurée)',
-            })),
+            ...row.plugs.map((plug) => {
+              const unknown = Boolean(plug.offline || plug.pending);
+              return {
+                key: `plug-${plug.id}`,
+                name: plug.name,
+                value: unknown
+                  ? plug.pending
+                    ? 'synchro…'
+                    : 'hors ligne'
+                  : plug.watts > 0
+                    ? formatWatts(plug.watts)
+                    : 'éteinte',
+                hint: unknown
+                  ? 'Prise avec compteur, actuellement indisponible'
+                  : 'Prise avec compteur (mesurée)',
+              };
+            }),
             ...row.fixedLoads.map((load) => ({
               key: `fixed-${load.id}`,
               name: load.name,

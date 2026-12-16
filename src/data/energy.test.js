@@ -81,4 +81,49 @@ describe('parc des prises', () => {
     });
     expect(initialDevices['tplink-tv']).toBeUndefined();
   });
+
+  it('compte la prise PC mesurée dans la puissance et le détail de Chambre 2', () => {
+    const devices = {
+      ...initialDevices,
+      'tplink-pc': {
+        ...initialDevices['tplink-pc'],
+        on: true,
+        watts: 219,
+        pending: false,
+        offline: false,
+      },
+    };
+    const estimate = estimateConsumption(devices);
+    const chambre2 = estimate.byRoom.find((room) => room.id === 'chambre2');
+
+    expect(chambre2).toBeTruthy();
+    expect(chambre2.measuredW).toBeCloseTo(219, 1);
+    expect(chambre2.plugs).toContainEqual(
+      expect.objectContaining({ id: 'tplink-pc', name: 'Prise PC', watts: 219 })
+    );
+  });
+
+  it('garde la prise PC dans Chambre 2 même hors ligne ou en synchro', () => {
+    const devices = {
+      ...initialDevices,
+      'tplink-pc': {
+        ...initialDevices['tplink-pc'],
+        watts: 0,
+        pending: true,
+        offline: false,
+      },
+    };
+    const estimate = estimateConsumption(devices);
+    const chambre2 = estimate.byRoom.find((room) => room.id === 'chambre2');
+
+    expect(chambre2.measuredW).toBe(0);
+    expect(chambre2.plugs).toContainEqual(
+      expect.objectContaining({
+        id: 'tplink-pc',
+        name: 'Prise PC',
+        watts: 0,
+        pending: true,
+      })
+    );
+  });
 });

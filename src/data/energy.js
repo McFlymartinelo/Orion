@@ -221,11 +221,28 @@ export function estimateConsumption(devices) {
       const room = roomOf(device.room);
       measuredW += watts;
       room.measuredW += watts;
-      // Détail par prise pour le dépliage « Par pièce » (clim, verres…).
+      // Détail par prise pour le dépliage « Par pièce » (clim, verres, PC…).
       room.plugs.push({
         id: device.id,
         name: plugLabels.get(device.id) ?? device.name,
         watts,
+      });
+      continue;
+    }
+
+    // Prise avec compteur mais hors ligne / en synchro : on la garde dans le
+    // détail de sa pièce avec son état, sans la compter dans la puissance.
+    if (
+      device.type === DEVICE_TYPES.TPLINK &&
+      device.hasEmeter !== false &&
+      !GROUP_PLUG_IDS.has(device.id)
+    ) {
+      roomOf(device.room).plugs.push({
+        id: device.id,
+        name: plugLabels.get(device.id) ?? device.name,
+        watts: 0,
+        offline: Boolean(device.offline),
+        pending: Boolean(device.pending),
       });
       continue;
     }
@@ -337,7 +354,7 @@ export function estimateConsumption(devices) {
           entry.fixedW +
           entry.groupEstimatedW,
       }))
-      .filter((room) => room.totalW > 0)
+      .filter((room) => room.totalW > 0 || room.measuredW > 0 || room.plugs.length > 0)
       .sort((a, b) => b.totalW - a.totalW),
   };
 }
