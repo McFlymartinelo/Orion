@@ -75,7 +75,16 @@ export const RENDU_GROUPES = {
     appareils: ['hueplay-bureau-gauche', 'hueplay-bureau-droite'],
     hotspot: { x: 38.2, y: 57.6 },
   },
-  pc: { libelle: 'PC', appareils: [], hotspot: { x: 36.9, y: 53.1 } },
+  // Prise PC : alimente le bureau (chambre 2). Ce n'est pas une lumière :
+  // pas de calque d'éclairage, et un simple toucher ouvre la fiche au lieu de
+  // couper l'alimentation du PC.
+  pc: {
+    libelle: 'Prise PC',
+    appareils: ['tplink-pc'],
+    hotspot: { x: 36.9, y: 53.1 },
+    sansCalque: true,
+    ouvreFiche: true,
+  },
 };
 
 /** Groupes ayant au moins un appareil : seuls ceux-là ont un calque et un point cliquable. */
