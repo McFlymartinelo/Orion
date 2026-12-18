@@ -742,9 +742,11 @@ ZIGBEE_SENSORS=sejour:capteur_sejour,chambre1:capteur_chambre1
 ```
 
 Ils alimentent les tuiles des pièces, l'en-tête de la page Pièces et le widget
-« Température d'une pièce » (température, humidité, pile, tendance). Au séjour,
-Netatmo reste utilisé si aucun capteur Zigbee n'est mappé. Détails d'appairage
-et de calibration : [`deploy/zigbee/README.md`](deploy/zigbee/README.md).
+« Température d'une pièce » (température, humidité, pile, tendance). La page
+Air affiche aussi un panneau **Thermomètres Zigbee** par pièce en complément de
+la station Netatmo. Au séjour, Netatmo reste utilisé si aucun capteur Zigbee
+n'est mappé. Détails d'appairage et de calibration :
+[`deploy/zigbee/README.md`](deploy/zigbee/README.md).
 
 ## Connexion à la TV Philips (jointSPACE local)
 

@@ -118,8 +118,9 @@ curl -s http://127.0.0.1:4000/api/zigbee/sensors
   configurable sur n'importe quelle pièce ; affiche température, confort,
   humidité, tendance, pile et « hors ligne » si besoin.
 - Pour le **séjour**, si aucun capteur Zigbee n'est mappé, Orion continue
-  d'utiliser Netatmo. La page Air et le bandeau historique restent ceux de la
-  station Netatmo.
+  d'utiliser Netatmo. La page Air affiche en plus un panneau **Thermomètres
+  Zigbee** (température, humidité, pile, fraîcheur du relevé par pièce) en
+  complément de la station Netatmo et de son historique.
 
 ## 6. Calibration et fréquence de report
 
