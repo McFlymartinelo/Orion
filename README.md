@@ -677,6 +677,10 @@ l'état sur MQTT, Orion s'y abonne.
 > §4bis. Sans dongle, les têtes ne peuvent être contrôlées que par un hub
 > propriétaire (ZBBridge, iHost, Echo avec radio Zigbee) — et Orion serait alors
 > aveugle : pas de consigne, pas de piles, pas de planning.
+>
+> **Orion hébergé sur le même serveur Debian que le dongle** : utiliser le stack
+> local `docker compose --profile zigbee up -d` (Mosquitto + Zigbee2MQTT dans le
+> `compose.yaml` racine), détaillé dans [`deploy/zigbee/README.md`](deploy/zigbee/README.md).
 
 ### 1. Mapper les têtes
 
@@ -726,6 +730,21 @@ interne, et Zigbee2MQTT ne fait pas la synchronisation à ta place.
 - Moteur audible en phase de réglage — à éviter juste à côté d'un lit.
 - Portée Zigbee : une prise Zigbee sur secteur (~10 €) sert de répéteur si la
   box est loin des chambres.
+
+### Thermomètres Zigbee (SNZB-02D / SNZB-02P)
+
+Les thermomètres/hygromètres Zigbee sont lus via le même pont
+Zigbee2MQTT/Mosquitto. Dans `.env`, les mapper par **pièce Orion** :
+
+```dotenv
+# ZIGBEE_SENSORS=<pièce>:<friendly name Z2M>,…
+ZIGBEE_SENSORS=sejour:capteur_sejour,chambre1:capteur_chambre1
+```
+
+Ils alimentent les tuiles des pièces, l'en-tête de la page Pièces et le widget
+« Température d'une pièce » (température, humidité, pile, tendance). Au séjour,
+Netatmo reste utilisé si aucun capteur Zigbee n'est mappé. Détails d'appairage
+et de calibration : [`deploy/zigbee/README.md`](deploy/zigbee/README.md).
 
 ## Connexion à la TV Philips (jointSPACE local)
 

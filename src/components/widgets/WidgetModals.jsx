@@ -195,7 +195,8 @@ export function ConfigModal({ widget, onChangeRoom, onRemove, onClose }) {
             {!type.room && <p className="mt-2 text-[10px] text-slate-500">Ce widget n’a pas de réglage de pièce.</p>}
             {isRoomTemp && (
               <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
-                La station Netatmo mesure le séjour. Les autres pièces restent sans capteur.
+                Les capteurs Zigbee appairés dans Zigbee2MQTT (ZIGBEE_SENSORS) alimentent leur
+                pièce. Sans capteur Zigbee, le séjour utilise la station Netatmo.
               </p>
             )}
           </>

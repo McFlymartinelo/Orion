@@ -30,5 +30,61 @@ services:
     # network_mode: host
     # (sous Linux uniquement ; retirez alors le mapping ports: ci-dessus)
 
+  # ── Zigbee local (profil « zigbee ») : Mosquitto + Zigbee2MQTT ─────────────
+  # Sur le même serveur qu'Orion et sur le réseau Docker du projet :
+  # Orion les joint par `mqtt://mosquitto:1883` (aucun port MQTT sur le LAN).
+  # Démarrage : docker compose --profile zigbee up -d
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: orion-mosquitto
+    restart: unless-stopped
+    profiles: ["zigbee"]
+    volumes:
+      - ./deploy/zigbee/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./deploy/zigbee/mosquitto-data:/mosquitto/data
+    ports:
+      # Accessible uniquement depuis l'hôte pour le débogage ; Orion et Z2M
+      # passent par le réseau Docker (mosquitto:1883).
+      - "127.0.0.1:1883:1883"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  zigbee2mqtt:
+    image: ghcr.io/koenkk/zigbee2mqtt:2
+    container_name: orion-zigbee2mqtt
+    restart: unless-stopped
+    profiles: ["zigbee"]
+    depends_on:
+      - mosquitto
+    ports:
+      # Interface d'appairage (onboarding + frontend). LAN uniquement : ne pas
+      # exposer ce port sur Internet.
+      - "${ZIGBEE_FRONTEND_PORT:-8080}:8080"
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      ZIGBEE2MQTT_CONFIG_MQTT_SERVER: mqtt://mosquitto:1883
+      ZIGBEE2MQTT_CONFIG_MQTT_BASE_TOPIC: zigbee2mqtt
+      ZIGBEE2MQTT_CONFIG_SERIAL_PORT: /dev/ttyACM0
+      ZIGBEE2MQTT_CONFIG_SERIAL_ADAPTER: ember
+      ZIGBEE2MQTT_CONFIG_SERIAL_BAUDRATE: "115200"
+      ZIGBEE2MQTT_CONFIG_SERIAL_RTSCTS: "false"
+      ZIGBEE2MQTT_CONFIG_FRONTEND_ENABLED: "true"
+      ZIGBEE2MQTT_CONFIG_FRONTEND_PORT: "8080"
+      ZIGBEE2MQTT_CONFIG_ADVANCED_LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - ./deploy/zigbee/zigbee2mqtt-data:/app/data
+      - /run/udev:/run/udev:ro
+    devices:
+      # Dongle-LMG21 : chemin stable by-id côté hôte → /dev/ttyACM0 dans le conteneur.
+      - "${ZIGBEE_SERIAL_PORT:-/dev/serial/by-id/usb-SONOFF_SONOFF_Dongle_Lite_MG21_d4b7f6106718f01194d8657d887153e-if00-port0}:/dev/ttyACM0"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   orion-data:

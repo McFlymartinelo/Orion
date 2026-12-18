@@ -147,7 +147,7 @@ export const WIDGET_TYPES = {
   roomtemp: {
     name: 'Température d’une pièce',
     icon: Thermometer,
-    desc: 'Capteur et confort d’une pièce',
+    desc: 'Capteur Zigbee ou Netatmo, humidité et confort',
     group: 'existing',
     minW: 190,
     minH: 100,

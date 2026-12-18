@@ -5,7 +5,7 @@ import useLayoutStore from '../store/useLayoutStore';
 import useAirData from '../hooks/useAirData';
 import { DEVICE_TYPES, LIGHT_DEVICE_TYPES } from '../data/mockData';
 import { formatTemp } from '../utils/format';
-import { co2Level } from '../utils/airQuality';
+import { co2Level, formatPctFr } from '../utils/airQuality';
 import { useIsMobile } from '../hooks/useMediaQuery';
 import RoomNav from './rooms/RoomNav';
 import LightCard from './rooms/LightCard';
@@ -32,6 +32,7 @@ export default function RoomsPage() {
   const rooms = useOrionStore((s) => s.rooms);
   const scenes = useOrionStore((s) => s.scenes);
   const netatmo = useOrionStore((s) => s.netatmo);
+  const zigbeeSensors = useOrionStore((s) => s.zigbee?.sensors);
   const air = useAirData();
   const activeScene = useOrionStore((s) => s.activeScene);
   const applyScene = useOrionStore((s) => s.applyScene);
@@ -93,14 +94,22 @@ export default function RoomsPage() {
         ? `Aucune lumière allumée sur ${lightTotal}`
         : `${lightOn} lumière${lightOn > 1 ? 's' : ''} allumée${lightOn > 1 ? 's' : ''} sur ${lightTotal}`;
 
+  const roomSensor = zigbeeSensors?.[room.id] ?? null;
+  const sensorTemp = Number.isFinite(roomSensor?.temperature) ? roomSensor.temperature : null;
+  const sensorHumidity = Number.isFinite(roomSensor?.humidity) ? roomSensor.humidity : null;
   const roomTemp =
-    room.id === 'sejour' ? air.data?.indoorTemp ?? netatmo.indoorTemp : climate?.currentTemp ?? null;
+    sensorTemp ??
+    (room.id === 'sejour' ? air.data?.indoorTemp ?? netatmo.indoorTemp : climate?.currentTemp ?? null);
+  const roomHumidity =
+    sensorHumidity ??
+    (room.id === 'sejour' ? air.data?.indoorHumidity ?? netatmo.indoorHumidity : null);
   const co2Info =
     room.id === 'sejour' && air.data?.co2 != null ? co2Level(air.data.co2) : null;
   const contextParts = [
     surfaceLabel(room.surface),
     lightSummary,
     roomTemp != null ? formatTemp(roomTemp) : null,
+    roomHumidity != null ? `Humidité ${formatPctFr(roomHumidity)}` : null,
   ].filter(Boolean);
 
   // Lien profond : la pièce (et éventuellement la lampe) peut venir de l'URL.

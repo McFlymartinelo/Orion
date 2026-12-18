@@ -51,14 +51,20 @@ export const selectRoomSummary = (roomId) => (state) => {
   const room = state.rooms?.find((r) => r.id === roomId);
   const lights = devices.filter((d) => LIGHT_DEVICE_TYPES.has(d.type));
   const plugs = devices.filter((d) => d.type === DEVICE_TYPES.TPLINK);
-  // Un seul capteur Netatmo (séjour) : on ne l'attribue pas aux autres pièces.
-  const hasSensor = roomId === 'sejour';
+  // Capteur Zigbee de la pièce en priorité ; sinon un seul capteur Netatmo
+  // (séjour), qu'on n'attribue pas aux autres pièces.
+  const sensor = state.zigbee?.sensors?.[roomId];
+  const hasNetatmo = roomId === 'sejour';
+  const sensorTemp = Number.isFinite(sensor?.temperature) ? sensor.temperature : null;
+  const sensorHumidity = Number.isFinite(sensor?.humidity) ? sensor.humidity : null;
 
   return {
     id: roomId,
     name: room?.name ?? roomId,
-    temperature: hasSensor ? state.netatmo?.indoorTemp ?? null : null,
-    humidity: hasSensor ? state.netatmo?.indoorHumidity ?? null : null,
+    temperature:
+      sensorTemp ?? (hasNetatmo ? state.netatmo?.indoorTemp ?? null : null),
+    humidity:
+      sensorHumidity ?? (hasNetatmo ? state.netatmo?.indoorHumidity ?? null : null),
     lightsOn: lights.filter(isKnownOn).length,
     lightsTotal: lights.length,
     plugsOn: plugs.filter(isKnownOn).length,
@@ -104,7 +110,9 @@ const SERVICE_DEFINITIONS = [
   {
     id: 'zigbee',
     label: 'Zigbee',
-    configured: (devices) => devices.some((d) => Boolean(d.zigbeeId)),
+    configured: (devices, state) =>
+      devices.some((d) => Boolean(d.zigbeeId)) ||
+      Object.keys(state.zigbee?.sensors ?? {}).length > 0,
     connected: (state) => Boolean(state.zigbee?.connected),
   },
   {
@@ -142,7 +150,7 @@ const SERVICE_VIEWS = Object.fromEntries(
 export const selectOfflineServices = (state) => {
   const devices = Object.values(state.devices ?? {});
   return SERVICE_DEFINITIONS.filter(
-    (service) => service.configured(devices) && !service.connected(state)
+    (service) => service.configured(devices, state) && !service.connected(state)
   ).map(({ id }) => SERVICE_VIEWS[id]);
 };
 

@@ -71,6 +71,7 @@ function indicationFor(mode, current, target) {
  */
 export default function RoomClimateCard({ device }) {
   const indoorTemp = useOrionStore((s) => s.netatmo.indoorTemp);
+  const roomSensor = useOrionStore((s) => s.zigbee?.sensors?.[device?.room]);
   const adjustTargetTemp = useOrionStore((s) => s.adjustTargetTemp);
   const setClimateMode = useOrionStore((s) => s.setClimateMode);
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
@@ -90,18 +91,23 @@ export default function RoomClimateCard({ device }) {
   const colored = on && known;
 
   const target = device.targetTemp ?? 21;
-  // Au séjour, Netatmo est la sonde de référence : elle mesure le confort au
-  // niveau de vie, alors que la sonde de la clim (près de l'unité, souvent en
-  // hauteur) peut dériver de plus d'un degré. Dans les autres pièces, la sonde
-  // de la clim reste la seule source.
-  const netatmoTemp = device.room === 'sejour' ? indoorTemp : null;
-  const current = netatmoTemp ?? device.currentTemp;
-  const currentSource = netatmoTemp == null && current != null ? 'Clim' : 'Pièce';
-  // Au séjour, on garde la sonde de la clim lisible en secondaire quand elle
-  // s'écarte nettement de Netatmo (utile pour comprendre pourquoi la clim coupe
+  // Le capteur Zigbee de la pièce est la sonde de référence quand il existe.
+  // Sinon, au séjour, Netatmo reste prioritaire sur la sonde de la clim (près
+  // de l'unité, souvent en hauteur). Dans les autres pièces, la sonde de la
+  // clim reste la seule source.
+  const roomSensorTemp = Number.isFinite(roomSensor?.temperature)
+    ? roomSensor.temperature
+    : null;
+  const netatmoTemp = roomSensorTemp == null && device.room === 'sejour' ? indoorTemp : null;
+  const referenceTemp = roomSensorTemp ?? netatmoTemp;
+  const current = referenceTemp ?? device.currentTemp;
+  const currentSource = referenceTemp == null && current != null ? 'Clim' : 'Pièce';
+  // On garde la sonde de la clim lisible en secondaire quand elle s'écarte
+  // nettement de la référence (utile pour comprendre pourquoi la clim coupe
   // avant la température affichée).
-  const climTemp = netatmoTemp != null ? device.currentTemp ?? null : null;
-  const showClimTemp = climTemp != null && Math.abs(climTemp - netatmoTemp) >= 0.5;
+  const climTemp = referenceTemp != null ? device.currentTemp ?? null : null;
+  const showClimTemp =
+    climTemp != null && referenceTemp != null && Math.abs(climTemp - referenceTemp) >= 0.5;
   const controlsDisabled = !known || busy;
   const modesDisabled = offline || pending || busy;
   const consigneDisabled = controlsDisabled || !on || modeId === 'fan';

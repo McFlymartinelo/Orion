@@ -18,6 +18,7 @@ const MODE_LABELS = {
 export default function QuickClimate({ variant = 'full' }) {
   const clim = useOrionStore((s) => s.devices['clim-mobile']);
   const indoorTemp = useOrionStore((s) => s.netatmo.indoorTemp);
+  const zigbeeSensors = useOrionStore((s) => s.zigbee?.sensors);
   const adjustTargetTemp = useOrionStore((s) => s.adjustTargetTemp);
   const toggleDevice = useOrionStore((s) => s.toggleDevice);
   const syncMideaStatus = useOrionStore((s) => s.syncMideaStatus);
@@ -43,10 +44,14 @@ export default function QuickClimate({ variant = 'full' }) {
   }
 
   const target = clim.targetTemp ?? 21;
-  // Au séjour, on affiche la sonde Netatmo (référence du confort réel) plutôt
-  // que celle de la clim, qui peut dériver de plus d'un degré.
-  const netatmoTemp = clim.room === 'sejour' ? indoorTemp : null;
-  const current = netatmoTemp ?? clim.currentTemp;
+  // Le capteur Zigbee de la pièce est la référence quand il existe ; sinon au
+  // séjour on affiche la sonde Netatmo plutôt que celle de la clim, qui peut
+  // dériver de plus d'un degré.
+  const sensorTemp = zigbeeSensors?.[clim.room]?.temperature;
+  const referenceTemp =
+    (Number.isFinite(sensorTemp) ? sensorTemp : null) ??
+    (clim.room === 'sejour' ? indoorTemp : null);
+  const current = referenceTemp ?? clim.currentTemp;
   const modeLabel = clim.on ? MODE_LABELS[clim.mode] ?? 'Auto' : 'En veille';
   const offline = clim.offline && !clim.pending;
 

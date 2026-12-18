@@ -3,51 +3,74 @@ import { trendArrow } from '../../../utils/airQuality';
 import { clampRatio, fmtPct, fmtTemp } from './bodyUtils';
 
 /**
- * Température d'une pièce (capteur Netatmo du séjour uniquement).
+ * Température d'une pièce : capteur Zigbee de la pièce s'il est configuré
+ * (ZIGBEE_SENSORS), sinon station Netatmo pour le séjour.
  * @param {{ widget: Object, bh: number }} props
  */
 export default function RoomTempBody({ widget, bh }) {
   const rooms = useOrionStore((s) => s.rooms);
   const netatmo = useOrionStore((s) => s.netatmo);
-  const room = rooms.find((r) => r.id === widget.room);
   const isGlobal = widget.room === 'all';
-  // Un seul capteur Netatmo (séjour) : on l'annonce clairement dans les autres pièces.
-  const hasSensor = isGlobal || widget.room === 'sejour';
-  const temp = hasSensor ? netatmo.indoorTemp : null;
+  const roomId = isGlobal ? 'sejour' : widget.room;
+  const sensor = useOrionStore((s) => s.zigbee?.sensors?.[roomId] ?? null);
+  const room = rooms.find((r) => r.id === roomId);
 
-  if (!hasSensor) {
+  const sensorTemp = Number.isFinite(sensor?.temperature) ? sensor.temperature : null;
+  const netatmoTemp =
+    roomId === 'sejour' && Number.isFinite(netatmo.indoorTemp) ? netatmo.indoorTemp : null;
+  const temp = sensorTemp ?? netatmoTemp;
+  const fromZigbee = sensorTemp != null;
+
+  if (temp == null) {
+    const message = sensor
+      ? sensor.error
+        ? 'Capteur Zigbee hors ligne.'
+        : 'Capteur Zigbee en attente de mesure…'
+      : 'Aucun capteur de température dans cette pièce.';
     return (
       <div className="flex min-h-0 flex-1 flex-col justify-center">
         <p className="truncate text-[11px] font-semibold text-slate-200">{room?.name ?? 'Pièce'}</p>
-        <p className="mt-0.5 text-[9px] leading-snug text-slate-500">
-          Aucun capteur de température dans cette pièce.
-        </p>
+        <p className="mt-0.5 text-[9px] leading-snug text-slate-500">{message}</p>
       </div>
     );
   }
 
-  const comfort =
-    temp == null ? '—' : temp < 18 ? 'Frais' : temp > 25 ? 'Chaud' : 'Confortable';
+  const humidity = fromZigbee
+    ? Number.isFinite(sensor.humidity)
+      ? sensor.humidity
+      : null
+    : Number.isFinite(netatmo.indoorHumidity)
+      ? netatmo.indoorHumidity
+      : null;
+  const comfort = temp < 18 ? 'Frais' : temp > 25 ? 'Chaud' : 'Confortable';
   const tone =
-    temp == null
-      ? 'text-slate-400'
-      : temp < 18 || temp > 25
-        ? 'text-amber-300'
-        : 'text-emerald-300';
+    temp < 18 || temp > 25 ? 'text-amber-300' : 'text-emerald-300';
   const ratio = clampRatio((temp - 16) / 10);
   const marker = Math.min(98, Math.max(2, ratio * 100));
+  const offline = fromZigbee && (sensor.available === false || Boolean(sensor.error));
+  const subline = [
+    isGlobal ? 'Séjour' : room?.name ?? 'Pièce',
+    humidity != null ? fmtPct(humidity) : null,
+    fromZigbee && sensor.battery != null ? `pile ${Math.round(sensor.battery)} %` : null,
+    offline ? 'hors ligne' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const trend = trendArrow(fromZigbee ? sensor.trend : netatmo.tempTrend);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center gap-1">
       <div className="flex min-w-0 items-end gap-2">
         <p className="orion-watts font-display text-xl font-bold leading-6 tabular-nums text-white">
           {fmtTemp(temp)}
-          <span className="ml-1 text-[10px] text-amber-300">{trendArrow(netatmo.tempTrend)}</span>
+          <span className="ml-1 text-[10px] text-amber-300">{trend}</span>
         </p>
         <div className="min-w-0 pb-0.5">
-          <p className={`truncate text-[10px] font-semibold ${tone}`}>{comfort}</p>
-          <p className="truncate text-[9px] text-slate-500">
-            {isGlobal ? 'Séjour' : room?.name} · {fmtPct(netatmo.indoorHumidity)}
+          <p className={`truncate text-[10px] font-semibold ${offline ? 'text-slate-400' : tone}`}>
+            {comfort}
+          </p>
+          <p className="truncate text-[9px] text-slate-500" title={subline}>
+            {subline}
           </p>
         </div>
       </div>

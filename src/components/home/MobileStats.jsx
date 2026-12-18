@@ -26,8 +26,9 @@ function Stat({ icon: Icon, label, value, unit, tone = 'text-text' }) {
  */
 export default function MobileStats() {
   const devices = useOrionStore((s) => s.devices);
+  const sejourSensorTemp = useOrionStore((s) => s.zigbee?.sensors?.sejour?.temperature);
   const air = useAirData();
-  const indoorTemp = air.data?.indoorTemp;
+  const indoorTemp = Number.isFinite(sejourSensorTemp) ? sejourSensorTemp : air.data?.indoorTemp;
 
   const lightsOn = Object.values(devices).filter(
     (device) => LIGHT_DEVICE_TYPES.has(device.type) && device.on

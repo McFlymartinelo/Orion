@@ -14,6 +14,7 @@ export default function RoomTiles({ variant = 'full' }) {
   const rooms = useOrionStore((s) => s.rooms);
   const devices = useOrionStore((s) => s.devices);
   const indoorTemp = useOrionStore((s) => s.netatmo.indoorTemp);
+  const zigbeeSensors = useOrionStore((s) => s.zigbee?.sensors);
   const toggleRoomLights = useOrionStore((s) => s.toggleRoomLights);
   const setPage = useLayoutStore((s) => s.setPage);
   const setSelectedRoomId = useLayoutStore((s) => s.setSelectedRoomId);
@@ -29,15 +30,20 @@ export default function RoomTiles({ variant = 'full' }) {
     return rooms
       .map((room) => {
         const lights = byRoom.get(room.id) ?? [];
+        const sensorTemp = zigbeeSensors?.[room.id]?.temperature;
         return {
           room,
           total: lights.length,
           on: lights.filter((light) => light.on).length,
-          temp: room.id === 'sejour' ? indoorTemp : null,
+          temp: Number.isFinite(sensorTemp)
+            ? sensorTemp
+            : room.id === 'sejour'
+              ? indoorTemp
+              : null,
         };
       })
       .filter((entry) => entry.total > 0);
-  }, [rooms, devices, indoorTemp]);
+  }, [rooms, devices, indoorTemp, zigbeeSensors]);
 
   const openRoom = (roomId) => {
     setSelectedRoomId(roomId);

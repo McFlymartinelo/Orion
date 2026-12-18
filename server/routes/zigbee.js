@@ -1,6 +1,7 @@
-// Routes Zigbee (têtes thermostatiques via Zigbee2MQTT).
+// Routes Zigbee (têtes thermostatiques et capteurs via Zigbee2MQTT).
 
 import {
+  getAllZigbeeSensorStatuses,
   getAllZigbeeStatuses,
   getZigbeeDeviceStatus,
   getZigbeeStatus,
@@ -25,6 +26,21 @@ export function registerZigbeeRoutes(app) {
         });
       }
       res.json(await getAllZigbeeStatuses());
+    } catch (err) {
+      const code = err instanceof ZigbeeUnavailableError ? 503 : 502;
+      console.error('[zigbee]', err.message);
+      res.status(code).json({ error: err.message });
+    }
+  });
+
+  /**
+   * GET /api/zigbee/sensors - températures / humidités des capteurs listés
+   * dans ZIGBEE_SENSORS (mapping pièce:nom Zigbee2MQTT). Renvoie [] si aucun
+   * capteur n'est configuré.
+   */
+  app.get('/api/zigbee/sensors', async (_req, res) => {
+    try {
+      res.json(await getAllZigbeeSensorStatuses());
     } catch (err) {
       const code = err instanceof ZigbeeUnavailableError ? 503 : 502;
       console.error('[zigbee]', err.message);

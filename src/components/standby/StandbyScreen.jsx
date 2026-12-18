@@ -137,8 +137,11 @@ export default function StandbyScreen({ active, onWake, nightStart = 22, nightEn
 
   const devices = useOrionStore((s) => s.devices);
   const netatmoIndoorRaw = useOrionStore((s) => s.netatmo.indoorTemp);
+  const sejourSensorTemp = useOrionStore((s) => s.zigbee?.sensors?.sejour?.temperature);
   const air = useAirData();
-  const netatmoIndoor = air.data?.indoorTemp ?? netatmoIndoorRaw;
+  const netatmoIndoor = Number.isFinite(sejourSensorTemp)
+    ? sejourSensorTemp
+    : air.data?.indoorTemp ?? netatmoIndoorRaw;
   const airCo2 = air.data?.co2;
   const co2Info = co2Level(airCo2);
   const weatherData = useWeatherStore((s) => s.data);

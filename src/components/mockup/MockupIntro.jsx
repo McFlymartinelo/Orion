@@ -18,6 +18,8 @@ function Pill({ children, value }) {
 /** Bandeau d'introduction du thème « Maquette » : titre, pastilles de température, bouton Ajouter. */
 export default function MockupIntro({ canAdd, hiddenCount, onAdd, onReset }) {
   const netatmo = useOrionStore((s) => s.netatmo);
+  const sejourSensorTemp = useOrionStore((s) => s.zigbee?.sensors?.sejour?.temperature);
+  const sejourTemp = Number.isFinite(sejourSensorTemp) ? sejourSensorTemp : netatmo.indoorTemp;
   const sync = netatmo.lastSeen ? TIME_FORMATTER.format(new Date(netatmo.lastSeen)) : '--:--';
 
   return (
@@ -35,7 +37,7 @@ export default function MockupIntro({ canAdd, hiddenCount, onAdd, onReset }) {
       )}
       <div className="ml-auto flex items-center gap-2">
         <Pill value={fmtTemp(netatmo.outdoorTemp)}>☀ Extérieur</Pill>
-        <Pill value={fmtTemp(netatmo.indoorTemp)}>⌂ Séjour</Pill>
+        <Pill value={fmtTemp(sejourTemp)}>⌂ Séjour</Pill>
         <Pill value={sync}>⟳ Sync</Pill>
         <button
           type="button"

@@ -66,6 +66,7 @@ export default function HomeHeaderSummary({ variant = 'full' }) {
   const tuya = useOrionStore((s) => s.tuya);
   const yeelight = useOrionStore((s) => s.yeelight);
   const alexa = useOrionStore((s) => s.alexa);
+  const zigbee = useOrionStore((s) => s.zigbee);
   const outdoorCondition = useOrionStore((s) => s.outdoorCondition);
   const weatherData = useWeatherStore((s) => s.data);
   const weatherStatus = useWeatherStore((s) => s.status);
@@ -80,6 +81,7 @@ export default function HomeHeaderSummary({ variant = 'full' }) {
   const services = useMemo(
     () => [
       { id: 'netatmo', service: netatmo },
+      { id: 'zigbee', service: zigbee },
       { id: 'hue', service: hue },
       { id: 'kasa', service: kasa },
       { id: 'midea', service: midea },
@@ -95,7 +97,7 @@ export default function HomeHeaderSummary({ variant = 'full' }) {
         },
       },
     ],
-    [netatmo, hue, kasa, midea, tuya, yeelight, alexa, weatherStatus, weatherError]
+    [netatmo, zigbee, hue, kasa, midea, tuya, yeelight, alexa, weatherStatus, weatherError]
   );
 
   const onlineCount = services.filter((s) => s.service.connected).length;

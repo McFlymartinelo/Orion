@@ -36,6 +36,8 @@ deploy/home-box/data/
 # Zigbee : clé réseau Zigbee2MQTT + persistance Mosquitto
 deploy/home-box/zigbee2mqtt-data/
 deploy/home-box/mosquitto-data/
+deploy/zigbee/zigbee2mqtt-data/
+deploy/zigbee/mosquitto-data/
 
 # Editor directories and files
 .vscode/*

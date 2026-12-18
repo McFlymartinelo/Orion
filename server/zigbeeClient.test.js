@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   buildZigbeeCommand,
+  isZigbeeConfigured,
   normalizeZigbeeDevice,
+  normalizeZigbeeSensor,
   parseZigbeeDevices,
+  parseZigbeeSensors,
   roundSetpoint,
 } from './zigbeeClient.js';
 
@@ -36,6 +39,78 @@ describe('parseZigbeeDevices', () => {
   it('renvoie une Map vide sans configuration', () => {
     expect(parseZigbeeDevices('').size).toBe(0);
     expect(parseZigbeeDevices(undefined).size).toBe(0);
+  });
+});
+
+describe('parseZigbeeSensors', () => {
+  it('lit le mapping pièce:nom séparé par des virgules', () => {
+    const map = parseZigbeeSensors('sejour:capteur_sejour, chambre1:capteur_chambre1');
+
+    expect(map.get('sejour')).toBe('capteur_sejour');
+    expect(map.get('chambre1')).toBe('capteur_chambre1');
+    expect(map.size).toBe(2);
+  });
+
+  it('ignore les entrées invalides', () => {
+    expect([...parseZigbeeSensors('sans-deux-points,:x,y:').entries()]).toEqual([]);
+  });
+});
+
+describe('isZigbeeConfigured', () => {
+  const saved = {
+    devices: process.env.ZIGBEE_DEVICES,
+    sensors: process.env.ZIGBEE_SENSORS,
+  };
+  afterEach(() => {
+    if (saved.devices === undefined) delete process.env.ZIGBEE_DEVICES;
+    else process.env.ZIGBEE_DEVICES = saved.devices;
+    if (saved.sensors === undefined) delete process.env.ZIGBEE_SENSORS;
+    else process.env.ZIGBEE_SENSORS = saved.sensors;
+  });
+
+  it('reste faux sans aucune configuration', () => {
+    delete process.env.ZIGBEE_DEVICES;
+    delete process.env.ZIGBEE_SENSORS;
+    expect(isZigbeeConfigured()).toBe(false);
+  });
+
+  it('devient vrai avec seulement des capteurs', () => {
+    delete process.env.ZIGBEE_DEVICES;
+    process.env.ZIGBEE_SENSORS = 'sejour:capteur_sejour';
+    expect(isZigbeeConfigured()).toBe(true);
+  });
+});
+
+describe('normalizeZigbeeSensor', () => {
+  it('lit un capteur SNZB-02D / SNZB-02P', () => {
+    const status = normalizeZigbeeSensor(
+      { battery: 92, humidity: 47.5, linkquality: 120, temperature: 21.4, voltage: 3020 },
+      { room: 'sejour', name: 'capteur_sejour' }
+    );
+
+    expect(status).toEqual({
+      room: 'sejour',
+      name: 'capteur_sejour',
+      temperature: 21.4,
+      humidity: 47.5,
+      battery: 92,
+      voltage: 3020,
+      linkQuality: 120,
+      available: true,
+    });
+  });
+
+  it('tolère une mesure partielle et marque un lien mort', () => {
+    expect(
+      normalizeZigbeeSensor({ temperature: 19, linkquality: 0 }, { room: 'chambre1' })
+    ).toMatchObject({
+      room: 'chambre1',
+      temperature: 19,
+      humidity: null,
+      battery: null,
+      available: false,
+    });
+    expect(normalizeZigbeeSensor(null)).toBeNull();
   });
 });
 

@@ -96,6 +96,27 @@ describe('selectRoomSummary', () => {
     expect(summary.lightsOn).toBe(1);
     expect(summary.power).toBe(0);
   });
+
+  it('utilise le capteur Zigbee de la pièce en priorité', () => {
+    const withSensors = {
+      ...state,
+      zigbee: {
+        sensors: {
+          cuisine: { temperature: 19.6, humidity: 55 },
+          sejour: { temperature: 20.9, humidity: 41 },
+        },
+      },
+    };
+
+    expect(selectRoomSummary('cuisine')(withSensors)).toMatchObject({
+      temperature: 19.6,
+      humidity: 55,
+    });
+    expect(selectRoomSummary('sejour')(withSensors)).toMatchObject({
+      temperature: 20.9,
+      humidity: 41,
+    });
+  });
 });
 
 describe('selectOfflineServices', () => {
@@ -115,5 +136,28 @@ describe('selectOfflineServices', () => {
       kasa: { connected: true },
     };
     expect(selectOfflineServices(connectedState)).toEqual([]);
+  });
+
+  it('considère Zigbee configuré dès qu’un capteur est mappé', () => {
+    const sensorsState = {
+      ...state,
+      zigbee: {
+        connected: false,
+        sensors: { cuisine: { temperature: 19.6, humidity: 55 } },
+      },
+    };
+    expect(selectOfflineServices(sensorsState)).toContainEqual({
+      id: 'zigbee',
+      label: 'Zigbee',
+    });
+
+    const online = {
+      ...sensorsState,
+      zigbee: { ...sensorsState.zigbee, connected: true },
+    };
+    expect(selectOfflineServices(online)).not.toContainEqual({
+      id: 'zigbee',
+      label: 'Zigbee',
+    });
   });
 });

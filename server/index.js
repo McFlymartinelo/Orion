@@ -89,7 +89,7 @@ app.listen(PORT, '0.0.0.0', () => {
   }
   if (!isZigbeeConfigured()) {
     console.warn(
-      '[zigbee] ZIGBEE_DEVICES manquant — têtes thermostatiques simulées (ex. trv-chambre1:trv_chambre1, MQTT_URL vers Zigbee2MQTT)'
+      '[zigbee] ZIGBEE_DEVICES / ZIGBEE_SENSORS manquant — têtes et capteurs Zigbee simulés (ex. ZIGBEE_SENSORS=sejour:capteur_sejour, MQTT_URL vers Zigbee2MQTT)'
     );
   }
   if (!isAlexaConfigured()) {

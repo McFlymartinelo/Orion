@@ -120,4 +120,18 @@ describe('RoomClimateCard', () => {
 
     expect(screen.queryByText(/Sonde clim/)).toBeNull();
   });
+
+  it('préfère le capteur Zigbee de la pièce à Netatmo et à la clim', () => {
+    useOrionStore.setState((state) => ({
+      zigbee: {
+        ...state.zigbee,
+        sensors: { sejour: { temperature: 19.2, humidity: 50, available: true } },
+      },
+    }));
+    render(<RoomClimateCard device={{ ...BASE_DEVICE }} />);
+
+    expect(screen.getByText('19,2°')).toBeTruthy();
+    expect(screen.queryByText('21,5°')).toBeNull();
+    expect(screen.queryByText('22,4°')).toBeNull();
+  });
 });

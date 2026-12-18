@@ -1,9 +1,11 @@
-// Client Zigbee (Zigbee2MQTT via MQTT) — têtes thermostatiques TRVZB.
+// Client Zigbee (Zigbee2MQTT via MQTT) — têtes thermostatiques TRVZB et capteurs.
 // Orion ne parle pas Zigbee directement : Zigbee2MQTT (sur la box maison) fait
 // le pont radio et publie un état JSON par appareil.
 //
 // Mapping deviceId Orion → nom Zigbee2MQTT via ZIGBEE_DEVICES dans .env
 // Ex. : ZIGBEE_DEVICES=trv-chambre1:trv_chambre1,trv-chambre2:trv_chambre2
+// Mapping pièce Orion → nom Zigbee2MQTT via ZIGBEE_SENSORS dans .env
+// Ex. : ZIGBEE_SENSORS=sejour:capteur_sejour,chambre1:capteur_chambre1
 //
 // Sujets utilisés :
 //   zigbee2mqtt/<nom>            état publié par Z2M
@@ -12,6 +14,7 @@
 
 import 'dotenv/config';
 import mqtt from 'mqtt';
+import { broadcast } from './events.js';
 
 const CONNECT_TIMEOUT_MS = 8000;
 const STATE_TIMEOUT_MS = 4000;
@@ -20,8 +23,7 @@ const DEFAULT_BASE_TOPIC = 'zigbee2mqtt';
 
 export class ZigbeeUnavailableError extends Error {}
 
-/** Parse "id:nomZ2M,id2:nom2" → Map<id, nom>. */
-export function parseZigbeeDevices(raw = process.env.ZIGBEE_DEVICES) {
+function parseMapping(raw) {
   const map = new Map();
   if (!raw?.trim()) return map;
   for (const part of raw.split(',')) {
@@ -36,8 +38,18 @@ export function parseZigbeeDevices(raw = process.env.ZIGBEE_DEVICES) {
   return map;
 }
 
+/** Parse "id:nomZ2M,id2:nom2" → Map<id, nom>. */
+export function parseZigbeeDevices(raw = process.env.ZIGBEE_DEVICES) {
+  return parseMapping(raw);
+}
+
+/** Parse "pièce:nomZ2M,pièce2:nom2" → Map<pièce, nom>. */
+export function parseZigbeeSensors(raw = process.env.ZIGBEE_SENSORS) {
+  return parseMapping(raw);
+}
+
 export function isZigbeeConfigured() {
-  return parseZigbeeDevices().size > 0;
+  return parseZigbeeDevices().size > 0 || parseZigbeeSensors().size > 0;
 }
 
 export function getMqttUrl() {
@@ -109,6 +121,29 @@ export function normalizeZigbeeDevice(state, { id, name } = {}) {
 }
 
 /**
+ * Convertit un état Zigbee2MQTT de capteur (SNZB-02D, SNZB-02P, autre
+ * thermomètre/hygromètre) en mesure Orion.
+ * @param {Object} state Payload JSON de `zigbee2mqtt/<nom>`.
+ * @param {{ room?: string, name?: string }} [options]
+ * @returns {Object|null}
+ */
+export function normalizeZigbeeSensor(state, { room, name } = {}) {
+  if (!state || typeof state !== 'object') return null;
+
+  const linkQuality = asNumber(state.linkquality);
+  return {
+    room: room ?? name ?? 'zigbee',
+    name: name ?? state.friendly_name ?? room ?? 'Zigbee',
+    temperature: asNumber(state.temperature ?? state.local_temperature),
+    humidity: asNumber(state.humidity),
+    battery: asNumber(state.battery),
+    voltage: asNumber(state.voltage),
+    linkQuality,
+    available: linkQuality == null ? true : linkQuality > 0,
+  };
+}
+
+/**
  * Traduit un patch Orion en commande Zigbee2MQTT (`/set`).
  * @param {{ on?: boolean, mode?: string, targetTemp?: number, externalTemp?: number,
  *   temperatureSource?: string, childLock?: boolean, openWindow?: boolean }} patch
@@ -154,8 +189,21 @@ let connecting = null;
 let connected = false;
 let bridgeOnline = null;
 const states = new Map(); // nom Z2M → dernier état JSON
+const stateSeenAt = new Map(); // nom Z2M → horodatage du dernier message reçu
 const waiters = new Map(); // nom Z2M → [{ resolve, timer, predicate }]
 let lastError = null;
+let broadcastTimer = null;
+
+// Les capteurs publient plusieurs messages rapprochés (température, humidité,
+// pile) : on regroupe la notification SSE pour n'en envoyer qu'une.
+function scheduleZigbeeBroadcast() {
+  if (broadcastTimer) return;
+  broadcastTimer = setTimeout(() => {
+    broadcastTimer = null;
+    broadcast('state', { resource: 'zigbee', at: Date.now() });
+  }, 300);
+  broadcastTimer.unref?.();
+}
 
 function topicFor(name, suffix = '') {
   return `${baseTopic()}/${name}${suffix}`;
@@ -195,7 +243,9 @@ function handleMessage(topic, payload) {
     return;
   }
   states.set(name, state);
+  stateSeenAt.set(name, Date.now());
   resolveWaiters(name, state);
+  scheduleZigbeeBroadcast();
 }
 
 /** Ouvre la connexion MQTT (idempotent). */
@@ -225,7 +275,11 @@ export async function ensureZigbeeConnection() {
       connected = true;
       lastError = null;
       mqttClient.subscribe(`${baseTopic()}/bridge/state`, { qos: 0 });
-      for (const name of parseZigbeeDevices().values()) {
+      const names = new Set([
+        ...parseZigbeeDevices().values(),
+        ...parseZigbeeSensors().values(),
+      ]);
+      for (const name of names) {
         mqttClient.subscribe(topicFor(name), { qos: 0 });
         // Demande l'état complet : Z2M répond même si le message n'est pas retenu.
         mqttClient.publish(topicFor(name, '/get'), '', { qos: 0 });
@@ -267,6 +321,7 @@ export function getZigbeeStatus() {
     baseTopic: baseTopic(),
     topics: [...states.keys()],
     devices: [...parseZigbeeDevices().keys()],
+    sensors: [...parseZigbeeSensors().entries()].map(([room, name]) => ({ room, name })),
     lastError,
   };
 }
@@ -339,6 +394,41 @@ export async function getAllZigbeeStatuses() {
       }
     })
   );
+}
+
+const SENSOR_STATE_TIMEOUT_MS = 2500;
+
+async function readZigbeeSensor(room, name) {
+  let state = states.get(name);
+  if (!state) {
+    // Certains capteurs dorment : on redemande l'état, puis on abandonne vite
+    // si aucun message n'arrive (la prochaine synchro réessaiera).
+    client?.publish(topicFor(name, '/get'), '', { qos: 0 });
+    state = await waitForState(name, () => true, SENSOR_STATE_TIMEOUT_MS);
+  }
+  if (!state) {
+    return {
+      room,
+      name,
+      error: `Aucun état publié par Zigbee2MQTT pour "${name}" (capteur hors ligne ou nom incorrect)`,
+    };
+  }
+  const sensor = normalizeZigbeeSensor(state, { room, name });
+  if (!sensor) return { room, name, error: `État Zigbee illisible pour "${name}"` };
+  const seenAt = stateSeenAt.get(name);
+  return { ...sensor, lastSeen: seenAt ? new Date(seenAt).toISOString() : null };
+}
+
+/**
+ * Statuts des thermomètres/hygromètres listés dans ZIGBEE_SENSORS.
+ * Chaque entrée contient `room`, `name`, `temperature`, `humidity`, `battery`,
+ * `linkQuality`, `available`, `lastSeen` — ou `{ room, name, error }`.
+ */
+export async function getAllZigbeeSensorStatuses() {
+  const entries = [...parseZigbeeSensors().entries()];
+  if (!entries.length) return [];
+  await ensureZigbeeConnection();
+  return Promise.all(entries.map(([room, name]) => readZigbeeSensor(room, name)));
 }
 
 function publishSet(name, command) {

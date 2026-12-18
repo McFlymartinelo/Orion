@@ -1,7 +1,8 @@
-// Service frontend Zigbee (têtes thermostatiques via Zigbee2MQTT).
+// Service frontend Zigbee (têtes thermostatiques et capteurs via Zigbee2MQTT).
 // Toutes les requêtes passent par le proxy Express (/api/zigbee/*).
 // Un device Orion est relié à un appareil Zigbee2MQTT via son flag `zigbeeId`
 // (mapping id Orion → nom Z2M dans ZIGBEE_DEVICES du .env).
+// Les thermomètres sont mappés par pièce dans ZIGBEE_SENSORS (ex. sejour:capteur_sejour).
 
 const TIMEOUT_MS = 15000;
 
@@ -34,6 +35,14 @@ export function fetchZigbeeStatuses() {
 /** Statut d'une tête : { id, on, mode, targetTemp, currentTemp, battery… } */
 export function fetchZigbeeStatus(deviceId) {
   return request('GET', `/api/zigbee/devices/${encodeURIComponent(deviceId)}`);
+}
+
+/**
+ * Mesures des thermomètres Zigbee : [{ room, name, temperature, humidity,
+ * battery, linkQuality, lastSeen, available, trend } | { room, name, error }]
+ */
+export function fetchZigbeeSensorStatuses() {
+  return request('GET', '/api/zigbee/sensors');
 }
 
 /** État du pont : { configured, connected, bridgeOnline, url, topics }. */

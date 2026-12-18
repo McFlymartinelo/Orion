@@ -111,6 +111,7 @@ export default function AppHeader() {
   const yeelight = useOrionStore((s) => s.yeelight);
   const alexa = useOrionStore((s) => s.alexa);
   const tv = useOrionStore((s) => s.tv);
+  const zigbee = useOrionStore((s) => s.zigbee);
   const page = useLayoutStore((s) => s.page);
   const setPage = useLayoutStore((s) => s.setPage);
   const homeMode = useLayoutStore((s) => s.homeMode);
@@ -171,6 +172,7 @@ export default function AppHeader() {
   const services = useMemo(
     () => [
       { id: 'netatmo', label: 'Netatmo', service: netatmo },
+      { id: 'zigbee', label: 'Zigbee', service: zigbee },
       { id: 'hue', label: 'Hue', service: hue },
       { id: 'kasa', label: 'Prises Kasa', service: kasa },
       { id: 'midea', label: 'Clim Midea', service: midea },
@@ -188,7 +190,7 @@ export default function AppHeader() {
         },
       },
     ],
-    [netatmo, hue, kasa, midea, tuya, yeelight, alexa, tv, weatherStatus, weatherError]
+    [netatmo, zigbee, hue, kasa, midea, tuya, yeelight, alexa, tv, weatherStatus, weatherError]
   );
 
   const onlineCount = services.filter((s) => s.service.connected).length;

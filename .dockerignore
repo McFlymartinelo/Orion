@@ -20,3 +20,8 @@ server/.notifications-state.json
 *.md
 .DS_Store
 public/models/appart/*.obj
+deploy/home-box/data
+deploy/home-box/zigbee2mqtt-data
+deploy/home-box/mosquitto-data
+deploy/zigbee/zigbee2mqtt-data
+deploy/zigbee/mosquitto-data

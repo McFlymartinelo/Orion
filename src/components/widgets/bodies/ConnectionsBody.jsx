@@ -9,12 +9,14 @@ import { Row } from './ui';
 export default function ConnectionsBody({ bh, mobile }) {
   const hue = useOrionStore((s) => s.hue);
   const netatmo = useOrionStore((s) => s.netatmo);
+  const zigbee = useOrionStore((s) => s.zigbee);
   const kasa = useOrionStore((s) => s.kasa);
   const tuya = useOrionStore((s) => s.tuya);
   const alexa = useOrionStore((s) => s.alexa);
   const yeelight = useOrionStore((s) => s.yeelight);
   const items = [
     ['Netatmo', netatmo.connected],
+    ['Zigbee', zigbee.connected],
     ['Hue', hue.connected],
     ['Kasa', kasa.connected],
     ['Tuya · Clim', tuya.connected],
