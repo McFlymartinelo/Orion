@@ -61,7 +61,7 @@ describe('normalizeMatterNode', () => {
       available: true,
       attributes: {
         '0/40/3': 'WS01TPE-E',
-        '0/40/4': 'Prise Salon',
+        '0/40/5': 'Prise Salon',
         '1/6/0': true,
         '1/144/8': 42_500, // mW
         '1/144/4': 231_500, // mV
@@ -85,6 +85,11 @@ describe('normalizeMatterNode', () => {
       hasMeter: true,
     });
     expect(status.energyKwh).toBeCloseTo(1.234567, 6);
+  });
+
+  it('lit un compteur indexé par numéro de champ, sur un autre endpoint', () => {
+    const node = { node_id: 2, attributes: { '1/6/0': true, '2/145/1': { 0: 2_500_000 } } };
+    expect(normalizeMatterNode(node).energyKwh).toBeCloseTo(2.5, 6);
   });
 
   it('gère un interrupteur deux canaux', () => {

@@ -33,10 +33,10 @@ export default function EnergyPowerBody({ energy, w }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerRef = useRef(null);
 
-  // Les prises Kasa restent proposées même hors ligne (pour consulter leur
-  // historique) ; les prises Matter sans mesure ne polluent pas la liste.
+  // Les prises Kasa et Matter restent proposées même hors ligne (pour consulter
+  // leur historique).
   const plugs = useMemo(
-    () => (allPlugs ?? []).filter((d) => d.kasaId || (!d.offline && !d.pending)),
+    () => (allPlugs ?? []).filter((d) => d.kasaId || d.matterId || (!d.offline && !d.pending)),
     [allPlugs]
   );
   const plugColors = useMemo(() => buildPlugColors(plugs), [plugs]);

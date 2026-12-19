@@ -3,14 +3,14 @@ import Switch from '../widgets/Switch';
 
 /**
  * Carte « Par prise » : puissance et compteur de chaque prise avec compteur.
- * Les prises Kasa déclarées (y compris la prise PC) restent visibles même
+ * Les prises Kasa et Matter déclarées restent visibles même
  * hors ligne ou en attente de synchro, avec leur état, pour ne jamais les
  * faire disparaître de l'affichage.
  */
 export default function EnergyPlugsBody({ energy }) {
   const { allPlugs, rooms, maxPlug, selectDevice, toggleDevice } = energy;
   const isOnline = (d) => !d.offline && !d.pending;
-  const shown = allPlugs.filter((d) => d.kasaId || isOnline(d));
+  const shown = allPlugs.filter((d) => d.kasaId || d.matterId || isOnline(d));
   const hiddenCount = allPlugs.length - shown.length;
 
   return (

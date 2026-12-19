@@ -12,6 +12,7 @@ import {
 } from '../energyHistory.js';
 import { getAllPlugStatuses, isKasaConfigured } from '../kasaClient.js';
 import { getAllMatterStatuses, isMatterConfigured } from '../matterClient.js';
+import { recordMatterCounters } from '../matterHistory.js';
 
 let energyCollecting = false;
 let energyTimer = null;
@@ -49,6 +50,7 @@ async function collectEnergySample() {
       isKasaConfigured() ? getAllPlugStatuses().catch(() => []) : [],
       isMatterConfigured() ? getAllMatterStatuses().catch(() => []) : [],
     ]);
+    recordMatterCounters(matter);
     recordEnergyFromStatuses([...kasa, ...matter]);
   } catch (err) {
     console.warn('[energy] relevé ignoré :', err.message);

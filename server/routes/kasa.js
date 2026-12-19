@@ -11,6 +11,8 @@ import {
   isKasaConfigured,
   KasaUnavailableError,
 } from '../kasaClient.js';
+import { isMatterConfigured, parseMatterDevices } from '../matterClient.js';
+import { getMatterHistory, mergeMatterHistories } from '../matterHistory.js';
 import { recordEnergyFromStatuses } from './energy.js';
 
 export function registerKasaRoutes(app) {
@@ -23,7 +25,9 @@ export function registerKasaRoutes(app) {
         });
       }
       const devices = await getAllPlugStatuses();
-      recordEnergyFromStatuses(devices);
+      // Avec des prises Matter, seul le collecteur serveur relève : un relevé
+      // Kasa seul les ferait manquer dans la courbe.
+      if (!isMatterConfigured()) recordEnergyFromStatuses(devices);
       res.json(devices);
     } catch (err) {
       const code = err instanceof KasaUnavailableError ? 503 : 502;
@@ -50,7 +54,7 @@ export function registerKasaRoutes(app) {
       const year = req.query.year ? Number(req.query.year) : undefined;
       const month = req.query.month ? Number(req.query.month) : undefined;
       const history = await getAllPlugHistories({ year, month });
-      res.json(history);
+      res.json(mergeMatterHistories(history, [...parseMatterDevices().keys()]));
     } catch (err) {
       const code = err instanceof KasaUnavailableError ? 503 : 502;
       console.error('[kasa]', err.message);
@@ -61,6 +65,10 @@ export function registerKasaRoutes(app) {
   /** GET /api/kasa/devices/:id/history — historique jour/mois stocké par la prise. */
   app.get('/api/kasa/devices/:id/history', async (req, res) => {
     try {
+      // Prise Matter : série construite par le serveur (voir matterHistory.js).
+      if (req.params.id.startsWith('matter-')) {
+        return res.json(getMatterHistory(req.params.id));
+      }
       const year = req.query.year ? Number(req.query.year) : undefined;
       const month = req.query.month ? Number(req.query.month) : undefined;
       const history = await getPlugHistory(req.params.id, { year, month });

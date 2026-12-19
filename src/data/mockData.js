@@ -179,11 +179,10 @@ export const initialDevices = {
   // des profils de puissance (src/data/energy.js → POWER_GROUPS).
   'matter-prise-tv': {
     id: 'matter-prise-tv', name: 'Prise Meuble TV', type: DEVICE_TYPES.TPLINK, room: 'sejour',
-    x: 520, y: 75, on: true, watts: 0, voltage: null, energyKwh: null,
+    x: 345, y: 100, on: true, watts: 0, voltage: null, energyKwh: null,
     hasEmeter: true, hasMeter: true, color: '#f59e0b',
     matterId: true,
     offline: true,
-    hiddenOnMap: true,
   },
 
   // ---- Cave à vin — charge fixe, non pilotable ----

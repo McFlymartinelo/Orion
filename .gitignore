@@ -21,6 +21,7 @@ server/.midea-token.json
 server/.alexa-cookie.json
 server/.philips-tv-token.json
 server/.energy-samples.json
+server/.matter-history.json
 server/.room-climate-samples.json
 server/.climate-schedule.json
 server/.schedules.json

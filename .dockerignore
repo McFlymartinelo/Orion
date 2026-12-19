@@ -11,6 +11,7 @@ logs
 server/.netatmo-token.json
 server/.alexa-cookie.json
 server/.energy-samples.json
+server/.matter-history.json
 server/.room-climate-samples.json
 server/.climate-schedule.json
 server/.schedules.json

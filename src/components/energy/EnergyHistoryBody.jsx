@@ -15,16 +15,15 @@ const FIXED_PLUGS = FIXED_LOADS.map((load) => ({
 }));
 
 export default function EnergyHistoryBody({ energy, w, bh, mobile }) {
-  // L'historique du compteur est celui des prises Kasa (stocké dans la prise).
-  // Les prises Matter (Sonoff) n'ont pas de série jour/mois : elles restent
-  // visibles dans « Par prise » et dans la puissance instantanée.
-  const kasaPlugs = energy.allPlugs.filter((plug) => !plug.matterId);
-  if (!kasaPlugs.length) {
+  // Kasa : historique stocké dans la prise. Matter (Sonoff) : série construite
+  // par le serveur Orion, servie par la même API.
+  const meterPlugs = energy.allPlugs;
+  if (!meterPlugs.length) {
     return <p className="text-xs text-slate-500">Aucune prise avec compteur.</p>;
   }
   return (
     <KasaHistory
-      plugs={kasaPlugs}
+      plugs={meterPlugs}
       fixedPlugs={FIXED_PLUGS}
       bare
       showHeader={false}

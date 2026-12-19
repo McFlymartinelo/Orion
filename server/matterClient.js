@@ -36,7 +36,7 @@ export const MATTER_ATTR = {
   ON_OFF: 0,
   CURRENT_LEVEL: 0,
   PRODUCT_NAME: 3,
-  NODE_LABEL: 4,
+  NODE_LABEL: 5,
   VOLTAGE: 4,
   ACTIVE_POWER: 8,
   ACTIVE_CURRENT: 9,
@@ -119,6 +119,24 @@ function findNumber(node, cluster, attribute) {
 }
 
 /**
+ * Compteur cumulé en mWh. Il peut être sur un autre endpoint que le relais, et
+ * la structure arrive indexée par nom (`energy`) ou par numéro de champ (`0`).
+ */
+function findEnergyMwh(node) {
+  for (const endpoint of endpointsOf(node)) {
+    const raw = readAttr(
+      node,
+      endpoint,
+      MATTER_CLUSTER.ELECTRICAL_ENERGY,
+      MATTER_ATTR.CUMULATIVE_ENERGY_IMPORTED
+    );
+    const value = asNumber(raw && typeof raw === 'object' ? raw.energy ?? raw['0'] : raw);
+    if (value != null) return value;
+  }
+  return null;
+}
+
+/**
  * Convertit un nœud brut du serveur Matter en statut Orion.
  * @param {Object} node Nœud tel que renvoyé par le serveur Matter (« matter-server »).
  * @param {{ id?: string }} [options] Identifiant Orion (sinon `matter-<nodeId>`).
@@ -145,13 +163,7 @@ export function normalizeMatterNode(node, { id } = {}) {
   const powerMw = findNumber(node, MATTER_CLUSTER.ELECTRICAL_POWER, MATTER_ATTR.ACTIVE_POWER);
   const voltageMv = findNumber(node, MATTER_CLUSTER.ELECTRICAL_POWER, MATTER_ATTR.VOLTAGE);
   const currentMa = findNumber(node, MATTER_CLUSTER.ELECTRICAL_POWER, MATTER_ATTR.ACTIVE_CURRENT);
-  const energy = readAttr(
-    node,
-    primary?.endpoint ?? 1,
-    MATTER_CLUSTER.ELECTRICAL_ENERGY,
-    MATTER_ATTR.CUMULATIVE_ENERGY_IMPORTED
-  );
-  const energyMwh = asNumber(energy && typeof energy === 'object' ? energy.energy : energy);
+  const energyMwh = findEnergyMwh(node);
 
   return {
     id: id ?? `matter-${nodeId}`,
@@ -512,13 +524,14 @@ export async function commissionMatterDevice({ code, ssid, password } = {}) {
     });
   }
 
-  const nodeId = await send(
+  const result = await send(
     'commission_with_code',
     { code: pairingCode, network_only: Boolean(networkSsid) },
     COMMISSION_TIMEOUT_MS
   );
 
-  return { nodeId: Number(nodeId) };
+  // Le serveur Matter renvoie le nœud complet ({ node_id, … }), pas son seul numéro.
+  return { nodeId: Number(result?.node_id ?? result) };
 }
 
 /**
