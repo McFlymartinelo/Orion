@@ -7,7 +7,6 @@ import { useIsPhone } from '../hooks/useMediaQuery';
 import { airAdvice } from '../utils/airAdvice';
 import { co2Level } from '../utils/airQuality';
 import AirTempCard from './air/AirTempCard';
-import AirSensorsCard from './air/AirSensorsCard';
 import Co2Gauge from './air/Co2Gauge';
 import ComfortGrid from './air/ComfortGrid';
 import AirAdvice from './air/AirAdvice';
@@ -268,7 +267,6 @@ export default function AirPage() {
       {isPhone ? (
         <div className="orion-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 pb-[calc(16px+var(--safe-bottom))]">
           {tempCard}
-          <AirSensorsCard />
           <Co2Gauge co2={data.co2} level={co2Info} />
           <ComfortGrid data={data} weather={weather} />
           <AirAdvice advice={advice} />
@@ -278,7 +276,6 @@ export default function AirPage() {
         <div className="flex min-h-0 flex-1 gap-3 px-4 pb-3">
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             {tempCard}
-            <AirSensorsCard />
             <AirAdvice advice={advice} />
           </div>
 
