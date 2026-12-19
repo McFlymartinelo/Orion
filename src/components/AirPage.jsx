@@ -13,6 +13,19 @@ import ComfortGrid from './air/ComfortGrid';
 import AirAdvice from './air/AirAdvice';
 import AirAlertsCard from './air/AirAlertsCard';
 import useAirHistory from './air/useAirHistory';
+import useRoomHistory from './air/useRoomHistory';
+
+/** Couleur fixe par pièce : la même courbe garde sa couleur d'une mesure à l'autre. */
+const ROOM_COLORS = { sejour: '#f5b453', chambre1: '#a78bfa', chambre2: '#f472b6' };
+const EXTRA_COLORS = ['#2dd4bf', '#fb7185', '#facc15'];
+const OUTDOOR_COLOR = '#7dd3fc';
+const ROOM_METRIC = { indoorTemp: 'temperature', indoorHumidity: 'humidity', co2: null };
+
+const asNumber = (value) => {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
 
 function relativeReleve(iso) {
   if (!iso) return 'relevé à l’instant';
@@ -62,14 +75,23 @@ export default function AirPage() {
 
   const [metric, setMetric] = useState('indoorTemp');
   const [period, setPeriod] = useState('24h');
+  const [hidden, setHidden] = useState(() => new Set());
+  const rooms = useOrionStore((state) => state.rooms);
+  const sensors = useOrionStore((state) => state.zigbee?.sensors);
+
+  const toggleSeries = (id) =>
+    setHidden((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   useEffect(() => {
     syncWeather();
   }, [syncWeather]);
 
   const enabled = Boolean(data) && !simulated;
-  const indoor24 = useAirHistory('indoorTemp', '24h', { simulated, enabled });
-  const outdoor24 = useAirHistory('outdoorTemp', '24h', { simulated, enabled });
   const co224 = useAirHistory('co2', '24h', { simulated, enabled });
   const chartIndoor = useAirHistory('indoorTemp', period, { simulated, enabled });
   const chartOutdoor = useAirHistory('outdoorTemp', period, { simulated, enabled });
@@ -83,27 +105,82 @@ export default function AirPage() {
     [data, co2History]
   );
 
+  const roomMetric = ROOM_METRIC[metric] ?? null;
+  const roomHistory = useRoomHistory(roomMetric, period, { simulated });
+
   const series = useMemo(() => {
-    if (metric === 'co2') {
-      return [{ id: 'co2', label: 'CO₂', color: '#9d85ff', points: chartCo2.points }];
-    }
-    if (metric === 'indoorHumidity') {
-      return [
-        { id: 'humidity', label: 'Humidité', color: '#4ade80', points: chartHumidity.points },
-      ];
-    }
-    return [
-      { id: 'indoor', label: 'Intérieur', color: '#f5b453', points: chartIndoor.points },
-      { id: 'outdoor', label: 'Extérieur', color: '#7dd3fc', points: chartOutdoor.points },
+    const roomName = (id) => rooms.find((room) => room.id === id)?.name ?? id;
+    const sejourPoints =
+      metric === 'co2'
+        ? chartCo2.points
+        : metric === 'indoorHumidity'
+          ? chartHumidity.points
+          : chartIndoor.points;
+    const list = [
+      {
+        id: 'sejour',
+        label: roomName('sejour'),
+        color: ROOM_COLORS.sejour,
+        points: sejourPoints,
+        current: data?.[metric] ?? null,
+      },
     ];
-  }, [metric, chartCo2.points, chartHumidity.points, chartIndoor.points, chartOutdoor.points]);
+
+    if (roomMetric) {
+      // La station Netatmo couvre déjà le séjour : on n'ajoute que les autres pièces.
+      const order = new Map(rooms.map((room, index) => [room.id, index]));
+      const roomIds = [
+        ...new Set([...Object.keys(roomHistory.rooms), ...Object.keys(sensors ?? {})]),
+      ]
+        .filter((id) => id !== 'sejour')
+        .sort(
+          (a, b) =>
+            (order.get(a) ?? Number.MAX_SAFE_INTEGER) - (order.get(b) ?? Number.MAX_SAFE_INTEGER)
+        );
+      roomIds.forEach((id, index) => {
+        const live = asNumber(sensors?.[id]?.[roomMetric]);
+        const points = roomHistory.rooms[id] ?? [];
+        list.push({
+          id,
+          label: roomName(id),
+          color: ROOM_COLORS[id] ?? EXTRA_COLORS[index % EXTRA_COLORS.length],
+          points,
+          current: live ?? points[points.length - 1]?.value ?? null,
+        });
+      });
+    }
+
+    if (metric === 'indoorTemp') {
+      list.push({
+        id: 'exterieur',
+        label: 'Extérieur',
+        color: OUTDOOR_COLOR,
+        dashed: true,
+        points: chartOutdoor.points,
+        current: data?.outdoorTemp ?? null,
+      });
+    }
+    return list;
+  }, [
+    metric,
+    roomMetric,
+    rooms,
+    sensors,
+    data,
+    roomHistory.rooms,
+    chartCo2.points,
+    chartHumidity.points,
+    chartIndoor.points,
+    chartOutdoor.points,
+  ]);
 
   const chartState =
     metric === 'co2'
       ? chartCo2
       : metric === 'indoorHumidity'
-        ? chartHumidity
-        : combinedStatus([chartIndoor, chartOutdoor]);
+        ? combinedStatus([chartHumidity, roomHistory])
+        : combinedStatus([chartIndoor, chartOutdoor, roomHistory]);
+  const chartNote = metric === 'co2' ? 'CO₂ mesuré au séjour uniquement' : null;
 
   const co2Info = co2Level(data?.co2);
   const stationLine = simulated
@@ -174,9 +251,10 @@ export default function AirPage() {
       onMetric={setMetric}
       period={period}
       onPeriod={setPeriod}
-      indoor24={indoor24}
-      outdoor24={outdoor24}
       series={series}
+      hidden={hidden}
+      onToggleSeries={toggleSeries}
+      note={chartNote}
       chartStatus={chartState.status}
       chartError={chartState.error}
       isPhone={isPhone}

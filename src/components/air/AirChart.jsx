@@ -114,14 +114,22 @@ function segmentsOf(points, gapMs) {
  * confort, légende et valeur au toucher. Les trous de mesure interrompent la
  * courbe au lieu de la relier.
  * @param {{
- *   series: Array<{id: string, label: string, color: string, points: Array}>,
+ *   series: Array<{id: string, label: string, color: string, points: Array, dashed?: boolean}>,
  *   metric: 'indoorTemp'|'outdoorTemp'|'co2'|'indoorHumidity',
  *   range: '24h'|'7d',
  *   status?: 'idle'|'loading'|'ready'|'error',
- *   error?: string|null
+ *   error?: string|null,
+ *   showLegend?: boolean
  * }} props
  */
-export default function AirChart({ series = [], metric, range = '24h', status = 'ready', error = null }) {
+export default function AirChart({
+  series = [],
+  metric,
+  range = '24h',
+  status = 'ready',
+  error = null,
+  showLegend = true,
+}) {
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
   const size = useElementSize(wrapRef);
@@ -367,6 +375,7 @@ export default function AirChart({ series = [], metric, range = '24h', status = 
                   fill="none"
                   stroke={item.color}
                   strokeWidth="2"
+                  strokeDasharray={item.dashed ? '7 5' : undefined}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -494,6 +503,7 @@ export default function AirChart({ series = [], metric, range = '24h', status = 
         )}
       </div>
 
+      {showLegend && (
       <div className="mt-1 flex min-h-4 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] text-muted-2">
         {series.map((item) => (
           <span key={item.id} className="flex items-center gap-1.5">
@@ -506,6 +516,7 @@ export default function AirChart({ series = [], metric, range = '24h', status = 
           </span>
         ))}
       </div>
+      )}
     </div>
   );
 }

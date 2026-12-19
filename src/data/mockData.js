@@ -4,7 +4,7 @@
 // occupe le reste de la largeur, à droite. Balcon + Séjour forment ensemble la bande du
 // haut, sur toute la largeur du logement (= largeur Cuisine + Entrée réunies) qui se
 // trouve juste en dessous. Le bloc inférieur garde une colonne de gauche (Cuisine /
-// Chambre 2 / Chambre 1, empilées, même largeur, avec fenêtres sur le mur extérieur) et une
+// Bureau / Chambre, empilées, même largeur, avec fenêtres sur le mur extérieur) et une
 // colonne de droite plus étroite (Entrée / GTL+Rangement / Dégagement+WC / Placard+Salle de
 // Bain). Toutes les coordonnées (x, y, w, h) sont exprimées dans le repère du viewBox SVG
 // "0 0 520 830".
@@ -32,11 +32,11 @@ export const rooms = [
   // Dégagement = moitié de l'Entrée (220/2 = 110) ; WC/Rangement prennent le reste (110)
   { id: 'rangement', name: 'Rangement',    surface: 1.25,  x: BLDG_X+410, y: 460, w: 110, h: 40,  labelX: 595, labelY: 482, shortName: 'Rang.' },
 
-  { id: 'chambre2',  name: 'Chambre 2',    surface: 9.65,  x: BLDG_X,     y: 460, w: 300, h: 160, hasWindow: true, labelX: 280, labelY: 488 },
+  { id: 'chambre2',  name: 'Bureau',       surface: 9.65,  x: BLDG_X,     y: 460, w: 300, h: 160, hasWindow: true, labelX: 280, labelY: 488 },
   { id: 'degagement',name: 'Dégagement',   surface: 2.65,  x: BLDG_X+300, y: 460, w: 110, h: 160, labelX: 485, labelY: 488, shortName: 'Dégag.' },
   { id: 'wc',        name: 'WC',           surface: 1.4,   x: BLDG_X+410, y: 500, w: 110, h: 120, labelX: 595, labelY: 524 },
 
-  { id: 'chambre1',  name: 'Chambre 1',    surface: 10.7,  x: BLDG_X,     y: 620, w: 300, h: 210, hasWindow: true, labelX: 280, labelY: 648 },
+  { id: 'chambre1',  name: 'Chambre',      surface: 10.7,  x: BLDG_X,     y: 620, w: 300, h: 210, hasWindow: true, labelX: 280, labelY: 648 },
   // PL supprimé — SDB prend toute la largeur droite (x=430 à x=650)
   { id: 'sdb',       name: 'Salle de Bain',surface: 3.5,   x: BLDG_X+300, y: 620, w: 220, h: 210, labelX: 540, labelY: 648, shortName: 'SDB' },
 ];
@@ -216,7 +216,7 @@ export const initialDevices = {
   // suit on / targetTemp / currentTemp / battery. En attendant, on peut piloter
   // avec setClimateState / setTargetTemp depuis la console du store.
   // 'trv-chambre1': {
-  //   id: 'trv-chambre1', name: 'Tête Chambre 1', type: DEVICE_TYPES.TRV, room: 'chambre1',
+  //   id: 'trv-chambre1', name: 'Tête Chambre', type: DEVICE_TYPES.TRV, room: 'chambre1',
   //   x: 300, y: 690, on: false, mode: 'off', targetTemp: 19, currentTemp: 18.5,
   //   battery: 90, valveOpening: 0, color: '#fb923c',
   //   zigbeeId: true,
@@ -268,13 +268,13 @@ export const initialDevices = {
     x: 595, y: 560, on: false, brightness: 50, color: '#e2e8f0', kelvin: 4000, hueId: null,
   },
 
-  // ---- Chambre 2 : coin bureau ----
+  // ---- Bureau ----
   // Ampoule centrée (centre pièce = 280, 540)
   'hue-bureau': {
     id: 'hue-bureau', name: 'Lumière Bureau', type: DEVICE_TYPES.HUE, room: 'chambre2',
     x: 280, y: 540, on: false, brightness: 60, color: '#e2e8f0', kelvin: 4000, hueId: 6,
   },
-  // Rangée en bas de Chambre 2 (pièce y=460..620)
+  // Rangée en bas du Bureau (pièce y=460..620)
   'hueplay-bureau-gauche': {
     id: 'hueplay-bureau-gauche', name: 'Hue Play Bureau Gauche', type: DEVICE_TYPES.HUE_PLAY, room: 'chambre2',
     x: 230, y: 600, on: false, brightness: 60, color: '#7f1d1d', hueId: 16,
@@ -289,9 +289,9 @@ export const initialDevices = {
     x: 335, y: 600, on: false, brightness: 60, color: '#7f1d1d', hueId: 19,
   },
 
-  // ---- Chambre 1 ----
+  // ---- Chambre ----
   'hue-chambre-1': {
-    id: 'hue-chambre-1', name: 'Lumière Chambre 1', type: DEVICE_TYPES.HUE, room: 'chambre1',
+    id: 'hue-chambre-1', name: 'Lumière Chambre', type: DEVICE_TYPES.HUE, room: 'chambre1',
     x: 280, y: 722, on: false, brightness: 60, color: '#f2d9a0', kelvin: 2700, hueId: 17,
   },
   'alexa-chambre': {

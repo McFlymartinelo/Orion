@@ -38,8 +38,8 @@ const WEST_WALL = { x0: -24, x1: -17, z0: -24, z1: 1132, y0: 0, y1: 250 };
 const WEST_OPENINGS = [
   { z: 150, width: 190, sill: 0, top: 215 }, // porte-fenêtre séjour → balcon
   { z: 455, width: 120, sill: 95, top: 210 }, // cuisine
-  { z: 668, width: 120, sill: 95, top: 210 }, // chambre 2
-  { z: 939, width: 130, sill: 95, top: 210 }, // chambre 1
+  { z: 668, width: 120, sill: 95, top: 210 }, // bureau
+  { z: 939, width: 130, sill: 95, top: 210 }, // chambre
 ];
 /** Taille d'une tuile de parquet en cm (≈ 4 lames de 42 cm). */
 const WOOD_TILE_CM = 170;

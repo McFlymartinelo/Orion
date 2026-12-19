@@ -8,8 +8,41 @@ import {
   setZigbeeState,
   setZigbeeExternalTemperature,
   isZigbeeConfigured,
+  parseZigbeeSensors,
   ZigbeeUnavailableError,
 } from '../zigbeeClient.js';
+import { addRoomSample, getRoomHistory, SAMPLE_INTERVAL_MS } from '../roomClimateHistory.js';
+
+/** Un relevé plus vieux que ça n'est pas réenregistré (capteur muet). */
+const STALE_READING_MS = 60 * 60 * 1000;
+let roomTimer = null;
+
+async function collectRoomSample() {
+  try {
+    const now = Date.now();
+    const readings = {};
+    for (const sensor of await getAllZigbeeSensorStatuses()) {
+      if (!sensor?.room || sensor.error || sensor.available === false) continue;
+      const seenAt = sensor.lastSeen ? Date.parse(sensor.lastSeen) : NaN;
+      if (Number.isFinite(seenAt) && now - seenAt > STALE_READING_MS) continue;
+      readings[sensor.room] = { temperature: sensor.temperature, humidity: sensor.humidity };
+    }
+    addRoomSample(now, readings);
+  } catch (err) {
+    console.warn('[zigbee] relevé des pièces impossible :', err.message);
+  }
+}
+
+/**
+ * Démarre le relevé périodique des thermomètres Zigbee (historique de la page
+ * Air). Ne fait rien si ZIGBEE_SENSORS est vide.
+ */
+export function startRoomClimateCollector() {
+  if (parseZigbeeSensors().size === 0 || roomTimer) return;
+  collectRoomSample();
+  roomTimer = setInterval(collectRoomSample, SAMPLE_INTERVAL_MS);
+  roomTimer.unref?.();
+}
 
 export function registerZigbeeRoutes(app) {
   /** GET /api/zigbee/status - configuration MQTT + état du pont Zigbee2MQTT. */
@@ -46,6 +79,22 @@ export function registerZigbeeRoutes(app) {
       console.error('[zigbee]', err.message);
       res.status(code).json({ error: err.message });
     }
+  });
+
+  /**
+   * GET /api/zigbee/sensors/history?metric=temperature|humidity&range=24h|7d
+   * - historique par pièce : { metric, range, unit, rooms: { pièce: [{ at, value }] } }.
+   */
+  app.get('/api/zigbee/sensors/history', (req, res) => {
+    const metric = req.query.metric === 'humidity' ? 'humidity' : 'temperature';
+    const range = req.query.range === '7d' ? '7d' : '24h';
+    res.json({
+      available: true,
+      metric,
+      range,
+      unit: metric === 'humidity' ? '%' : '°C',
+      rooms: getRoomHistory(metric, range),
+    });
   });
 
   /** GET /api/zigbee/devices/:id - statut d'une tête (id Orion). */

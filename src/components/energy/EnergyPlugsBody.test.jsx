@@ -13,7 +13,7 @@ describe('EnergyPlugsBody', () => {
         energy={{
           plugs: [],
           allPlugs: [{ ...PC, pending: true, offline: false, watts: 0 }],
-          rooms: [{ id: 'chambre2', name: 'Chambre 2' }],
+          rooms: [{ id: 'chambre2', name: 'Bureau' }],
           maxPlug: 1,
           selectDevice: vi.fn(),
           toggleDevice: vi.fn(),
@@ -33,7 +33,7 @@ describe('EnergyPlugsBody', () => {
         energy={{
           plugs: [{ ...PC, pending: false, offline: false, on: true, watts: 219 }],
           allPlugs: [{ ...PC, pending: false, offline: false, on: true, watts: 219 }],
-          rooms: [{ id: 'chambre2', name: 'Chambre 2' }],
+          rooms: [{ id: 'chambre2', name: 'Bureau' }],
           maxPlug: 219,
           selectDevice: vi.fn(),
           toggleDevice: vi.fn(),
@@ -42,16 +42,16 @@ describe('EnergyPlugsBody', () => {
     );
 
     expect(screen.getByText('219 W')).toBeTruthy();
-    expect(screen.getByText(/Chambre 2 · compteur/)).toBeTruthy();
+    expect(screen.getByText(/Bureau · compteur/)).toBeTruthy();
   });
 });
 
 describe('EnergyRoomsBody', () => {
-  it('détaille la prise PC dans Chambre 2, même hors ligne', () => {
+  it('détaille la prise PC dans Bureau, même hors ligne', () => {
     render(
       <EnergyRoomsBody
         energy={{
-          rooms: [{ id: 'chambre2', name: 'Chambre 2' }],
+          rooms: [{ id: 'chambre2', name: 'Bureau' }],
           counterKwh: 0,
           byRoom: [
             {
@@ -83,8 +83,8 @@ describe('EnergyRoomsBody', () => {
       />
     );
 
-    expect(screen.getByText('Chambre 2')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Afficher le détail de Chambre 2' }));
+    expect(screen.getByText('Bureau')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Afficher le détail de Bureau' }));
     expect(screen.getByText('Prise PC')).toBeTruthy();
     expect(screen.getByText('hors ligne')).toBeTruthy();
   });

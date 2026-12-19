@@ -1,48 +1,80 @@
-import { formatTempFr, trendArrow, trendLabel } from '../../utils/airQuality';
+import { Droplets, Thermometer, Wind } from 'lucide-react';
+import {
+  co2Level,
+  formatPctFr,
+  formatTempFr,
+  humidityLevel,
+  trendArrow,
+  trendLabel,
+} from '../../utils/airQuality';
 import AirChart from './AirChart';
-
-const METRICS = [
-  { id: 'indoorTemp', label: 'Température' },
-  { id: 'co2', label: 'CO₂' },
-  { id: 'indoorHumidity', label: 'Humidité' },
-];
 
 const PERIODS = [
   { id: '24h', label: '24\u00A0h' },
-  { id: '7d', label: '7 jours' },
+  { id: '7d', label: '7\u00A0j' },
 ];
 
-function minMax(points) {
-  if (!Array.isArray(points)) return null;
-  const values = points
-    .map((point) => Number(point.value))
-    .filter((value) => Number.isFinite(value));
-  if (values.length === 0) return null;
-  return { min: Math.min(...values), max: Math.max(...values) };
+/**
+ * Valeur courante d'une série, formatée selon la mesure.
+ * @param {string} metric
+ * @param {number|null|undefined} value
+ * @returns {string}
+ */
+function formatSeriesValue(metric, value) {
+  if (value == null || !Number.isFinite(Number(value))) return '—';
+  if (metric === 'indoorHumidity') return formatPctFr(value);
+  if (metric === 'co2') return `${Math.round(value)}\u00A0ppm`;
+  return formatTempFr(value);
 }
 
-function Range({ range, loading }) {
-  if (loading) return <span className="text-[10px] text-muted-2">min/max en cours…</span>;
-  if (!range) return <span className="text-[10px] text-muted-2">min/max indisponible</span>;
-  return (
-    <span className="text-[10px] text-muted-2">
-      min {formatTempFr(range.min)} · max {formatTempFr(range.max)}
-    </span>
-  );
+function metricTiles(data) {
+  const humidity = humidityLevel(data.indoorHumidity);
+  const co2 = co2Level(data.co2);
+  return [
+    {
+      id: 'indoorTemp',
+      label: 'Température',
+      Icon: Thermometer,
+      value: data.indoorTemp != null ? formatTempFr(data.indoorTemp) : '—',
+      detail:
+        data.indoorTemp != null
+          ? `${trendArrow(data.tempTrend)} ${trendLabel(data.tempTrend)}`
+          : 'Non mesurée',
+      detailColor: '#f5b453',
+    },
+    {
+      id: 'indoorHumidity',
+      label: 'Humidité',
+      Icon: Droplets,
+      value: data.indoorHumidity != null ? formatPctFr(data.indoorHumidity) : '—',
+      detail: humidity?.label ?? 'Non mesurée',
+      detailColor: humidity?.color,
+    },
+    {
+      id: 'co2',
+      label: 'CO₂',
+      Icon: Wind,
+      value: data.co2 != null ? `${Math.round(data.co2)}\u00A0ppm` : '—',
+      detail: co2?.label ?? 'Non mesuré',
+      detailColor: co2?.color,
+    },
+  ];
 }
 
 /**
- * Carte Températures de la page Air : valeurs intérieures/extérieures,
- * sélecteurs de mesure et de période, puis graphique SVG.
+ * Carte « historique » de la page Air : trois tuiles de mesure (qui servent
+ * aussi de sélecteur), un petit sélecteur de période, des pastilles par pièce
+ * pour afficher ou masquer chaque courbe, puis le graphique.
  * @param {{
  *   data: Object,
  *   metric: string,
  *   onMetric: Function,
  *   period: string,
  *   onPeriod: Function,
- *   indoor24: Object,
- *   outdoor24: Object,
- *   series: Array,
+ *   series: Array<{id: string, label: string, color: string, points: Array, dashed?: boolean, current?: number|null}>,
+ *   hidden: Set<string>,
+ *   onToggleSeries: Function,
+ *   note?: string|null,
  *   chartStatus: string,
  *   chartError: string|null,
  *   isPhone?: boolean
@@ -54,90 +86,68 @@ export default function AirTempCard({
   onMetric,
   period,
   onPeriod,
-  indoor24,
-  outdoor24,
   series,
+  hidden,
+  onToggleSeries,
+  note = null,
   chartStatus,
   chartError,
   isPhone = false,
 }) {
-  const indoorRange = minMax(indoor24?.points);
-  const outdoorRange = minMax(outdoor24?.points);
-  const indoorLoading = indoor24?.status === 'loading';
-  const outdoorLoading = outdoor24?.status === 'loading';
+  const tiles = metricTiles(data);
+  const visible = series.filter((item) => !hidden.has(item.id));
 
   return (
     <section
+      aria-label="Historique de l’air"
       className={`flex flex-col rounded-card border border-border bg-surface p-3 ${
         isPhone ? 'shrink-0' : 'min-h-0 flex-1'
       }`}
     >
-      <div className="flex shrink-0 justify-center">
-        <div className="flex w-full max-w-[620px] items-start gap-3 text-center">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-medium text-muted-2">Intérieur</p>
-            <p
-              className={`mt-0.5 flex flex-wrap items-baseline justify-center gap-x-2 font-bold tabular-nums text-on ${
-                data.indoorTemp == null ? 'text-[20px]' : 'text-[44px] leading-[46px]'
-              }`}
-            >
-              {data.indoorTemp != null ? formatTempFr(data.indoorTemp) : 'Non mesuré'}
-              {data.indoorTemp != null && (
-                <span className="text-[14px] font-semibold text-[#f5b453]">
-                  <span aria-hidden="true">{trendArrow(data.tempTrend)}</span>{' '}
-                  <span className="text-[10px]">{trendLabel(data.tempTrend)}</span>
+      <div className="flex shrink-0 items-start gap-2">
+        <div role="group" aria-label="Mesure affichée" className="grid min-w-0 flex-1 grid-cols-3 gap-2">
+          {tiles.map(({ id, label, Icon, value, detail, detailColor }) => {
+            const active = metric === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onMetric(id)}
+                aria-pressed={active}
+                className={`flex min-h-11 min-w-0 flex-col items-start rounded-field border px-2.5 py-1.5 text-left transition-colors ${
+                  active
+                    ? 'border-accent bg-accent/15'
+                    : 'border-border bg-surface-2 hover:border-accent-hover/40 hover:bg-white/[0.04]'
+                }`}
+              >
+                <span
+                  className={`flex items-center gap-1.5 text-[11px] font-medium ${
+                    active ? 'text-text' : 'text-muted-2'
+                  }`}
+                >
+                  <Icon size={13} aria-hidden="true" />
+                  {label}
                 </span>
-              )}
-            </p>
-            <Range range={indoorRange} loading={indoorLoading} />
-          </div>
-
-          <div className="min-w-0 flex-1 border-l border-border pl-3">
-            <p className="text-[11px] font-medium text-muted-2">Extérieur</p>
-            <p
-              className={`mt-0.5 flex flex-wrap items-baseline justify-center gap-x-2 font-bold tabular-nums text-cold ${
-                data.outdoorTemp == null ? 'text-[18px]' : 'text-[32px] leading-[36px]'
-              }`}
-            >
-              {data.outdoorTemp != null ? formatTempFr(data.outdoorTemp) : 'Non mesuré'}
-              {data.outdoorTemp != null && (
-                <span className="text-[13px] font-semibold" aria-hidden="true">
-                  {trendArrow(data.outdoorTempTrend)}
+                <span className="flex w-full min-w-0 flex-wrap items-baseline gap-x-1.5">
+                  <span className="whitespace-nowrap text-[18px] font-bold leading-6 tabular-nums text-text">
+                    {value}
+                  </span>
+                  <span
+                    className="truncate text-[10px] font-semibold"
+                    style={{ color: detailColor ?? undefined }}
+                  >
+                    {detail}
+                  </span>
                 </span>
-              )}
-            </p>
-            <Range range={outdoorRange} loading={outdoorLoading} />
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-2 flex shrink-0 flex-wrap items-center justify-center gap-2">
-        <div
-          role="group"
-          aria-label="Mesure affichée"
-          className="flex h-11 overflow-hidden rounded-field border border-border bg-surface-2"
-        >
-          {METRICS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onMetric(item.id)}
-              aria-pressed={metric === item.id}
-              className={`min-w-11 px-2.5 text-[11px] font-semibold transition-colors ${
-                metric === item.id
-                  ? 'bg-accent text-white'
-                  : 'text-muted hover:bg-white/[0.06] hover:text-text'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
 
         <div
           role="group"
           aria-label="Période affichée"
-          className="flex h-11 overflow-hidden rounded-field border border-border bg-surface-2"
+          className="flex shrink-0 items-center gap-0.5 rounded-field border border-border p-0.5"
         >
           {PERIODS.map((item) => (
             <button
@@ -145,10 +155,10 @@ export default function AirTempCard({
               type="button"
               onClick={() => onPeriod(item.id)}
               aria-pressed={period === item.id}
-              className={`min-w-11 px-2.5 text-[11px] font-semibold transition-colors ${
+              className={`h-9 min-w-10 rounded-[8px] px-2 text-[11px] font-semibold transition-colors ${
                 period === item.id
-                  ? 'bg-accent text-white'
-                  : 'text-muted hover:bg-white/[0.06] hover:text-text'
+                  ? 'bg-white/[0.10] text-text'
+                  : 'text-muted-2 hover:text-text'
               }`}
             >
               {item.label}
@@ -157,13 +167,53 @@ export default function AirTempCard({
         </div>
       </div>
 
+      <div
+        role="group"
+        aria-label="Courbes affichées"
+        className="mt-2 flex shrink-0 flex-wrap items-center gap-1.5"
+      >
+        {series.map((item) => {
+          const off = hidden.has(item.id);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onToggleSeries(item.id)}
+              aria-pressed={!off}
+              title={off ? `Afficher ${item.label}` : `Masquer ${item.label}`}
+              className={`flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] transition-opacity ${
+                off ? 'border-border text-muted-2 opacity-50' : 'border-border text-muted'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className="h-[3px] w-3.5 rounded-full"
+                style={
+                  item.dashed
+                    ? {
+                        background: `repeating-linear-gradient(90deg, ${item.color} 0 4px, transparent 4px 6px)`,
+                      }
+                    : { background: item.color }
+                }
+              />
+              {item.label}
+              <span className="font-semibold tabular-nums text-text">
+                {formatSeriesValue(metric, item.current)}
+              </span>
+            </button>
+          );
+        })}
+        {note && <span className="text-[10px] text-muted-2">{note}</span>}
+      </div>
+
       <div className={isPhone ? 'mt-1 h-[220px] shrink-0' : 'mt-1 min-h-0 flex-1'}>
         <AirChart
-          series={series}
+          series={visible}
           metric={metric}
           range={period}
           status={chartStatus}
           error={chartError}
+          showLegend={false}
         />
       </div>
     </section>

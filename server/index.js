@@ -10,6 +10,8 @@ import express from 'express';
 import { registerRoutes } from './routes/index.js';
 import { startEnergyCollector } from './routes/energy.js';
 import { flush as flushEnergyHistory } from './energyHistory.js';
+import { flush as flushRoomClimateHistory } from './roomClimateHistory.js';
+import { startRoomClimateCollector } from './routes/zigbee.js';
 import { flushClimateSchedule, startClimateScheduler } from './climateSchedule.js';
 import { flushSchedules, startScheduleScheduler } from './schedules.js';
 import { startNotificationWatcher } from './notificationDispatcher.js';
@@ -36,6 +38,7 @@ registerRoutes(app);
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => {
     flushEnergyHistory();
+    flushRoomClimateHistory();
     flushClimateSchedule();
     flushSchedules();
     process.exit(0);
@@ -53,6 +56,7 @@ if (existsSync(distPath)) {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`[orion-server] À l'écoute sur http://0.0.0.0:${PORT}`);
   startEnergyCollector();
+  startRoomClimateCollector();
   startClimateScheduler();
   startScheduleScheduler();
   startNotificationWatcher();

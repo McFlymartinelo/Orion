@@ -50,13 +50,13 @@ describe('AirSensorsCard', () => {
 
     expect(screen.getByText('Thermomètres Zigbee')).toBeTruthy();
     expect(screen.getByText('2/2 en ligne')).toBeTruthy();
-    expect(screen.getByText('Chambre 1')).toBeTruthy();
-    expect(screen.getByText('Chambre 2')).toBeTruthy();
+    expect(screen.getByText('Chambre')).toBeTruthy();
+    expect(screen.getByText('Bureau')).toBeTruthy();
     expect(screen.getByText(/21,2/)).toBeTruthy();
     expect(screen.getByText(/22,0/)).toBeTruthy();
-    // Les pièces suivent l'ordre du plan / de la navigation (Chambre 2 avant Chambre 1).
-    const names = screen.getAllByText(/^Chambre [12]$/).map((node) => node.textContent);
-    expect(names).toEqual(['Chambre 2', 'Chambre 1']);
+    // Les pièces suivent l'ordre du plan / de la navigation (Bureau avant Chambre).
+    const names = screen.getAllByText(/^(Chambre|Bureau)$/).map((node) => node.textContent);
+    expect(names).toEqual(['Bureau', 'Chambre']);
   });
 
   it('signale un capteur hors ligne tout en gardant la dernière mesure', () => {

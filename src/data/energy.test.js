@@ -87,7 +87,7 @@ describe('parc des prises', () => {
     expect(initialDevices['tplink-tv']).toBeUndefined();
   });
 
-  it('compte la prise PC mesurée dans la puissance et le détail de Chambre 2', () => {
+  it('compte la prise PC mesurée dans la puissance et le détail de Bureau', () => {
     const devices = {
       ...initialDevices,
       'tplink-pc': {
@@ -125,7 +125,7 @@ describe('parc des prises', () => {
     expect(measuredPlugWatts(devices)).toEqual({ 'tplink-pc': 219, 'tplink-verres': 0 });
   });
 
-  it('garde la prise PC dans Chambre 2 même hors ligne ou en synchro', () => {
+  it('garde la prise PC dans Bureau même hors ligne ou en synchro', () => {
     const devices = {
       ...initialDevices,
       'tplink-pc': {
