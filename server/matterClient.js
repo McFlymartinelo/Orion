@@ -259,10 +259,12 @@ function handleMessage(raw) {
   }
 
   if (event === 'attribute_updated') {
-    const nodeId = Number(data.node_id);
-    const node = nodes.get(nodeId);
-    if (!node || !data.attribute_path) return;
-    node.attributes = { ...node.attributes, [data.attribute_path]: data.attribute_value };
+    // Format du serveur : [node_id, "endpoint/cluster/attribut", valeur].
+    if (!Array.isArray(data)) return;
+    const [nodeId, path, value] = data;
+    const node = nodes.get(Number(nodeId));
+    if (!node || !path) return;
+    node.attributes = { ...node.attributes, [path]: value };
     return;
   }
 
@@ -323,7 +325,7 @@ export async function ensureConnection() {
     try {
       const result = await send('start_listening', {}, CONFIGURED_QUERY_TIMEOUT_MS);
       nodes.clear();
-      for (const node of result?.nodes ?? []) {
+      for (const node of result?.nodes ?? result ?? []) {
         const nodeId = Number(node.node_id);
         if (Number.isInteger(nodeId)) nodes.set(nodeId, node);
       }

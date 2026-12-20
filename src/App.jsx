@@ -134,8 +134,10 @@ export default function App() {
   // Clim Midea (PortaSplit) : LAN local, polling court. Ne fait rien si le
   // device n'est pas marqué `mideaId` (fallback Tuya possible).
   usePolling(syncMideaStatus, withLiveFallback(MIDEA_POLL_INTERVAL_MS), pollOptions);
-  usePolling(syncKasaStatus, withLiveFallback(KASA_POLL_INTERVAL_MS), pollOptions);
-  usePolling(syncMatterStatus, withLiveFallback(MATTER_POLL_INTERVAL_MS), pollOptions);
+  // Prises : pas de ralentissement en temps réel, le SSE ne signale pas les
+  // changements faits hors d'Orion (bouton, apps Kasa et eWeLink).
+  usePolling(syncKasaStatus, KASA_POLL_INTERVAL_MS, pollOptions);
+  usePolling(syncMatterStatus, MATTER_POLL_INTERVAL_MS, pollOptions);
   usePolling(syncZigbeeStatus, withLiveFallback(ZIGBEE_POLL_INTERVAL_MS), pollOptions);
 
   // Historique de puissance : la source fiable est le serveur, qui relève les
