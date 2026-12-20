@@ -104,8 +104,13 @@ export default function AirTempCard({
         isPhone ? 'shrink-0' : 'min-h-0 flex-1'
       }`}
     >
-      <div className="flex shrink-0 items-start gap-2">
-        <div role="group" aria-label="Mesure affichée" className="grid min-w-0 flex-1 grid-cols-3 gap-2">
+      {/* Au téléphone, la période passe sur sa propre ligne : les tuiles gardent toute la largeur. */}
+      <div className={`flex shrink-0 gap-2 ${isPhone ? 'flex-col-reverse' : 'items-start'}`}>
+        <div
+          role="group"
+          aria-label="Mesure affichée"
+          className={`grid min-w-0 grid-cols-3 ${isPhone ? 'gap-1.5' : 'flex-1 gap-2'}`}
+        >
           {tiles.map(({ id, label, Icon, value, detail, detailColor }) => {
             const active = metric === id;
             return (
@@ -114,14 +119,14 @@ export default function AirTempCard({
                 type="button"
                 onClick={() => onMetric(id)}
                 aria-pressed={active}
-                className={`flex min-h-11 min-w-0 flex-col items-start rounded-field border px-2.5 py-1.5 text-left transition-colors ${
+                className={`flex min-h-11 min-w-0 flex-col items-start rounded-field border py-1.5 text-left transition-colors ${isPhone ? 'px-1.5' : 'px-2.5'} ${
                   active
                     ? 'border-accent bg-accent/15'
                     : 'border-border bg-surface-2 hover:border-accent-hover/40 hover:bg-white/[0.04]'
                 }`}
               >
                 <span
-                  className={`flex items-center gap-1.5 text-[11px] font-medium ${
+                  className={`flex items-center text-[11px] font-medium ${isPhone ? 'gap-1' : 'gap-1.5'} ${
                     active ? 'text-text' : 'text-muted-2'
                   }`}
                 >
@@ -147,7 +152,9 @@ export default function AirTempCard({
         <div
           role="group"
           aria-label="Période affichée"
-          className="flex shrink-0 items-center gap-0.5 rounded-field border border-border p-0.5"
+          className={`flex shrink-0 items-center gap-0.5 rounded-field border border-border p-0.5 ${
+            isPhone ? 'self-end' : ''
+          }`}
         >
           {PERIODS.map((item) => (
             <button
