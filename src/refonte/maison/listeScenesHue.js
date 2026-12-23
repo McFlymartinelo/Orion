@@ -44,9 +44,11 @@ export const sceneJouable = (devices, scene) =>
 
 /** Joue une scène Hue et prévient si le pont la refuse. @param {Object} scene */
 export async function jouerSceneHue(scene) {
-  await useOrionStore.getState().applyHueScene(scene.id);
-  if (useOrionStore.getState().hue.activeSceneId === scene.id) return;
+  if (await useOrionStore.getState().applyHueScene(scene.id)) return;
+  const { error } = useOrionStore.getState().hue;
+  // Délai dépassé : le message du navigateur n'apprend rien.
+  const raison = !error || /abort/i.test(error) ? 'Orion n’a pas eu de réponse.' : error;
   useToastStore
     .getState()
-    .show({ message: `Scène « ${scene.name} » non appliquée`, tone: 'warning' });
+    .show({ message: `Scène « ${scene.name} » non appliquée. ${raison}`, tone: 'warning' });
 }

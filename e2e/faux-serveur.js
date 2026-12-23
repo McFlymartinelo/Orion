@@ -213,6 +213,7 @@ export async function brancherFauxServeur(page) {
       return repondre({ ok: true });
     }
     if (chemin.startsWith('hue/scenes/')) {
+      if (etat.refusHue) return route.fulfill({ status: 502, json: { error: etat.refusHue } });
       const id = decodeURIComponent(chemin.slice('hue/scenes/'.length));
       const scene = etat.scenes.find((s) => s.id === id);
       scene.lights.forEach((l) => Object.assign(etat.hue[l].state, { on: true, bri: 102 }));

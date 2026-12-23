@@ -91,6 +91,7 @@ export function createLightsSlice(set, get, sync) {
     /**
      * Applique une scène Hue et met à jour les lampes concernées.
      * @param {string} sceneId
+     * @returns {Promise<boolean>} `false` si la scène n'a pas été appliquée (raison dans `hue.error`).
      */
     applyHueScene: async (sceneId) => {
       try {
@@ -102,10 +103,12 @@ export function createLightsSlice(set, get, sync) {
           activeScene: null,
           hue: { ...state.hue, connected: true, error: null, activeSceneId: sceneId },
         }));
+        return true;
       } catch (err) {
         set((state) => ({
           hue: { ...state.hue, error: err.message ?? 'Impossible d’appliquer la scène Hue' },
         }));
+        return false;
       }
     },
 

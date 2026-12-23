@@ -75,6 +75,37 @@ test.describe('Téléphone, nouvelle interface', () => {
     expect(erreurs).toEqual([]);
   });
 
+  test('scènes Hue du bureau, et refus du pont', async ({ page }, testInfo) => {
+    const { commandes, etat, erreurs } = await ouvrir(page);
+    await bouton(page, 'Cuisine').click();
+    const scenes = page.getByRole('region', { name: 'Scènes Hue' });
+    await expect(scenes).toHaveCount(0);
+    await bouton(page, 'Bureau').click();
+    const detente = scenes.getByRole('button', { name: 'Détente' });
+    await detente.click();
+    await expect(detente).toHaveAttribute('aria-pressed', 'true');
+    expect(commandes.map((c) => decodeURIComponent(c.chemin))).toEqual(['hue/scenes/Bureau-Détente']);
+
+    // Refusée : le message le dit et la scène en place reste affichée.
+    etat.refusHue = 'Le pont Hue l’a refusée (essai).';
+    const lecture = scenes.getByRole('button', { name: 'Lecture' });
+    await lecture.click();
+    await expect(
+      page.getByText('Scène « Lecture » non appliquée. Le pont Hue l’a refusée (essai).')
+    ).toBeVisible();
+    await expect(lecture).toHaveAttribute('aria-pressed', 'false');
+    await expect(detente).toHaveAttribute('aria-pressed', 'true');
+    // Même refusée une seconde fois, la scène déjà en place prévient aussi.
+    await detente.click();
+    await expect(page.getByText(/^Scène « Détente » non appliquée/)).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('bureau.png') });
+    await bouton(page, 'Séjour').click();
+    await expect(scenes).toBeVisible();
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: testInfo.outputPath('sejour.png') });
+    expect(erreurs).toEqual([]);
+  });
+
   test('le retour d’Android ferme écran par écran', async ({ page }) => {
     const { erreurs } = await ouvrir(page);
     await bouton(page, 'Plus').click();

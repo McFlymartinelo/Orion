@@ -8,6 +8,7 @@ import Appart3D from '../appart3d/Appart3D';
 import { Icone, Interrupteur } from '../elements';
 import PastilleClim from '../maison/PastilleClim';
 import { PrisePc } from '../maison/PanneauPiece';
+import ScenesHue from '../maison/ScenesHue';
 import { basculerClim, degres, etatClim, mesureDe } from '../maison/clim';
 import {
   CHAUD,
@@ -251,6 +252,7 @@ function Piece({ piece, onNiveau }) {
           {pieceAllumee(devices, piece.id) ? 'Éteindre' : 'Allumer'}
         </button>
       </Curseur>
+      {(piece.id === 'sejour' || piece.id === 'chambre2') && <ScenesHue piece={piece.id} />}
       <ul className="r-liste">
         {lampesDe(piece.id).map((cle) => (
           <Lampe key={cle} cle={cle} />

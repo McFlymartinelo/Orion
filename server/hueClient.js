@@ -47,9 +47,17 @@ export function getScenes() {
   return request('GET', '/scenes');
 }
 
-/** Active une scène sur son groupe (0 = toutes les lampes). */
-export function recallScene(sceneId, groupId = '0') {
-  return request('PUT', `/groups/${groupId}/action`, { scene: sceneId });
+/**
+ * Active une scène sur son groupe (0 = toutes les lampes).
+ * Le pont répond HTTP 200 même quand il refuse : l'erreur est dans le corps.
+ */
+export async function recallScene(sceneId, groupId = '0') {
+  const reponse = await request('PUT', `/groups/${groupId}/action`, { scene: sceneId });
+  const refus = Array.isArray(reponse) && reponse.find((r) => r?.error);
+  if (refus) {
+    throw new Error(`Le pont Hue l’a refusée (${refus.error.description ?? 'sans explication'}).`);
+  }
+  return reponse;
 }
 
 /**
