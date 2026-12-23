@@ -328,10 +328,11 @@
   line-height: 1.35;
   color: var(--r-doux);
 }
-.r-conso {
+/* Un point par endroit, avec une zone à toucher de 44 px. */
+.r-repere {
   position: absolute;
-  width: max(44px, var(--d));
-  height: max(44px, var(--d));
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -340,47 +341,49 @@
   display: grid;
   place-items: center;
 }
-.r-conso i {
+.r-repere i {
   width: var(--d);
   height: var(--d);
-  border: 2px solid var(--r-accent);
   border-radius: 50%;
-  background: rgba(27, 24, 48, 0.78);
-  display: grid;
-  place-items: center;
-  font-style: normal;
-  font-weight: 600;
-  white-space: nowrap;
+  background: var(--r-accent);
+  box-shadow: 0 0 0 5px rgba(255, 220, 168, 0.28);
   transition:
     width 0.4s,
-    height 0.4s,
-    background 0.2s;
+    height 0.4s;
 }
-.r-conso[aria-pressed='true'] i {
-  background: var(--r-accent);
-  color: var(--r-encre);
+.r-repere[data-choisi='true'] {
+  z-index: 1;
 }
-.r-conso > span {
+.r-repere[data-choisi='true'] i {
+  box-shadow:
+    0 0 0 3px var(--r-encre),
+    0 0 0 5px #fff;
+}
+.r-repere > span {
   position: absolute;
   padding: 4px 10px;
   border-radius: 14px;
-  background: rgba(16, 15, 32, 0.8);
+  background: rgba(16, 15, 32, 0.92);
   font-weight: 600;
   font-size: 15px;
   line-height: 1.2;
   white-space: nowrap;
 }
-.r-conso[data-cote='haut'] > span {
-  bottom: calc(50% + var(--d) / 2 + 6px);
+[data-appareil='tablette'] .r-repere[data-choisi='true'] > span {
+  background: var(--r-accent);
+  color: var(--r-encre);
 }
-.r-conso[data-cote='bas'] > span {
-  top: calc(50% + var(--d) / 2 + 6px);
+.r-repere[data-cote='haut'] > span {
+  bottom: calc(50% + var(--d) / 2 + 10px);
 }
-.r-conso[data-cote='gauche'] > span {
-  right: calc(50% + var(--d) / 2 + 6px);
+.r-repere[data-cote='bas'] > span {
+  top: calc(50% + var(--d) / 2 + 10px);
 }
-.r-conso[data-cote='droite'] > span {
-  left: calc(50% + var(--d) / 2 + 6px);
+.r-repere[data-cote='gauche'] > span {
+  right: calc(50% + var(--d) / 2 + 10px);
+}
+.r-repere[data-cote='droite'] > span {
+  left: calc(50% + var(--d) / 2 + 10px);
 }
 .r-energie-jour {
   position: absolute;
@@ -405,7 +408,7 @@
 }
 .r-aires {
   height: 112px;
-  margin: 14px 0 32px 52px;
+  margin: 14px 0 32px 60px;
 }
 .r-aires path {
   stroke: #110e1e;
@@ -695,7 +698,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .r-conso i,
+  .r-repere i,
   .r-jauge i {
     transition: none;
   }

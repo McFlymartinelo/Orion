@@ -17,45 +17,27 @@ import { SOURCES, courbeDuJour, moyennes, rangs, totalDe } from './calculs';
 import { lirePostes } from './postes';
 import useHistorique from './useHistorique';
 
-/** Une bulle grossit avec la puissance ; le doigt a toujours 44 px. */
-function Bulle({ bulle, choisie, onClick }) {
-  const taille = Math.max(20, Math.round(Math.sqrt(bulle.w) * 6.2));
-  return (
-    <button
-      type="button"
-      className="r-conso"
-      data-cote={bulle.cote}
-      aria-pressed={choisie}
-      aria-label={`${bulle.nom}, ${watts(bulle.w)}`}
-      style={{ left: `${bulle.x}%`, top: `${bulle.y}%`, '--d': `${taille}px` }}
-      onClick={onClick}
-    >
-      <i style={{ fontSize: taille > 80 ? 19 : taille > 56 ? 16 : 14 }}>
-        {taille >= 46 ? watts(bulle.w) : ''}
-      </i>
-      <span>{taille < 46 ? `${bulle.nom} ${watts(bulle.w)}` : bulle.nom}</span>
-    </button>
-  );
-}
-
 /**
- * Point posé sur l'image du téléphone ; seul l'endroit choisi porte son nom.
- * Les boutons de la grille disent la même chose.
+ * Point posé sur l'image, un peu plus gros quand ça consomme plus. Sur la
+ * tablette, chacun porte son nom. Sur le téléphone, seul l'endroit choisi : les
+ * boutons de la grille disent la même chose, le point est donc muet.
  */
-function Repere({ bulle, choisi, onClick }) {
+function Repere({ bulle, choisi, telephone, onClick }) {
   const taille = Math.max(12, Math.min(30, Math.round(Math.sqrt(bulle.w) * 1.6)));
+  const texte = `${bulle.nom} ${watts(bulle.w)}`;
+  const acces = telephone ? { tabIndex: -1, 'aria-hidden': true } : { 'aria-pressed': choisi };
   return (
     <button
       type="button"
-      className="r-conso r-repere"
-      tabIndex={-1}
-      aria-hidden="true"
+      className="r-repere"
+      {...acces}
+      data-cote={telephone ? 'haut' : bulle.cote}
       data-choisi={choisi}
       style={{ left: `${bulle.x}%`, top: `${bulle.y}%`, '--d': `${taille}px` }}
       onClick={onClick}
     >
       <i />
-      {choisi && <span>{`${bulle.nom} ${watts(bulle.w)}`}</span>}
+      {(choisi || !telephone) && <span>{texte}</span>}
     </button>
   );
 }
@@ -158,23 +140,15 @@ export default function PageEnergie() {
       <div className="r-energie-image">
         <div className="r-ciel" />
         <Appart3D pilote={pilote} lampes={lampes} toile={0} />
-        {bulles.map((b) =>
-          telephone ? (
-            <Repere
-              key={b.id}
-              bulle={b}
-              choisi={groupe === b.id}
-              onClick={() => choisir(b.id)}
-            />
-          ) : (
-            <Bulle
-              key={b.id}
-              bulle={b}
-              choisie={groupe === b.id}
-              onClick={() => choisir(b.id)}
-            />
-          )
-        )}
+        {bulles.map((b) => (
+          <Repere
+            key={b.id}
+            bulle={b}
+            choisi={groupe === b.id}
+            telephone={telephone}
+            onClick={() => choisir(b.id)}
+          />
+        ))}
       </div>
       {telephone && (
         <div role="group" aria-label="Consommation par endroit" className="r-endroits">

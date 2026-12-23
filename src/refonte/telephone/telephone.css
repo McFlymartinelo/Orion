@@ -163,6 +163,10 @@ body:has(.refonte[data-appareil='telephone']) {
   padding: 0;
   border: 0;
 }
+.r-tel-contenu .r-hue {
+  padding: 0;
+  border: 0;
+}
 .r-aide {
   font-size: 14px;
   text-align: center;
@@ -567,24 +571,7 @@ body:has(.refonte[data-appareil='telephone']) {
   font-size: clamp(28px, 8.2vw, 36px);
   white-space: nowrap;
 }
-/* Un point par endroit ; les noms et les watts sont dans la grille, sous l'image. */
-.r-repere i {
-  border: 0;
-  background: var(--r-accent);
-  box-shadow: 0 0 0 5px rgba(255, 220, 168, 0.28);
-}
-.r-repere[data-choisi='true'] {
-  z-index: 1;
-}
-.r-repere[data-choisi='true'] i {
-  box-shadow:
-    0 0 0 3px var(--r-encre),
-    0 0 0 5px #fff;
-}
-.r-repere > span {
-  bottom: calc(50% + var(--d) / 2 + 10px);
-  background: rgba(16, 15, 32, 0.92);
-}
+/* Les noms et les watts, sous l'image. */
 .r-endroits {
   position: relative;
   padding: 8px 20px 12px;

@@ -131,11 +131,12 @@ export function lirePostes(devices, tv, { moyennes, climJour }) {
   const alexa = (id) => (piece(id)?.alexaW ? ALEXA_IDLE_W : 0);
   const bureau = (wPc ?? 0) + (piece('chambre2')?.lightsW ?? 0) + alexa('chambre2');
   const chambre = (piece('chambre1')?.lightsW ?? 0) + alexa('chambre1');
-  // Position des bulles sur l'image, en pourcentage ; `cote` : place du nom.
+  // Position des points sur l'image, en pourcentage ; `cote` : place du nom sur
+  // la tablette, choisie pour qu'aucun n'en recouvre un autre.
   const bulles = [
-    { id: 'bureau', nom: 'Bureau', w: bureau, x: 40, y: 55, cote: 'haut' },
+    { id: 'bureau', nom: 'Bureau', w: bureau, x: 40, y: 55, cote: 'gauche' },
     { id: 'chambre', nom: 'Chambre', w: chambre, x: 28, y: 65, cote: 'bas' },
-    { id: 'frigo', nom: 'Frigo', w: e.baseW, x: 54.4, y: 42, cote: 'droite' },
+    { id: 'frigo', nom: 'Frigo', w: e.baseW, x: 54.4, y: 42, cote: 'bas' },
     { id: 'cave', nom: 'Cave', w: e.fixedW, x: 87, y: 43, cote: 'bas' },
     { id: 'clim', nom: 'Clim', w: wClim ?? 0, x: 64.5, y: 22, cote: 'gauche' },
     { id: 'tv', nom: 'Coin TV', w: meuble.totalW + serveur.totalW, x: 74, y: 34, cote: 'droite' },

@@ -72,6 +72,28 @@ test.describe('Confort et Énergie, nouvelle interface', () => {
     await page.mouse.click(cadre.x + cadre.width * (3.25 / 24), cadre.y + 40);
     await expect(page.getByRole('heading', { name: 'Pas de relevé à 3 h' })).toBeVisible();
 
+    // Sur l'image, aucune étiquette n'en recouvre une autre ni un point voisin.
+    const reperes = page.locator('.r-repere');
+    await expect(reperes).toHaveCount(6);
+    const boites = await reperes.evaluateAll((els) =>
+      els.flatMap((el, n) =>
+        ['span', 'i'].map((q) => {
+          const { left, right, top, bottom } = el.querySelector(`:scope > ${q}`).getBoundingClientRect();
+          return { n, nom: `${el.textContent} (${q})`, left, right, top, bottom };
+        })
+      )
+    );
+    const heurts = boites.flatMap((a, i) =>
+      boites
+        .slice(i + 1)
+        .filter((b) => a.n !== b.n && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+        .map((b) => `${a.nom} / ${b.nom}`)
+    );
+    expect(heurts).toEqual([]);
+    await page.getByRole('button', { name: /^Bureau \d+ W$/ }).click();
+    await expect(page.getByText(/^Bureau : \d+ W$/)).toBeVisible();
+    await page.getByRole('button', { name: /^Bureau \d+ W$/ }).click();
+
     // Le PC se lit mais ne se coupe pas d'ici ; les verres, si.
     await expect(page.getByRole('switch', { name: 'PC du bureau' })).toHaveCount(0);
     await page.getByRole('switch', { name: 'Verres' }).click();
