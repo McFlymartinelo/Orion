@@ -1,7 +1,7 @@
 # Installer la nouvelle interface
 
-À lancer sur la machine où tourne Orion, dans le dossier du projet, une fois la
-branche `refonte` envoyée sur GitHub.
+À lancer sur la machine où tourne Orion, dans le dossier du projet. La
+nouvelle interface est sur la branche `main`.
 
 > **Le redémarrage peut agir sur la clim.** Si le programme de chauffage est
 > activé, le serveur rejoue l'étape en cours : il allume, règle ou coupe la clim
@@ -21,7 +21,7 @@ Puis sur la machine (ce dossier contient des jetons d'accès, à garder privé) 
 
 ```bash
 git status --short          # doit être vide
-git branch --show-current   # à noter pour revenir en arrière
+git rev-parse --short HEAD  # version actuelle, à noter pour revenir en arrière
 mkdir -m 700 ~/orion-avant-refonte
 docker cp orion:/app/data ~/orion-avant-refonte/
 ```
@@ -29,8 +29,8 @@ docker cp orion:/app/data ~/orion-avant-refonte/
 ## 2. Installer
 
 ```bash
-git fetch origin
-git switch refonte
+git switch main
+git pull --ff-only
 $COMPOSE up -d --build
 ```
 
@@ -49,10 +49,11 @@ l'ancienne interface apparaît encore.
 
 Pour l'affichage seul : **Réglages → Nouvelle interface**, sur l'appareil concerné.
 
-Pour tout le programme (remplacer `main` par la branche notée plus haut) :
+Pour tout le programme, avec la version notée plus haut (`e65df08` est la dernière
+avant la refonte) :
 
 ```bash
-git switch main
+git switch --detach e65df08
 $COMPOSE up -d --build
 ```
 
