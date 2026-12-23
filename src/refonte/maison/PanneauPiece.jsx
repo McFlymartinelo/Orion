@@ -6,12 +6,15 @@ import useRefonteStore from '../useRefonteStore';
 import { Icone, Interrupteur } from '../elements';
 import { TRACES } from '../traces';
 import { basculerClim, degres, etatClim, mesureDe } from './clim';
+import ScenesHue from './ScenesHue';
 import {
   CHAUD,
   LAMPES,
   TEINTES,
   basculerLampe,
   basculerPiece,
+  blancsDe,
+  choisirBlanc,
   choisirTeinte,
   etatLampe,
   lampesDe,
@@ -28,6 +31,17 @@ function LigneLampe({ cle }) {
   const lampe = LAMPES[cle];
   const e = etatLampe(devices, cle);
   const teinte = (e.on && e.hex) || CHAUD;
+  const choix = lampe.couleur
+    ? TEINTES.map((t) => ({
+        ...t,
+        actif: Boolean(t.hex) && e.hex === t.hex,
+        choisir: () => choisirTeinte(cle, t.hex),
+      }))
+    : blancsDe(devices, cle).map((b) => ({
+        ...b,
+        nom: `Blanc ${b.nom.toLowerCase()}`,
+        choisir: () => choisirBlanc(cle, b.kelvin),
+      }));
 
   let detail = '';
   if (e.total > 2) {
@@ -67,26 +81,26 @@ function LigneLampe({ cle }) {
             aria-label={`Luminosité : ${lampe.nom}`}
             style={{ '--v': `${e.niveau}%`, '--c': teinte }}
           />
-          {lampe.couleur && (
+          {choix.length > 0 && (
             <button
               type="button"
               disabled={!e.joignable}
               aria-expanded={ouverte}
               onClick={() => setOuverte(!ouverte)}
             >
-              Couleur
+              {lampe.couleur ? 'Couleur' : 'Blanc'}
             </button>
           )}
         </div>
-        {ouverte && (
+        {ouverte && choix.length > 0 && (
           <div className="r-pastilles">
-            {TEINTES.map((t) => (
+            {choix.map((t) => (
               <button
                 key={t.nom}
                 type="button"
                 aria-label={`${t.nom} : ${lampe.nom}`}
-                aria-pressed={Boolean(t.hex) && e.hex === t.hex}
-                onClick={() => choisirTeinte(cle, t.hex)}
+                aria-pressed={t.actif}
+                onClick={t.choisir}
               >
                 <span style={{ background: t.vue }} />
               </button>
@@ -209,6 +223,7 @@ export default function PanneauPiece({ piece }) {
           <LigneLampe key={cle} cle={cle} />
         ))}
       </div>
+      {(piece.id === 'sejour' || piece.id === 'chambre2') && <ScenesHue piece={piece.id} />}
       {piece.id === 'sejour' && <AppareilsSejour />}
       {piece.id === 'chambre2' && <PrisePc />}
     </section>

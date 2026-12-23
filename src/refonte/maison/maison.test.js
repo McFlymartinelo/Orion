@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import useOrionStore from '../../store/useOrionStore';
 import { PLONGEE, deFace, nouvelleVue, projeter, situer, tour36 } from '../appart3d/camera';
 import { etatClim, mesureDe } from './clim';
-import { LAMPES, basculerPiece, etatLampe, lumieres, titreMaison } from './lampes';
+import { applyHueLightsToDevices } from '../../store/slices/helpers';
+import { enPlace } from './scenes';
+import { scenesDe } from './listeScenesHue';
+import { LAMPES, basculerPiece, blancsDe, choisirBlanc, etatLampe, lumieres, titreMaison } from './lampes';
 
 const depart = useOrionStore.getState().devices;
 const joindre = (patchs = {}) =>
@@ -65,6 +68,60 @@ describe('lampes de la maison', () => {
     expect(titreMaison(joindre({ 'hue-cuisine': on, 'hue-wc': { on: true, hueId: 24 } }), false)).toBe(
       'Cuisine et WC allumés'
     );
+  });
+});
+
+describe('lampes et scènes Hue', () => {
+  const pont = (type, state) => ({ type, state: { on: true, bri: 178, reachable: true, ...state } });
+
+  it('tient pour injoignable une lampe coupée au mur, que le pont dit allumée', () => {
+    const devices = applyHueLightsToDevices(joindre(), {
+      17: pont('Dimmable light', { reachable: false }),
+      23: pont('Extended color light', { colormode: 'ct', ct: 366 }),
+    });
+    expect(etatLampe(devices, 'chambre')).toMatchObject({ joignable: false, on: false });
+    expect(etatLampe(devices, 'cuisine')).toMatchObject({ joignable: true, on: true });
+    expect(titreMaison(devices, false)).toBe('Cuisine allumée');
+  });
+
+  it('ne propose les blancs qu’aux ampoules qui savent les faire', () => {
+    const devices = applyHueLightsToDevices(joindre(), {
+      6: pont('Extended color light', { colormode: 'ct', ct: 250 }),
+      22: pont('Dimmable light'),
+    });
+    expect(blancsDe(devices, 'entree')).toEqual([]);
+    expect(blancsDe(devices, 'bureau').filter((b) => b.actif).map((b) => b.nom)).toEqual(['Neutre']);
+  });
+
+  it('choisir un blanc allume la lampe', () => {
+    useOrionStore.setState({ devices: joindre({ 'hue-bureau': { supportsKelvin: true } }) });
+    choisirBlanc('bureau', 4000);
+    expect(useOrionStore.getState().devices['hue-bureau']).toMatchObject({ on: true, kelvin: 4000 });
+  });
+
+  it('une lampe injoignable ne défait pas une ambiance', () => {
+    const state = useOrionStore.getState();
+    const devices = joindre({ 'hue-chambre-1': { on: true, offline: true } });
+    expect(enPlace({ ...state, devices, activeScene: 'nuit' }, 'nuit')).toBe(true);
+  });
+
+  it('range les scènes de la pièce par groupe et oublie la scène dès qu’une lampe change', () => {
+    const scenes = [
+      { id: 'a', name: 'Miami', groupName: 'TV', lights: [10, 11, 20, 21] },
+      { id: 'b', name: 'Phantom', groupName: 'Lustre', lights: [7, 8, 9, 10, 11] },
+      { id: 'c', name: 'Détente', groupName: 'Lustre', lights: [7, 8, 9, 10, 11] },
+      { id: 'd', name: 'Miami', groupName: 'Bureau', lights: [6, 16, 19] },
+    ];
+    const { groupes, favorites } = scenesDe(scenes, joindre(), 'sejour');
+    expect(groupes.map((g) => g.nom)).toEqual(['Lustre', 'TV']);
+    expect(favorites.map((s) => s.id)).toEqual(['c', 'b']);
+
+    const { hue, setBrightness } = useOrionStore.getState();
+    useOrionStore.setState({ devices: joindre(), hue: { ...hue, scenes, activeSceneId: 'd' } });
+    setBrightness('hue-salon-1', 20);
+    expect(useOrionStore.getState().hue.activeSceneId).toBe('d');
+    setBrightness('hue-bureau', 20);
+    expect(useOrionStore.getState().hue.activeSceneId).toBeNull();
   });
 });
 

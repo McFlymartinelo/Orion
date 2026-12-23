@@ -51,6 +51,37 @@ test.describe('Maison, nouvelle interface', () => {
     expect(erreurs).toEqual([]);
   });
 
+  test('blancs, scènes Hue et lampe injoignable', async ({ page }, testInfo) => {
+    const { commandes, erreurs } = await ouvrir(page);
+    await expect(page.getByRole('button', { name: 'Allumer : Chambre' })).toBeDisabled();
+
+    await page.getByRole('button', { name: 'Bureau', exact: true }).click();
+    const plafonnier = page.locator('.r-lampe', { hasText: 'Plafonnier' });
+    await plafonnier.getByRole('button', { name: 'Blanc', exact: true }).click();
+    await plafonnier.getByRole('button', { name: /^Blanc neutre/ }).click();
+    await expect.poll(() => commandes.length).toBe(2);
+    // Une lampe éteinte refuse un blanc : l'allumage part dans la même commande.
+    expect(commandes[0]).toEqual({ chemin: 'hue/lights/6', corps: { on: true, ct: 250, sat: 0 } });
+    await page.getByRole('button', { name: 'Revenir à l’appartement' }).click();
+
+    commandes.length = 0;
+    await page.getByRole('button', { name: 'Séjour', exact: true }).first().click();
+    const scenes = page.getByRole('region', { name: 'Scènes Hue' });
+    const detente = scenes.getByRole('button', { name: 'Détente' });
+    await detente.click();
+    await expect(detente).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByLabel('Luminosité : Lustre')).toHaveValue('40');
+    expect(commandes.map((c) => decodeURIComponent(c.chemin))).toEqual(['hue/scenes/Lustre-Détente']);
+    await page.screenshot({ path: testInfo.outputPath('scenes.png') });
+    await scenes.getByRole('button', { name: /^Toutes les scènes/ }).click();
+    await expect(scenes.getByRole('group', { name: 'TV' })).toContainText('Honolulu');
+    await scenes.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath('toutes.png') });
+    await page.getByLabel('Luminosité : Lustre').fill('30');
+    await expect(detente).toHaveAttribute('aria-pressed', 'false');
+    expect(erreurs).toEqual([]);
+  });
+
   test('clim : pastille, consigne, mode et souffle', async ({ page }) => {
     const { commandes } = await ouvrir(page);
     await page.getByRole('button', { name: 'Régler la clim' }).click();

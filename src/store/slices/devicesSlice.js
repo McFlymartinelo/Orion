@@ -1,5 +1,5 @@
 import { rooms } from '../../data/mockData';
-import { deviceActionLabel, initialHydratedDevices, logActivity } from './helpers';
+import { deviceActionLabel, dropHueScene, initialHydratedDevices, logActivity } from './helpers';
 
 /**
  * État et actions génériques des équipements (sélection, bascule, mise à jour).
@@ -45,6 +45,7 @@ export function createDevicesSlice(set, get, sync) {
       const on = !device.on;
       logActivity(deviceActionLabel(device, on));
       set((state) => ({
+        ...dropHueScene(state, [device]),
         devices: { ...state.devices, [id]: { ...state.devices[id], on } },
       }));
       // Les synchronisations partent après la mise à jour optimiste : certaines

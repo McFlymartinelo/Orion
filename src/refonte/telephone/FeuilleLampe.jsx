@@ -1,11 +1,11 @@
 import useOrionStore from '../../store/useOrionStore';
 import {
-  BLANCS,
   CHAUD,
   LAMPES,
   PIECES,
   TEINTES,
   basculerLampe,
+  blancsDe,
   choisirBlanc,
   choisirTeinte,
   etatLampe,
@@ -22,22 +22,13 @@ export default function FeuilleLampe({ cle, onFermer }) {
   const lampe = LAMPES[cle];
   const piece = PIECES.find((p) => p.id === lampe.piece);
   const e = etatLampe(devices, cle);
-  const premiere = lampe.ids.map((id) => devices[id]).find((d) => d?.on);
   const choix = lampe.couleur
     ? TEINTES.map((t) => ({
         ...t,
         actif: Boolean(t.hex) && e.hex === t.hex,
         choisir: () => choisirTeinte(cle, t.hex),
       }))
-    : BLANCS.map((b) => ({
-        ...b,
-        actif:
-          e.on &&
-          (premiere?.hueId
-            ? !premiere.color && Math.abs((premiere.kelvin ?? 0) - b.kelvin) < 300
-            : premiere?.color === b.vue),
-        choisir: () => choisirBlanc(cle, b.kelvin),
-      }));
+    : blancsDe(devices, cle).map((b) => ({ ...b, choisir: () => choisirBlanc(cle, b.kelvin) }));
 
   return (
     <Feuille nom={`Réglage : ${lampe.nom}`} onFermer={onFermer}>
@@ -78,20 +69,22 @@ export default function FeuilleLampe({ cle, onFermer }) {
           </button>
         ))}
       </div>
-      <div role="group" aria-label={lampe.couleur ? 'Couleur' : 'Blanc'} className="r-teintes">
-        {choix.map((c) => (
-          <button
-            key={c.nom}
-            type="button"
-            disabled={!e.joignable}
-            aria-pressed={c.actif}
-            onClick={c.choisir}
-          >
-            <i style={{ background: c.vue }} />
-            {c.nom}
-          </button>
-        ))}
-      </div>
+      {choix.length > 0 && (
+        <div role="group" aria-label={lampe.couleur ? 'Couleur' : 'Blanc'} className="r-teintes">
+          {choix.map((c) => (
+            <button
+              key={c.nom}
+              type="button"
+              disabled={!e.joignable}
+              aria-pressed={c.actif}
+              onClick={c.choisir}
+            >
+              <i style={{ background: c.vue }} />
+              {c.nom}
+            </button>
+          ))}
+        </div>
+      )}
       <button type="button" className="r-bouton r-principal r-grand" onClick={onFermer}>
         Terminé
       </button>

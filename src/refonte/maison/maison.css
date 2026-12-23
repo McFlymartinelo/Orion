@@ -495,6 +495,48 @@
   height: 26px;
 }
 
+.r-hue {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.r-hue h2 {
+  margin: 4px 0 6px;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--r-doux);
+}
+.r-hue-rangee {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.r-hue-rangee .r-bouton {
+  height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.r-hue-rangee .r-bouton:disabled {
+  opacity: 0.4;
+}
+.r-hue-rangee .r-bouton[aria-pressed='true'] {
+  background: var(--r-accent);
+  color: var(--r-encre);
+}
+.r-hue-plus {
+  align-self: flex-start;
+  height: 44px;
+  margin: -6px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--r-accent);
+  font-weight: 600;
+  font-size: 15px;
+}
+
 .r-appareils {
   padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);

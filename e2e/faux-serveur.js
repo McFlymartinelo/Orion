@@ -61,14 +61,19 @@ const points = (maintenant, base, ampleur, jours) =>
  * @returns {Promise<{commandes: Array<{chemin: string, corps: Object}>, etat: Object}>}
  */
 export async function brancherFauxServeur(page) {
-  const lampe = (on, bri = 178, plus = {}) => ({
+  const typeHue = (id) => {
+    if ([7, 8, 9].includes(id)) return 'Color temperature light';
+    return [17, 18, 22].includes(id) ? 'Dimmable light' : 'Extended color light';
+  };
+  const lampe = (id, on, bri = 178, plus = {}) => ({
+    type: typeHue(id),
     state: { on, bri, reachable: true, colormode: 'ct', ct: 366, ...plus },
   });
   const etat = {
     hue: Object.fromEntries(
       [6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 20, 21, 22, 23].map((id) => [
         id,
-        lampe([7, 8, 9, 10, 11, 23].includes(id)),
+        lampe(id, [7, 8, 9, 10, 11, 23].includes(id)),
       ])
     ),
     yeelight: [
@@ -91,6 +96,15 @@ export async function brancherFauxServeur(page) {
       { id: 'tplink-pc', on: true, watts: 85 },
     ],
   };
+  // Coupée à l'interrupteur mural : le pont garde « allumée » comme dernier état.
+  Object.assign(etat.hue[17].state, { on: true, reachable: false });
+  const scenesHue = (groupe, noms, lights) =>
+    noms.map((name) => ({ id: `${groupe}-${name}`, name, groupName: groupe, lights }));
+  etat.scenes = [
+    ...scenesHue('Bureau', ['Atténué', 'Détente', 'Lecture', 'Miami'], [6, 16, 19]),
+    ...scenesHue('Lustre', ['Détente', 'Lecture', 'Lumineux', 'Phantom', 'Veilleuse'], [7, 8, 9, 10, 11]),
+    ...scenesHue('TV', ['Honolulu', 'Miami'], [10, 11, 20, 21]),
+  ];
   etat.programme = {
     enabled: true,
     days: [0, 1, 2, 3, 4, 5, 6],
@@ -133,7 +147,7 @@ export async function brancherFauxServeur(page) {
     if (requete.method() === 'GET') {
       const lectures = {
         'hue/lights': etat.hue,
-        'hue/scenes': { scenes: [] },
+        'hue/scenes': { scenes: etat.scenes },
         'yeelight/devices': etat.yeelight,
         'midea/status': etat.midea,
         'tv/status': etat.tv,
@@ -197,6 +211,12 @@ export async function brancherFauxServeur(page) {
     if (chemin.startsWith('hue/lights/')) {
       Object.assign(etat.hue[chemin.split('/').at(-1)].state, corps);
       return repondre({ ok: true });
+    }
+    if (chemin.startsWith('hue/scenes/')) {
+      const id = decodeURIComponent(chemin.slice('hue/scenes/'.length));
+      const scene = etat.scenes.find((s) => s.id === id);
+      scene.lights.forEach((l) => Object.assign(etat.hue[l].state, { on: true, bri: 102 }));
+      return repondre({ ok: true, id, lights: etat.hue });
     }
     if (chemin.startsWith('yeelight/devices/')) {
       const ruban = etat.yeelight.find((r) => r.id === chemin.split('/').at(-1));

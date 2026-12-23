@@ -1,6 +1,6 @@
 import { scenes } from '../../data/mockData';
 import useToastStore from '../useToastStore';
-import { logActivity } from './helpers';
+import { dropHueScene, logActivity } from './helpers';
 
 const UNDO_KEYS = ['on', 'brightness', 'color', 'kelvin', 'mode', 'targetTemp', 'fanSpeed', 'ambilight', 'volumePercent'];
 
@@ -53,7 +53,11 @@ export function createScenesSlice(set, get, sync) {
         devices[deviceId] = { ...device, ...patch };
         queue.push([device, patch]);
       });
-      set({ devices, activeScene: turningOff ? null : sceneId });
+      set({
+        ...dropHueScene(state, queue.map(([device]) => device)),
+        devices,
+        activeScene: turningOff ? null : sceneId,
+      });
 
       // Les synchronisations partent après le set : Midea écrit `controlling`
       // immédiatement dans le store, ce qui serait écrasé depuis un updater.

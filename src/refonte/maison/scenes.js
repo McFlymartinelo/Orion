@@ -1,5 +1,6 @@
 import useOrionStore from '../../store/useOrionStore';
 import { LIGHT_DEVICE_TYPES } from '../../data/mockData';
+import { joignable } from './lampes';
 
 /** Ambiances d'Orion, avec leurs couleurs. */
 export const AMBIANCES = [
@@ -14,7 +15,8 @@ export function enPlace(state, id) {
   const { deviceStates } = state.scenes.find((s) => s.id === id);
   return Object.entries(deviceStates).every(([cle, voulu]) => {
     const d = state.devices[cle];
-    return !d || !LIGHT_DEVICE_TYPES.has(d.type) || Boolean(d.on) === voulu.on;
+    // Une lampe coupée au mur garde son ancien état : elle ne défait pas l'ambiance.
+    return !d || !LIGHT_DEVICE_TYPES.has(d.type) || !joignable(d) || Boolean(d.on) === voulu.on;
   });
 }
 

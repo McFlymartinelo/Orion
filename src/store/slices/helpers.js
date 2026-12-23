@@ -179,10 +179,23 @@ export function applyHueLightsToDevices(devices, lights) {
       ...next[device.id],
       ...patch,
       pending: false,
-      offline: Object.keys(patch).length === 0,
+      // Le pont garde le dernier état connu d'une lampe coupée au mur.
+      offline: Object.keys(patch).length === 0 || light.state.reachable === false,
     };
   }
   return next;
+}
+
+/**
+ * Oublie la scène Hue active si l'un des équipements modifiés en fait partie.
+ * @param {{hue: {activeSceneId: string|null, scenes: Array<Object>}}} state
+ * @param {Array<OrionDevice>} changed
+ * @returns {Object} Patch de store, vide si rien ne change.
+ */
+export function dropHueScene(state, changed) {
+  const scene = state.hue.scenes.find((s) => s.id === state.hue.activeSceneId);
+  if (!scene || !changed.some((d) => d?.hueId && scene.lights.includes(d.hueId))) return {};
+  return { hue: { ...state.hue, activeSceneId: null } };
 }
 
 /**

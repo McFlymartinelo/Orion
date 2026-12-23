@@ -4,6 +4,7 @@ import { fetchYeelightStatuses } from '../../services/yeelightApi';
 import {
   applyHueLightsToDevices,
   clamp,
+  dropHueScene,
   logActivity,
   markDevices,
 } from './helpers';
@@ -183,7 +184,10 @@ export function createLightsSlice(set, get, sync) {
         const value = clamp(Math.round(brightness), 0, 100);
         const on = value > 0;
         sync.scheduleBrightnessSync(device, value, on);
-        return { devices: { ...state.devices, [id]: { ...device, brightness: value, on } } };
+        return {
+          ...dropHueScene(state, [device]),
+          devices: { ...state.devices, [id]: { ...device, brightness: value, on } },
+        };
       }),
 
     /**
@@ -195,17 +199,19 @@ export function createLightsSlice(set, get, sync) {
       set((state) => {
         const device = state.devices[id];
         if (!device) return {};
-        sync.syncHue(device, { color });
+        // Le pont refuse la couleur d'une lampe éteinte : on l'allume dans la même commande.
+        sync.syncHue(device, device.on ? { color } : { on: true, color });
         const yeelightPatch = { color };
         if (!device.on) yeelightPatch.on = true;
         sync.syncYeelight(device, yeelightPatch);
         return {
+          ...dropHueScene(state, [device]),
           devices: { ...state.devices, [id]: { ...device, color, kelvin: undefined, on: true } },
         };
       }),
 
     /**
-     * Applique une température de couleur à une lampe Hue.
+     * Applique une température de couleur à une lampe Hue, et l'allume au besoin.
      * @param {string} id
      * @param {number} kelvin
      */
@@ -213,8 +219,11 @@ export function createLightsSlice(set, get, sync) {
       set((state) => {
         const device = state.devices[id];
         if (!device) return {};
-        sync.syncHue(device, { kelvin });
-        return { devices: { ...state.devices, [id]: { ...device, kelvin, color: undefined } } };
+        sync.syncHue(device, device.on ? { kelvin } : { on: true, kelvin });
+        return {
+          ...dropHueScene(state, [device]),
+          devices: { ...state.devices, [id]: { ...device, kelvin, color: undefined, on: true } },
+        };
       }),
 
     /**
@@ -242,7 +251,7 @@ export function createLightsSlice(set, get, sync) {
           sync.syncYeelight(current, patch);
         }
 
-        return { devices, activeScene: null };
+        return { ...dropHueScene(state, lights), devices, activeScene: null };
       }),
 
     /**
@@ -272,7 +281,7 @@ export function createLightsSlice(set, get, sync) {
           sync.syncYeelight(current, patch);
         }
 
-        return { devices, activeScene: null };
+        return { ...dropHueScene(state, lights), devices, activeScene: null };
       }),
   };
 }

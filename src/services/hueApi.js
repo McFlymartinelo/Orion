@@ -138,6 +138,11 @@ export function hueLightToPatch(light) {
   } else if (light.type === 'Color temperature light' || light.type === 'Dimmable light') {
     patch.supportsColor = false;
   }
+  // Blanc réglable : une ampoule « Dimmable » ne sait que varier en intensité.
+  if (light.type) {
+    patch.supportsKelvin =
+      light.type === 'Extended color light' || light.type === 'Color temperature light';
+  }
 
   const mode = state.colormode;
   const enCt = mode === 'ct' && Boolean(state.ct);

@@ -60,7 +60,8 @@ export const PIECES = [
 
 /** Une lampe sans identifiant Hue ou Yeelight n'est pas reliée : la commander ne ferait rien. */
 const reliee = (d) => Boolean(d?.hueId || d?.yeelightId);
-const joignable = (d) => reliee(d) && !d.offline && !d.pending;
+/** @returns {boolean} la lampe est reliée et répond. @param {Object} d */
+export const joignable = (d) => reliee(d) && !d.offline && !d.pending;
 const allumee = (d) => joignable(d) && Boolean(d.on);
 
 /** Une teinte franche se voit sur l'image ; un blanc garde celle d'origine. */
@@ -221,10 +222,35 @@ export const BLANCS = [
   { nom: 'Froid', kelvin: 6000 },
 ].map((b) => ({ ...b, vue: kelvinToHex(b.kelvin) }));
 
+/** Un ruban Yeelight imite les blancs par une couleur ; une ampoule Hue doit savoir les faire. */
+const faitLesBlancs = (d) => joignable(d) && Boolean(d.hueId ? d.supportsKelvin : d.yeelightId);
+
+/**
+ * Blancs proposés pour un luminaire ; aucun si ses ampoules ne font que varier.
+ * @param {Object} devices
+ * @param {string} cle
+ * @returns {Array<{nom: string, kelvin: number, vue: string, actif: boolean}>}
+ */
+export function blancsDe(devices, cle) {
+  const lampes = LAMPES[cle].ids.map((id) => devices[id]).filter(faitLesBlancs);
+  if (LAMPES[cle].couleur || !lampes.length) return [];
+  const temoin = lampes.find((d) => d.on);
+  return BLANCS.map((b) => ({
+    ...b,
+    // Le blanc du pont est arrondi, et `kelvin` est vide dès qu'une couleur est posée.
+    actif: Boolean(
+      temoin &&
+        (temoin.hueId
+          ? temoin.kelvin && Math.abs(temoin.kelvin - b.kelvin) < 300
+          : temoin.color === b.vue)
+    ),
+  }));
+}
+
 /** Change le blanc d'un luminaire et l'allume au besoin. @param {string} cle @param {number} kelvin */
 export function choisirBlanc(cle, kelvin) {
   const { devices, setBrightness, setColor, setKelvin } = useOrionStore.getState();
-  LAMPES[cle].ids.filter((id) => joignable(devices[id])).forEach((id) => {
+  LAMPES[cle].ids.filter((id) => faitLesBlancs(devices[id])).forEach((id) => {
     if (devices[id].hueId) setKelvin(id, kelvin);
     else setColor(id, kelvinToHex(kelvin));
     setBrightness(id, devices[id].brightness > 0 ? devices[id].brightness : NIVEAU_DEFAUT);
