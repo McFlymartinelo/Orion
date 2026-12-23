@@ -176,7 +176,11 @@ NOTIFY_WEBHOOK_URL=https://discord.com/api/webhooks/...
 
 Alertes couvertes : CO₂ élevé/critique, température intérieure élevée, station
 Netatmo indisponible ou inactive, et surconsommation (dernier relevé de
-puissance ≥ `NOTIFY_POWER_WARN_W`, 2500 W par défaut).
+puissance ≥ `NOTIFY_POWER_WARN_W`, 2500 W par défaut), appareil muet depuis
+10 minutes (pont Hue, Yeelight, Kasa, Matter, clim Midea), démarrage, coupure ou
+échec du programme de chauffage. Les familles « air », « appareil injoignable » et
+« chauffage » se choisissent dans **Réglages** (`GET/PUT /api/notifications/reglages`,
+persisté dans `.notifications-settings.json`).
 
 Anti-spam : une alerte n'est renvoyée qu'après un délai de refroidissement
 (15 min pour `critical`, 60 min pour `warning`, 4 h pour `info`) et l'état des

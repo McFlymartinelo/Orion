@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import useActivityStore from '../../store/useActivityStore';
-import useLayoutStore from '../../store/useLayoutStore';
 import useOrionStore from '../../store/useOrionStore';
 import useScheduleStore from '../../store/useScheduleStore';
 import useClimateProgramStore from '../../store/useClimateProgramStore';
 import useAirData from '../../hooks/useAirData';
 import { deviceProfile } from '../../data/deviceProfiles';
 import { fetchVinoraSummary } from '../../services/vinoraApi';
-import { AIR_ALERT_THRESHOLDS, triggeredAirAlerts } from '../../utils/airAdvice';
+import { triggeredAirAlerts } from '../../utils/airAdvice';
 import { vinoraErrorLabel } from '../../utils/vinoraError';
-import { Icone, Interrupteur } from '../elements';
+import ReglagesAlertes from '../ReglagesAlertes';
+import { Icone } from '../elements';
 import { euros, kwhTexte, minuit, nombre, watts } from '../format';
 import { degres } from '../maison/clim';
-import { Reglages } from '../PageReglages';
+import { ReglagesTelephone } from '../PageReglages';
 import { TRACES } from '../traces';
 import useRefonteStore from '../useRefonteStore';
 import Enceintes from './Enceintes';
@@ -89,8 +89,7 @@ function Cave() {
 
 function Alertes() {
   const journal = useActivityStore((s) => s.entries);
-  const actives = useLayoutStore((s) => s.airAlertsEnabled);
-  const setActives = useLayoutStore((s) => s.setAirAlertsEnabled);
+  const muets = lireServices(useOrionStore()).filter((s) => !s.ok);
   const air = useAirData();
   const enCours = triggeredAirAlerts(air.data);
   const debut = minuit(new Date());
@@ -101,38 +100,24 @@ function Alertes() {
       <section>
         <h2 className="r-titre">En ce moment</h2>
         <ul className="r-liste r-infos">
-          {enCours.length ? (
-            enCours.map((a) => (
-              <Info key={a.id} nom={a.label}>
-                {a.detail}
-              </Info>
-            ))
-          ) : (
+          {enCours.map((a) => (
+            <Info key={a.id} nom={a.label}>
+              {a.detail}
+            </Info>
+          ))}
+          {muets.map((s) => (
+            <Info key={s.id} nom={s.nom}>
+              Ne répond pas
+            </Info>
+          ))}
+          {!enCours.length && !muets.length && (
             <li>
-              <span>Aucune alerte sur l’air de la maison.</span>
+              <span>Aucune alerte.</span>
             </li>
           )}
         </ul>
       </section>
-      <section>
-        <h2 className="r-titre">Me prévenir pour</h2>
-        <ul className="r-liste">
-          <li>
-            <span className="r-texte">
-              <strong>Air de la maison</strong>
-              <small>
-                CO₂ au-dessus de {nombre(AIR_ALERT_THRESHOLDS.co2)} ppm, humidité au-dessus de{' '}
-                {AIR_ALERT_THRESHOLDS.humidity} %, moins de {AIR_ALERT_THRESHOLDS.indoorMin}°
-              </small>
-            </span>
-            <Interrupteur
-              nom="Air de la maison"
-              on={actives}
-              onClick={() => setActives(!actives)}
-            />
-          </li>
-        </ul>
-      </section>
+      <ReglagesAlertes titre="Me prévenir pour" />
       <section>
         <h2 className="r-titre">Commandes d’aujourd’hui</h2>
         {jour.length ? (
@@ -193,7 +178,6 @@ function Sommaire({ ouvrir }) {
   const schedules = useScheduleStore((s) => s.schedules);
   const chauffage = useClimateProgramStore((s) => s.program?.enabled);
   const air = useAirData();
-  const alertesActives = useLayoutStore((s) => s.airAlertsEnabled);
   const alertes = triggeredAirAlerts(air.data);
   const muets = useMemo(() => lireServices(state).filter((s) => !s.ok), [state]);
   const actives = schedules.filter((s) => s.enabled && !s.id.startsWith('s-comfort-')).length;
@@ -201,7 +185,6 @@ function Sommaire({ ouvrir }) {
 
   let air2 = 'L’air de la maison est bon';
   if (alertes.length) air2 = alertes.map((a) => a.label).join(', ');
-  if (!alertesActives) air2 = 'Coupées';
   let services = 'Tout est en ligne';
   if (muets.length === 1) services = `${muets[0].nom} ne répond pas`;
   if (muets.length > 1) services = `${muets.length} services ne répondent pas`;
@@ -232,7 +215,7 @@ function Sommaire({ ouvrir }) {
           <Ligne nom="Services" detail={services} onClick={() => ouvrir('services')} />
           <Ligne
             nom="Réglages"
-            detail="Interface, veille, confort, sauvegarde"
+            detail="Veille, heures, sauvegarde"
             onClick={() => ouvrir('reglages')}
           />
         </ul>
@@ -274,7 +257,7 @@ export default function Plus() {
       {detail === 'cave' && <Cave />}
       {detail === 'alertes' && <Alertes />}
       {detail === 'services' && <Services />}
-      {detail === 'reglages' && <Reglages telephone />}
+      {detail === 'reglages' && <ReglagesTelephone />}
     </main>
   );
 }

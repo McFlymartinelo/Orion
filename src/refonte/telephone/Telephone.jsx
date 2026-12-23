@@ -3,7 +3,6 @@ import useLayoutStore from '../../store/useLayoutStore';
 import useOrionStore from '../../store/useOrionStore';
 import PageConfort from '../confort/PageConfort';
 import PageEnergie from '../energie/PageEnergie';
-import DialogueDepart from '../maison/DialogueDepart';
 import PanneauClim from '../maison/PanneauClim';
 import PanneauTele from '../maison/PanneauTele';
 import { mesureDe } from '../maison/clim';
@@ -44,7 +43,6 @@ function Feuilles() {
 export default function Telephone() {
   const page = useLayoutStore((s) => s.page);
   const setPage = useLayoutStore((s) => s.setPage);
-  const depart = useRefonteStore((s) => s.depart);
   useRetour(page !== 'rooms');
 
   // Un lien « ?piece=sejour » ouvre la pièce sur l'accueil.
@@ -72,7 +70,6 @@ export default function Telephone() {
         <MaisonTelephone />
       )}
       <Feuilles />
-      {depart && <DialogueDepart />}
     </>
   );
 }

@@ -10,7 +10,6 @@ import { TRACES } from '../traces';
 import useMoment from '../useMoment';
 import useRefonteStore from '../useRefonteStore';
 import Ambiances from './Ambiances';
-import DialogueDepart from './DialogueDepart';
 import PanneauClim from './PanneauClim';
 import PanneauPiece from './PanneauPiece';
 import PanneauTele from './PanneauTele';
@@ -204,7 +203,6 @@ export default function PageMaison() {
         <Ambiances />
         {!piece && vue.cote && <Mesures temperature={temperature} petit />}
       </footer>
-      {depart && <DialogueDepart />}
     </>
   );
 }

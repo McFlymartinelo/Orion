@@ -3,7 +3,7 @@
 import { getCachedIndoorOutdoorTemperatures, getClimateHistory } from '../netatmoClient.js';
 import { getWeatherForecast } from '../weatherClient.js';
 import { getVinoraSummary, VinoraUnavailableError } from '../vinoraClient.js';
-import { getOrionNotifications } from '../notificationsService.js';
+import { changerReglagesAlertes, getAlertes, getReglagesAlertes } from '../alertes.js';
 import { getNotificationChannelInfo, sendTestNotification } from '../notificationDispatcher.js';
 
 const historyCache = new Map();
@@ -72,11 +72,27 @@ export function registerSensorsRoutes(app) {
 
   app.get('/api/notifications', async (_req, res) => {
     try {
-      const payload = await getOrionNotifications();
+      const payload = await getAlertes();
       res.json({ ...payload, channels: getNotificationChannelInfo() });
     } catch (err) {
       console.error('[notifications]', err.message);
       res.status(502).json({ available: false, items: [], error: err.message });
+    }
+  });
+
+  /** GET /api/notifications/reglages — alertes voulues et canaux d'envoi (sans leurs adresses). */
+  app.get('/api/notifications/reglages', (_req, res) => {
+    res.json({ reglages: getReglagesAlertes(), canaux: getNotificationChannelInfo() });
+  });
+
+  /** PUT /api/notifications/reglages — Body : { air?, panne?, clim? }. */
+  app.put('/api/notifications/reglages', (req, res) => {
+    try {
+      const reglages = changerReglagesAlertes(req.body);
+      res.json({ reglages, canaux: getNotificationChannelInfo() });
+    } catch (err) {
+      console.error('[notifications/reglages]', err.message);
+      res.status(500).json({ error: 'Réglages non enregistrés.' });
     }
   });
 

@@ -108,8 +108,8 @@ const useLayoutStore = create(
       awayMode: false,
       // Taille de l'interface : 'normal' (100 %), 'large' (110 %) ou 'xlarge' (120 %).
       uiScale: DEFAULT_UI_SCALE,
-      // Refonte en cours : nouvelle interface à la place de l'actuelle (par appareil).
-      newInterface: false,
+      // Nouvelle interface ; l'ancienne reste accessible dans les réglages (par appareil).
+      newInterface: true,
       // Page affichée ('home' | 'rooms' | 'air' | 'energy') : volontairement hors persistance, on démarre sur la maison.
       page: INITIAL_PIECE ? 'rooms' : 'home',
       // Pièce sélectionnée sur la page « Pièces » (hors persistance, comme la page).
@@ -160,15 +160,17 @@ const useLayoutStore = create(
     }),
     {
       name: 'orion-layout-v1',
-      version: 5,
+      version: 6,
       // v5 : nouvelle disposition web/PC (3 colonnes, 13 widgets, cartes plus
       // aérées) et demi-largeur pour Température + Qualité de l'air. On
       // réinitialise une fois sur chaque appareil pour l'appliquer, puis tout
       // est conservé.
-      migrate: (persisted) => ({
+      // v6 : la nouvelle interface devient celle de tous les appareils, une fois ;
+      // ensuite, le choix fait dans les réglages est conservé.
+      migrate: (persisted, version) => ({
         ...persisted,
-        widgets: DEFAULT_WIDGETS,
-        heroFrac: DEFAULT_HERO_FRAC,
+        ...(version < 5 && { widgets: DEFAULT_WIDGETS, heroFrac: DEFAULT_HERO_FRAC }),
+        newInterface: true,
       }),
       partialize: (s) => ({
         widgets: s.widgets,
@@ -225,7 +227,7 @@ const useLayoutStore = create(
           uiScale: UI_SCALES.some((scale) => scale.id === persisted?.uiScale)
             ? persisted.uiScale
             : current.uiScale,
-          newInterface: persisted?.newInterface === true,
+          newInterface: persisted?.newInterface !== false,
         };
       },
     }

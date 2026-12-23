@@ -29,7 +29,18 @@ async function rootScale(page) {
   });
 }
 
-test.describe('Orion — parcours principaux', () => {
+test.describe('Orion — ancienne interface', () => {
+  // Elle reste accessible dans les réglages : on l'ouvre comme un appareil qui l'a gardée.
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      if (localStorage.getItem('orion-layout-v1')) return;
+      localStorage.setItem(
+        'orion-layout-v1',
+        JSON.stringify({ state: { newInterface: false }, version: 6 })
+      );
+    })
+  );
+
   test('l’accueil se charge sans erreur et sans débordement horizontal', async ({ page }) => {
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));

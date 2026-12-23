@@ -21,7 +21,7 @@ export default function ToastHost({ variant = 'default' }) {
     <div
       role="status"
       aria-live="polite"
-      className={`pointer-events-none fixed inset-x-0 z-[140] flex flex-col items-center gap-2 px-4 ${
+      className={`orion-toasts pointer-events-none fixed inset-x-0 z-[140] flex flex-col items-center gap-2 px-4 ${
         variant === 'mobile'
           ? 'bottom-[calc(72px+var(--safe-bottom))]'
           : 'bottom-4'

@@ -15,6 +15,7 @@ export const DEFAULT_COOLDOWNS_MS = {
  */
 export function notificationKey(item) {
   if (!item) return '';
+  if (item.cle) return item.cle;
   const type = item.type ?? 'system';
   const title = item.title ?? item.id ?? '';
   return `${type}:${title}`;
@@ -38,7 +39,7 @@ export function selectNotificationsToSend(items, sent = {}, now = Date.now(), co
     if (!key || seen.has(key)) continue;
     seen.add(key);
     const last = sent?.[key]?.at;
-    const cooldown = cooldowns[item.severity] ?? cooldowns.warning ?? DEFAULT_COOLDOWNS_MS.warning;
+    const cooldown = item.delaiMs ?? cooldowns[item.severity] ?? cooldowns.warning ?? DEFAULT_COOLDOWNS_MS.warning;
     if (Number.isFinite(last) && now - last < cooldown) continue;
     out.push(item);
   }

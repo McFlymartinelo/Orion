@@ -34,6 +34,10 @@ const RefonteApp = lazy(() =>
   })
 );
 
+const Veille = lazy(() =>
+  import('./refonte/veille/Veille').catch(() => ({ default: StandbyScreen }))
+);
+
 const NETATMO_POLL_INTERVAL_MS = 5 * 60 * 1000; // Netatmo ne rafraîchit ses capteurs que toutes les ~5-10 min
 const TUYA_POLL_INTERVAL_MS = 2 * 60 * 1000; // état clim Tuya (éviter le rate-limit 412)
 const MIDEA_POLL_INTERVAL_MS = 30 * 1000; // état clim Midea locale (LAN)
@@ -110,6 +114,7 @@ export default function App() {
   // Le verrou d'écran suit l'option « Garder l'écran allumé ».
   useWakeLock(standbyKeepAwake);
   const pollOptions = { standby: idle };
+  const EcranVeille = newInterface ? Veille : StandbyScreen;
 
   useScheduler();
   // Temps réel (SSE) + synchro des programmations avec le serveur.
@@ -245,12 +250,14 @@ export default function App() {
         )}
       </div>
 
-      <StandbyScreen
-        active={idle}
-        onWake={wake}
-        nightStart={standbyNightStart}
-        nightEnd={standbyNightEnd}
-      />
+      <Suspense fallback={null}>
+        <EcranVeille
+          active={idle}
+          onWake={wake}
+          nightStart={standbyNightStart}
+          nightEnd={standbyNightEnd}
+        />
+      </Suspense>
       <ToastHost variant={isPhone ? 'mobile' : 'default'} />
     </div>
   );

@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getOrionNotifications } from './notificationsService.js';
+import { getAlertes } from './alertes.js';
 import {
   buildChannelRequest,
   configuredChannels,
@@ -95,7 +95,7 @@ export async function checkAndDispatchNotifications() {
   if (checking) return { dispatched: [] };
   checking = true;
   try {
-    const payload = await getOrionNotifications();
+    const payload = await getAlertes({ releve: true });
     const items = Array.isArray(payload?.items) ? payload.items : [];
     const signature = JSON.stringify(items.map((item) => [notificationKey(item), item.message]));
     if (signature !== lastSignature) {

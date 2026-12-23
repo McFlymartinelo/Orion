@@ -272,6 +272,9 @@
   gap: 12px;
   border-bottom: 1px solid var(--r-trait);
 }
+.r-liste ~ .r-bouton {
+  margin-top: 16px;
+}
 .r-liste .r-voyant {
   width: 48px;
   height: 48px;
@@ -734,6 +737,10 @@
   height: 56px;
   border-radius: 28px;
 }
+.r-feuille .r-jours {
+  margin: 0;
+  justify-content: space-between;
+}
 .r-feuille label {
   display: flex;
   flex-direction: column;
@@ -795,6 +802,7 @@
   flex-direction: column;
 }
 [data-appareil='telephone'] .r-voile > section > div > .r-bouton {
+  flex: none;
   height: 56px;
   border-radius: 28px;
 }
@@ -814,6 +822,13 @@
     margin-top: 2px;
     font-size: 15px;
   }
+}
+
+/* La même feuille, posée au centre sur la tablette. */
+[data-appareil='tablette'] .r-feuille {
+  width: min(480px, calc(100% - 40px));
+  padding: 28px;
+  border-radius: 28px;
 }
 
 /* Téléphone couché : l'appartement à gauche, les commandes à droite. */

@@ -115,6 +115,7 @@ export async function brancherFauxServeur(page) {
     { id: 's-depart', at: '09:00', label: 'Départ', scene: 'depart', enabled: false, days: [1, 2, 3, 4, 5] },
     { id: 's-lights-off', at: '23:00', label: 'Lumières off', scene: 'lights-off', enabled: true },
   ];
+  etat.alertes = { reglages: { air: true, panne: true, clim: false }, canaux: ['ntfy'] };
   etat.alexa = ['salon', 'cuisine', 'bureau', 'chambre', 'sdb'].map((id, i) => ({
     id: `alexa-${id}`,
     on: true,
@@ -154,6 +155,8 @@ export async function brancherFauxServeur(page) {
         'climate/schedule': etat.programme,
         schedules: { initialized: true, schedules: etat.programmations },
         'alexa/devices': etat.alexa,
+        'notifications/reglages': etat.alertes,
+        config: { available: false, config: null, updatedAt: 0 },
         'vinora/summary': { bottlesCount: 34, referenceCount: 21, stale: false },
         'energy/samples': { samples: releves(maintenant) },
       };
@@ -210,6 +213,10 @@ export async function brancherFauxServeur(page) {
     }
     if (chemin === 'climate/schedule/enabled') {
       return repondre(Object.assign(etat.programme, corps));
+    }
+    if (chemin === 'notifications/reglages') {
+      Object.assign(etat.alertes.reglages, corps);
+      return repondre(etat.alertes);
     }
     if (chemin === 'tv/power') etat.tv.power = corps.on;
     if (chemin.startsWith('kasa/devices/')) {

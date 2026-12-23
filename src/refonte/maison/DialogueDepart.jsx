@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
+import useClimateProgramStore from '../../store/useClimateProgramStore';
 import { activateAwayMode } from '../../utils/awayMode';
 import useRefonteStore from '../useRefonteStore';
 
 /** Confirmation avant de tout couper. */
 export default function DialogueDepart() {
   const setDepart = useRefonteStore((s) => s.setDepart);
-  const fermerPiece = useRefonteStore((s) => s.fermer);
+  const ouvrirPiece = useRefonteStore((s) => s.ouvrirPiece);
+  const chauffage = useClimateProgramStore((s) => Boolean(s.program?.enabled));
   const annuler = () => setDepart(false);
 
   useEffect(() => {
@@ -16,7 +18,7 @@ export default function DialogueDepart() {
 
   const partir = () => {
     activateAwayMode();
-    fermerPiece();
+    ouvrirPiece(null);
     annuler();
   };
 
@@ -30,6 +32,11 @@ export default function DialogueDepart() {
           Orion coupe les lumières, la TV, la prise des verres et la clim. Le PC et la cave à vin
           restent allumés.
         </p>
+        {chauffage && (
+          <p>
+            La prise de la clim est coupée aussi : le chauffage programmé attend votre retour.
+          </p>
+        )}
         <div>
           <button type="button" className="r-bouton r-principal" onClick={partir} autoFocus>
             Tout couper

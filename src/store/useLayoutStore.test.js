@@ -15,3 +15,19 @@ describe('uiScale', () => {
     expect(useLayoutStore.getState().uiScale).toBe('normal');
   });
 });
+
+describe('passage à la nouvelle interface', () => {
+  const { migrate, merge } = useLayoutStore.persist.getOptions();
+
+  it('l’active une fois sur les appareils existants, sans toucher à leur disposition', () => {
+    const widgets = [{ id: 'w1', type: 'clim' }];
+    const migre = migrate({ newInterface: false, widgets, theme: 'x' }, 5);
+    expect(migre).toMatchObject({ newInterface: true, widgets });
+  });
+
+  it('garde ensuite le choix de l’ancienne interface', () => {
+    const actuel = useLayoutStore.getState();
+    expect(merge({ newInterface: false }, actuel).newInterface).toBe(false);
+    expect(merge(undefined, actuel).newInterface).toBe(true);
+  });
+});

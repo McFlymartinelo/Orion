@@ -91,7 +91,7 @@ export function setClimateProgramEnabled(enabled) {
   return getClimateProgram();
 }
 
-async function applyEvent(event) {
+async function applyEvent(event, reprise = false) {
   if (!event) return false;
   const patch = { on: event.on };
   if (event.mode) patch.mode = event.mode;
@@ -104,6 +104,7 @@ async function applyEvent(event) {
       label: event.label,
       appliedAt: Date.now(),
       ok: true,
+      reprise,
     };
     console.log(
       `[climate] ${currentHhmm(new Date())} · ${event.label} · ${
@@ -118,6 +119,7 @@ async function applyEvent(event) {
       label: event.label,
       appliedAt: Date.now(),
       ok: false,
+      reprise,
       error: err.message,
     };
     console.warn(`[climate] ${event.label} : ${err.message}`);
@@ -157,7 +159,7 @@ async function reconcile() {
 
   applying = true;
   try {
-    const ok = await applyEvent(active);
+    const ok = await applyEvent(active, true);
     if (ok) {
       state.lastRun = { ...state.lastRun, [active.id]: dayKey(now) };
       persist();

@@ -10,9 +10,12 @@ import { BarreTelephone, EnTete } from './Navigation';
 import PageReglages from './PageReglages';
 import PageConfort from './confort/PageConfort';
 import PageEnergie from './energie/PageEnergie';
+import DialogueDepart from './maison/DialogueDepart';
 import PageMaison from './maison/PageMaison';
+import { FeuilleDeProgrammation } from './telephone/Programmations';
 import Telephone from './telephone/Telephone';
 import useMoment from './useMoment';
+import useRefonteStore from './useRefonteStore';
 
 /**
  * Nouvelle interface : une application pour la tablette, une autre pour le téléphone.
@@ -22,6 +25,9 @@ export default function RefonteApp({ onSleep }) {
   const page = useLayoutStore((s) => s.page);
   const telephone = useIsPhone();
   const { moment } = useMoment();
+  const depart = useRefonteStore((s) => s.depart);
+  const feuille = useRefonteStore((s) => s.feuille);
+  const { fermerFeuille } = useRefonteStore.getState();
   // La page TV n'existe que sur le téléphone.
   const accueil = page === 'home' || page === 'tv';
 
@@ -49,6 +55,10 @@ export default function RefonteApp({ onSleep }) {
         )}
       </div>
       {telephone && <BarreTelephone />}
+      {!telephone && feuille?.type === 'programmation' && (
+        <FeuilleDeProgrammation cle={feuille.cle} onFermer={fermerFeuille} />
+      )}
+      {depart && <DialogueDepart />}
     </div>
   );
 }

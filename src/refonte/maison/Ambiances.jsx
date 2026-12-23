@@ -1,7 +1,7 @@
 import useOrionStore from '../../store/useOrionStore';
 import useLayoutStore from '../../store/useLayoutStore';
-import { deactivateAwayMode } from '../../utils/awayMode';
 import useRefonteStore from '../useRefonteStore';
+import { revenir } from './depart';
 import { AMBIANCES, enPlace, jouer } from './scenes';
 
 /** Rangée des ambiances, ou sortie du mode absent. */
@@ -12,7 +12,7 @@ export default function Ambiances() {
 
   if (absent) {
     return (
-      <button type="button" className="r-bouton r-principal" onClick={deactivateAwayMode}>
+      <button type="button" className="r-bouton r-principal" onClick={revenir}>
         Désactiver le mode absent
       </button>
     );

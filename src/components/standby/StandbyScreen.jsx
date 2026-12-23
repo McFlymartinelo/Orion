@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   AlarmClock,
   CalendarClock,
@@ -15,24 +15,12 @@ import RenduView from '../RenduView';
 import useOrionStore from '../../store/useOrionStore';
 import useAirData from '../../hooks/useAirData';
 import useScheduleStore from '../../store/useScheduleStore';
+import useStandby, { FADE_MS, dayLabel, upcomingSchedules } from '../../hooks/useStandby';
 import useWeatherStore from '../../store/useWeatherStore';
 import { LIGHT_DEVICE_TYPES } from '../../data/mockData';
 import { estimateConsumption } from '../../data/energy';
 import { formatTemp } from '../../utils/format';
 import { co2Level } from '../../utils/airQuality';
-
-const FADE_MS = 600;
-const CLOCK_MS = 15 * 1000;
-const SHIFT_MS = 5 * 60 * 1000;
-
-/** Décale le contenu de quelques pixels pour éviter le marquage de la dalle. */
-const SHIFTS = [
-  { x: 0, y: 0 },
-  { x: 7, y: 4 },
-  { x: -6, y: 6 },
-  { x: 5, y: -5 },
-  { x: -7, y: -3 },
-];
 
 const TIME_FORMAT = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
@@ -41,8 +29,6 @@ const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
   month: 'long',
 });
 const HOUR_FORMAT = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit' });
-const WEEKDAY_FORMAT = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' });
-
 const WEATHER_ICONS = {
   clear: CloudSun,
   partly: CloudSun,
@@ -53,46 +39,6 @@ const WEATHER_ICONS = {
   snow: Snowflake,
   storm: CloudRain,
 };
-
-function useClock(enabled) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    if (!enabled) return undefined;
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), CLOCK_MS);
-    return () => clearInterval(id);
-  }, [enabled]);
-  return now;
-}
-
-function isNightAt(hour, start, end) {
-  if (start === end) return false;
-  return start > end ? hour >= start || hour < end : hour >= start && hour < end;
-}
-
-/** Prochaine occurrence d'une programmation (jour de la semaine inclus). */
-function nextOccurrence(schedule, now) {
-  const [hours, minutes] = schedule.at.split(':').map(Number);
-  const days = Array.isArray(schedule.days) && schedule.days.length ? schedule.days : null;
-  for (let offset = 0; offset < 8; offset += 1) {
-    const date = new Date(now);
-    date.setDate(now.getDate() + offset);
-    date.setHours(hours, minutes, 0, 0);
-    if (date.getTime() <= now.getTime()) continue;
-    if (days && !days.includes(date.getDay())) continue;
-    return date;
-  }
-  return null;
-}
-
-function dayLabel(date, now) {
-  const startOfDay = (value) =>
-    new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-  const diff = Math.round((startOfDay(date) - startOfDay(now)) / 86_400_000);
-  if (diff === 0) return "aujourd'hui";
-  if (diff === 1) return 'demain';
-  return WEEKDAY_FORMAT.format(date);
-}
 
 function Pill({ tone = 'default', icon: Icon, dot, children }) {
   return (
@@ -128,12 +74,12 @@ function Pill({ tone = 'default', icon: Icon, dot, children }) {
  * intact, sans action fantôme sur la couche du dessous.
  */
 export default function StandbyScreen({ active, onWake, nightStart = 22, nightEnd = 7 }) {
-  const [mounted, setMounted] = useState(active);
-  const [visible, setVisible] = useState(false);
-  const [blocking, setBlocking] = useState(false);
-  const [shift, setShift] = useState(0);
-  const wakeButtonRef = useRef(null);
-  const previousFocusRef = useRef(null);
+  const { mounted, visible, shift, now, night, wakeButtonRef, handleWake } = useStandby({
+    active,
+    onWake,
+    nightStart,
+    nightEnd,
+  });
 
   const devices = useOrionStore((s) => s.devices);
   const netatmoIndoorRaw = useOrionStore((s) => s.netatmo.indoorTemp);
@@ -148,71 +94,11 @@ export default function StandbyScreen({ active, onWake, nightStart = 22, nightEn
   const syncWeather = useWeatherStore((s) => s.syncWeather);
   const schedules = useScheduleStore((s) => s.schedules);
 
-  const now = useClock(mounted);
-
-  // Montage / fondu de sortie : l'overlay reste présent 600 ms après le réveil
-  // pour absorber le clic synthétique du premier toucher.
-  useEffect(() => {
-    if (active) {
-      setMounted(true);
-      const raf = requestAnimationFrame(() => setVisible(true));
-      return () => cancelAnimationFrame(raf);
-    }
-    setVisible(false);
-    const timer = setTimeout(() => setMounted(false), FADE_MS);
-    return () => clearTimeout(timer);
-  }, [active]);
-
-  // Bloque pointerup/click juste après le réveil : évite qu'un « clic fantôme »
-  // atteigne le bouton qui se trouvait sous l'écran de veille.
-  useEffect(() => {
-    if (!blocking) return undefined;
-    const stop = (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    document.addEventListener('click', stop, true);
-    document.addEventListener('pointerup', stop, true);
-    const timer = setTimeout(() => setBlocking(false), FADE_MS + 200);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('click', stop, true);
-      document.removeEventListener('pointerup', stop, true);
-    };
-  }, [blocking]);
-
-  // Décale le contenu toutes les cinq minutes (anti-marquage).
-  useEffect(() => {
-    if (!mounted) return undefined;
-    const id = setInterval(() => setShift((index) => (index + 1) % SHIFTS.length), SHIFT_MS);
-    return () => clearInterval(id);
-  }, [mounted]);
-
-  // Le focus passe sur la surface de réveil : la première touche clavier
-  // (Entrée, Espace) ne peut pas activer un bouton de l'écran en dessous.
-  useEffect(() => {
-    if (!active) return undefined;
-    previousFocusRef.current = document.activeElement;
-    const timer = setTimeout(() => wakeButtonRef.current?.focus({ preventScroll: true }), 0);
-    return () => {
-      clearTimeout(timer);
-      const previous = previousFocusRef.current;
-      if (previous && document.contains(previous)) previous.focus?.({ preventScroll: true });
-    };
-  }, [active]);
-
   // Rafraîchit la météo à l'entrée en veille (le store limite à une requête
   // toutes les 15 minutes).
   useEffect(() => {
     if (mounted) syncWeather();
   }, [mounted, syncWeather]);
-
-  const handleWake = useCallback(() => {
-    setBlocking(true);
-    onWake?.();
-  }, [onWake]);
-
-  const night = isNightAt(now.getHours(), nightStart, nightEnd);
 
   const lightsOn = useMemo(
     () =>
@@ -241,15 +127,7 @@ export default function StandbyScreen({ active, onWake, nightStart = 22, nightEn
     [weatherData]
   );
 
-  const nextSchedules = useMemo(
-    () =>
-      schedules
-        .filter((schedule) => schedule.enabled)
-        .map((schedule) => ({ schedule, at: nextOccurrence(schedule, now) }))
-        .filter((entry) => entry.at)
-        .sort((a, b) => a.at - b.at),
-    [schedules, now]
-  );
+  const nextSchedules = useMemo(() => upcomingSchedules(schedules, now), [schedules, now]);
   const wakeEntry = nextSchedules.find((entry) => /réveil/i.test(entry.schedule.label));
   const nextEntry = nextSchedules.find((entry) => entry.schedule.id !== wakeEntry?.schedule.id);
 
@@ -341,7 +219,7 @@ export default function StandbyScreen({ active, onWake, nightStart = 22, nightEn
         style={{
           color: '#ece9f6',
           opacity: night ? 0.7 : 1,
-          transform: `translate(${SHIFTS[shift].x}px, ${SHIFTS[shift].y}px)`,
+          transform: `translate(${shift.x}px, ${shift.y}px)`,
           transition: `opacity ${FADE_MS}ms ease, transform 2s ease`,
           textShadow: '0 1px 4px rgba(0, 0, 0, 0.9)',
         }}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import useOrionStore from '../../store/useOrionStore';
 import useLayoutStore from '../../store/useLayoutStore';
-import { deactivateAwayMode } from '../../utils/awayMode';
+import { revenir } from '../maison/depart';
 import { tvPowerLabel } from '../../utils/tvFormat';
 import Appart3D from '../appart3d/Appart3D';
 import { Icone, Interrupteur } from '../elements';
@@ -104,7 +104,7 @@ function VueGenerale() {
         <button
           type="button"
           className="r-bouton r-principal r-grand"
-          onClick={deactivateAwayMode}
+          onClick={revenir}
         >
           Je suis à la maison
         </button>

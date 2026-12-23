@@ -121,8 +121,8 @@ function FeuilleProgrammation({ initiale, onFermer }) {
   );
 }
 
-/** Tout ce qui se déclenche à heure fixe. @param {{onOuvrir: Function}} props */
-export default function Programmations({ onOuvrir }) {
+/** Programmations hors chauffage. @param {{titre: string, onOuvrir: Function}} props */
+export function AutresProgrammations({ titre, onOuvrir }) {
   const schedules = useScheduleStore((s) => s.schedules);
   const serveur = useScheduleStore((s) => s.serverManaged);
   const basculer = useScheduleStore((s) => s.toggleSchedule);
@@ -130,9 +130,8 @@ export default function Programmations({ onOuvrir }) {
 
   return (
     <>
-      <Programme />
       <section>
-        <h2 className="r-titre">Autres programmations</h2>
+        <h2 className="r-titre">{titre}</h2>
         <ul className="r-liste">
           {liste.map((s) => (
             <li key={s.id}>
@@ -164,6 +163,16 @@ export default function Programmations({ onOuvrir }) {
       <button type="button" className="r-bouton r-grand" onClick={() => onOuvrir(null)}>
         Ajouter une programmation
       </button>
+    </>
+  );
+}
+
+/** Tout ce qui se déclenche à heure fixe. @param {{onOuvrir: Function}} props */
+export default function Programmations({ onOuvrir }) {
+  return (
+    <>
+      <Programme />
+      <AutresProgrammations titre="Autres programmations" onOuvrir={onOuvrir} />
     </>
   );
 }
