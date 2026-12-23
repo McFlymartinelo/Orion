@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useLayoutStore from '../store/useLayoutStore';
 
 vi.mock('../components/home/HomeScreen', () => ({ default: () => <p>écran maison</p> }));
+vi.mock('./maison/PageMaison', () => ({ default: () => <p>nouvelle maison</p> }));
 vi.mock('../components/RoomsPage', () => ({ default: () => <p>écran pièces</p> }));
 vi.mock('../components/AirPage', () => ({ default: () => <p>écran air</p> }));
 vi.mock('../components/EnergyPage', () => ({ default: () => <p>écran énergie</p> }));
@@ -22,7 +23,7 @@ describe('RefonteApp', () => {
     appareil(false);
     const onSleep = vi.fn();
     render(<RefonteApp onSleep={onSleep} />);
-    expect(screen.getByText('écran maison')).toBeTruthy();
+    expect(screen.getByText('nouvelle maison')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Confort/ }));
     expect(screen.getByText('écran air')).toBeTruthy();

@@ -72,7 +72,8 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'orion-models-v1',
-              expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              // Rendus, modèle et lumières de l'appartement 3D : une cinquantaine de fichiers.
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

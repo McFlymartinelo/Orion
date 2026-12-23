@@ -3,6 +3,8 @@ import { House, Menu, SlidersHorizontal, Thermometer, Tv, Zap } from 'lucide-rea
 import useLayoutStore from '../store/useLayoutStore';
 import useAirData from '../hooks/useAirData';
 import { triggeredAirAlerts } from '../utils/airAdvice';
+import useMoment from './useMoment';
+import useRefonteStore from './useRefonteStore';
 
 const HEURE = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
@@ -39,7 +41,7 @@ function Horloge() {
 }
 
 /**
- * En-tête de la tablette et du PC : pages, veille, réglages, heure.
+ * En-tête de la tablette et du PC : pages, jour ou soir, veille, réglages, heure.
  * @param {{ onSleep: () => void }} props
  */
 export function EnTete({ onSleep }) {
@@ -47,6 +49,14 @@ export function EnTete({ onSleep }) {
   const setPage = useLayoutStore((s) => s.setPage);
   const alerte = useAlerteAir();
   const actif = ongletActif(page);
+  const { moment, basculer } = useMoment();
+  const fermer = useRefonteStore((s) => s.fermer);
+
+  /** Changer de page (ou retoucher Maison) referme la fiche ouverte. */
+  const aller = (id) => {
+    fermer();
+    setPage(id);
+  };
 
   return (
     <header className="r-entete">
@@ -56,7 +66,7 @@ export function EnTete({ onSleep }) {
             key={id}
             type="button"
             className="r-bouton r-onglet"
-            onClick={() => setPage(id)}
+            onClick={() => aller(id)}
             aria-current={actif === id ? 'page' : undefined}
             aria-label={id === 'air' && alerte ? 'Confort, alerte en cours' : undefined}
           >
@@ -66,13 +76,23 @@ export function EnTete({ onSleep }) {
         ))}
       </nav>
       <div className="r-entete-actions">
+        {page === 'home' && (
+          <button
+            type="button"
+            className="r-bouton"
+            onClick={basculer}
+            aria-label={moment === 'jour' ? 'Voir la version du soir' : 'Voir la version de jour'}
+          >
+            {moment === 'jour' ? 'Jour' : 'Soir'}
+          </button>
+        )}
         <button type="button" className="r-bouton" onClick={onSleep}>
           Veille
         </button>
         <button
           type="button"
           className="r-bouton r-rond"
-          onClick={() => setPage('settings')}
+          onClick={() => aller('settings')}
           aria-label="Réglages"
           aria-current={actif === 'settings' ? 'page' : undefined}
         >

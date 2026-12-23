@@ -1,6 +1,7 @@
 import '@fontsource-variable/bricolage-grotesque/wght.css';
 import '@fontsource-variable/instrument-sans/wght.css';
 import './refonte.css';
+import './maison/maison.css';
 import HomeScreen from '../components/home/HomeScreen';
 import RoomsPage from '../components/RoomsPage';
 import AirPage from '../components/AirPage';
@@ -10,6 +11,8 @@ import useLayoutStore from '../store/useLayoutStore';
 import { useIsPhone } from '../hooks/useMediaQuery';
 import { BarreTelephone, EnTete } from './Navigation';
 import PageReglages from './PageReglages';
+import PageMaison from './maison/PageMaison';
+import useMoment from './useMoment';
 
 function PageTv() {
   return (
@@ -23,16 +26,22 @@ function PageTv() {
 }
 
 /**
- * Nouvelle interface : habillage et navigation. Les pages Maison, Confort,
- * Énergie et TV affichent encore les écrans actuels, remplacés étape par étape.
+ * Nouvelle interface : habillage et navigation. Confort, Énergie, TV et le
+ * téléphone affichent encore les écrans actuels, remplacés étape par étape.
  * @param {{ onSleep: () => void }} props
  */
 export default function RefonteApp({ onSleep }) {
   const page = useLayoutStore((s) => s.page);
   const telephone = useIsPhone();
+  const { moment } = useMoment();
+  const maison = !telephone && page === 'home';
 
   return (
-    <div className="refonte flex h-full w-full flex-col">
+    <div
+      className="refonte relative flex h-full w-full flex-col"
+      data-moment={telephone ? 'soir' : moment}
+      data-page={maison ? 'maison' : page}
+    >
       {!telephone && <EnTete onSleep={onSleep} />}
       <div className="flex min-h-0 flex-1 flex-col">
         {page === 'settings' ? (
@@ -45,6 +54,8 @@ export default function RefonteApp({ onSleep }) {
           <AirPage />
         ) : page === 'energy' ? (
           <EnergyPage />
+        ) : maison ? (
+          <PageMaison />
         ) : (
           <HomeScreen />
         )}
