@@ -18,7 +18,7 @@ import PanneauClim from './PanneauClim';
 import PanneauPiece from './PanneauPiece';
 import PanneauTele from './PanneauTele';
 import { ICONE_MARCHE, ajusterConsigne, basculerClim, degres, etatClim, mesureDe } from './clim';
-import { PIECES, basculerPiece, etatLampe, lampesDe, lumieres, pieceAllumee, titreMaison } from './lampes';
+import { PIECES, basculerPiece, etatLampe, lampesDe, lumieres, pieceAllumee, sansLampesMuettes, titreMaison } from './lampes';
 
 const ETIQUETTES = [...PIECES, { id: 'clim', nom: 'Clim 20,5°' }];
 const AIR = {
@@ -111,7 +111,7 @@ function PastilleClim({ pilote }) {
 function Mesures({ temperature, petit }) {
   const devices = useOrionStore((s) => s.devices);
   const setPage = useLayoutStore((s) => s.setPage);
-  const { totalW } = useMemo(() => estimateConsumption(devices), [devices]);
+  const { totalW } = useMemo(() => estimateConsumption(sansLampesMuettes(devices)), [devices]);
   const c = etatClim(devices['clim-mobile'], temperature);
   let consigne = c.on ? `Consigne ${degres(c.consigne)}` : 'Clim éteinte';
   if (c.on && !c.mode.consigne) consigne = c.mode.verbe;

@@ -4,7 +4,7 @@
   --r-bas: #442438;
 }
 /* L'image se fond dans le bandeau du haut et dans celui du bas. */
-.refonte[data-page='maison'] {
+.refonte:is([data-page='maison'], [data-page='energy']) {
   background: linear-gradient(var(--r-haut) 50%, var(--r-bas) 50%);
 }
 .r-maison {
@@ -148,7 +148,7 @@
 .r-pastille .r-voyant[aria-pressed='true'] > span {
   box-shadow: 0 0 14px rgba(255, 220, 168, 0.9);
 }
-[data-page='maison'] button:disabled {
+:is(.r-maison, .r-pied, .r-confort, .r-energie, .r-historique) button:disabled {
   cursor: default;
 }
 .r-voyant:disabled,
@@ -372,7 +372,7 @@
   justify-content: space-between;
   gap: 8px;
 }
-[data-page='maison'] strong {
+:is(.r-maison, .r-pied, .r-confort, .r-energie, .r-historique) strong {
   font-weight: 600;
 }
 .r-ligne-info > span {

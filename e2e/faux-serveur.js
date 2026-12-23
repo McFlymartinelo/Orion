@@ -1,3 +1,59 @@
+const cle = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const HEURE = 3_600_000;
+
+/** Compteurs de deux mois : la prise du meuble TV n'existe que depuis 4 jours. */
+function compteurs(maintenant, annee, mois) {
+  const fin = Math.min(maintenant, new Date(annee, mois, 1) - 1);
+  const debut = new Date(annee, mois - 2, 1);
+  const moyen = { 'tplink-verres': 0.11, 'tplink-clim': 1.6, 'tplink-pc': 0.6, 'matter-prise-tv': 1.7 };
+  const series = Object.entries(moyen).map(([id, kwh]) => {
+    const days = [];
+    for (let d = new Date(debut); d <= fin; d.setDate(d.getDate() + 1)) {
+      if (id === 'matter-prise-tv' && maintenant - d > 4 * 24 * HEURE) continue;
+      const part = cle(d) === cle(new Date(maintenant)) ? 0.7 : 1;
+      days.push({ date: cle(d), kwh: kwh * part * (1 + 0.3 * Math.sin(d.getDate() * 1.7)) });
+    }
+    const ceMois = cle(new Date(maintenant)).slice(0, 7);
+    const months =
+      id === 'matter-prise-tv'
+        ? [{ month: ceMois, kwh: 6 }]
+        : Array.from({ length: 4 }, (_, i) => {
+            const d = new Date(maintenant);
+            return {
+              month: cle(new Date(d.getFullYear(), d.getMonth() - 3 + i, 1)).slice(0, 7),
+              kwh: kwh * 28,
+            };
+          });
+    return { id, days, months };
+  });
+  return { days: [], months: [], plugs: [], series };
+}
+
+/** Relevés de puissance depuis minuit, avec un arrêt d'Orion entre 3 h et 4 h. */
+function releves(maintenant) {
+  const debut = new Date(maintenant).setHours(0, 0, 0, 0);
+  const samples = [];
+  for (let t = debut; t < maintenant; t += 4 * 60_000) {
+    const h = (t - debut) / HEURE;
+    if (h >= 3 && h < 4) continue;
+    const clim = h > 6 && h < 10 ? 380 : h > 16 ? 240 : 0;
+    const pc = h > 12 && h < 14 ? 90 : 4;
+    const plugs = { 'tplink-clim': clim, 'tplink-pc': pc, 'tplink-verres': 0, 'matter-prise-tv': 62 };
+    samples.push([t, clim + pc + 62, plugs]);
+  }
+  return samples;
+}
+
+const points = (maintenant, base, ampleur, jours) =>
+  Array.from({ length: jours * 48 }, (_, i) => {
+    const t = maintenant - (jours * 48 - 1 - i) * HEURE / 2;
+    return {
+      at: new Date(t).toISOString(),
+      value: base + ampleur * Math.sin(((t % (24 * HEURE)) / (24 * HEURE)) * 6.28 - 2),
+    };
+  });
+
 /**
  * Imite le serveur Orion : aucun appareil réel n'est joint. Les commandes
  * modifient l'état simulé et sont notées dans `commandes`.
@@ -35,11 +91,33 @@ export async function brancherFauxServeur(page) {
       { id: 'tplink-pc', on: true, watts: 85 },
     ],
   };
+  etat.programme = {
+    enabled: true,
+    days: [0, 1, 2, 3, 4, 5, 6],
+    events: [
+      ['night', '00:00'],
+      ['morning', '06:50', 20],
+      ['leave', '09:00'],
+      ['evening', '16:00', 21],
+      ['evening-mid', '18:30', 20.5],
+      ['evening-low', '21:00', 20],
+    ].map(([id, at, targetTemp]) => ({
+      id: `s-comfort-${id}`,
+      at,
+      label: id,
+      device: 'clim-mobile',
+      on: targetTemp != null,
+      ...(targetTemp && { mode: 'heat', targetTemp }),
+    })),
+  };
+  const maintenant = await page.evaluate(() => Date.now()).catch(() => Date.now());
   const commandes = [];
 
   await page.route('**/api/**', async (route) => {
     const requete = route.request();
-    const chemin = new URL(requete.url()).pathname.replace('/api/', '');
+    const url = new URL(requete.url());
+    const chemin = url.pathname.replace('/api/', '');
+    const jours = url.searchParams.get('range') === '7d' ? 7 : 1;
     const repondre = (json) => route.fulfill({ json });
     if (requete.method() === 'GET') {
       const lectures = {
@@ -56,8 +134,40 @@ export async function brancherFauxServeur(page) {
           outdoorHumidity: 70,
           co2: 640,
         },
-        'zigbee/sensors': [],
+        'zigbee/sensors': [
+          { room: 'chambre1', temperature: 19.2, humidity: 51 },
+          { room: 'chambre2', temperature: 20.8, humidity: 47 },
+        ],
+        'matter/devices': [
+          { id: 'matter-prise-tv', on: true, watts: 62, energyKwh: 12, hasEmeter: true, hasMeter: true },
+        ],
+        'climate/schedule': etat.programme,
+        'energy/samples': { samples: releves(maintenant) },
       };
+      if (chemin === 'kasa/history') {
+        const d = new Date(maintenant);
+        const annee = Number(url.searchParams.get('year')) || d.getFullYear();
+        const mois = Number(url.searchParams.get('month')) || d.getMonth() + 1;
+        return repondre(compteurs(maintenant, annee, mois));
+      }
+      if (chemin === 'netatmo/history') {
+        const [base, ampleur] = {
+          indoorTemp: [20.6, 1],
+          co2: [720, 180],
+          indoorHumidity: [46, 4],
+          outdoorTemp: [6, 3],
+        }[url.searchParams.get('metric')];
+        return repondre({ available: true, points: points(maintenant, base, ampleur, jours) });
+      }
+      if (chemin === 'zigbee/sensors/history') {
+        const hum = url.searchParams.get('metric') === 'humidity';
+        return repondre({
+          rooms: {
+            chambre1: points(maintenant, hum ? 51 : 19, hum ? 4 : 0.5, jours),
+            chambre2: points(maintenant, hum ? 47 : 20.2, hum ? 2 : 0.6, jours),
+          },
+        });
+      }
       if (chemin in lectures) return repondre(lectures[chemin]);
       return route.fulfill({ status: 503, json: { error: 'non simulé' } });
     }
@@ -79,6 +189,10 @@ export async function brancherFauxServeur(page) {
     if (chemin === 'midea/control') {
       Object.assign(etat.midea, corps);
       return repondre({ status: etat.midea });
+    }
+    if (chemin === 'climate/schedule') return repondre(Object.assign(etat.programme, corps));
+    if (chemin === 'climate/schedule/enabled') {
+      return repondre(Object.assign(etat.programme, corps));
     }
     if (chemin === 'tv/power') etat.tv.power = corps.on;
     if (chemin.startsWith('kasa/devices/')) {

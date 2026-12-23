@@ -2,6 +2,7 @@ import '@fontsource-variable/bricolage-grotesque/wght.css';
 import '@fontsource-variable/instrument-sans/wght.css';
 import './refonte.css';
 import './maison/maison.css';
+import './pages.css';
 import HomeScreen from '../components/home/HomeScreen';
 import RoomsPage from '../components/RoomsPage';
 import AirPage from '../components/AirPage';
@@ -11,6 +12,8 @@ import useLayoutStore from '../store/useLayoutStore';
 import { useIsPhone } from '../hooks/useMediaQuery';
 import { BarreTelephone, EnTete } from './Navigation';
 import PageReglages from './PageReglages';
+import PageConfort from './confort/PageConfort';
+import PageEnergie from './energie/PageEnergie';
 import PageMaison from './maison/PageMaison';
 import useMoment from './useMoment';
 
@@ -26,8 +29,8 @@ function PageTv() {
 }
 
 /**
- * Nouvelle interface : habillage et navigation. Confort, Énergie, TV et le
- * téléphone affichent encore les écrans actuels, remplacés étape par étape.
+ * Nouvelle interface : habillage et navigation. Le téléphone affiche encore les
+ * écrans actuels, remplacés étape par étape.
  * @param {{ onSleep: () => void }} props
  */
 export default function RefonteApp({ onSleep }) {
@@ -51,9 +54,9 @@ export default function RefonteApp({ onSleep }) {
         ) : page === 'rooms' ? (
           <RoomsPage />
         ) : page === 'air' ? (
-          <AirPage />
+          telephone ? <AirPage /> : <PageConfort />
         ) : page === 'energy' ? (
-          <EnergyPage />
+          telephone ? <EnergyPage /> : <PageEnergie />
         ) : maison ? (
           <PageMaison />
         ) : (

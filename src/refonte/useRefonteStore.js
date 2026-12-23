@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 /**
  * État d'affichage de la nouvelle interface (non conservé).
+ * `detail` : vue ouverte dans une page, 'programme' (Confort) ou 'historique' (Énergie).
  * `panneau` : `null` = fiche de la pièce ouverte, sinon 'clim' ou 'tele'.
  */
 const useRefonteStore = create((set) => ({
@@ -10,14 +11,16 @@ const useRefonteStore = create((set) => ({
   piece: null,
   panneau: null,
   depart: false,
+  detail: null,
   setMoment: (moment) => set({ moment }),
   ouvrirPiece: (piece) => set({ piece, panneau: null }),
   /** Clim et télécommande sont au séjour : fermer y ramène, sauf depuis la vue générale. */
   ouvrirPanneau: (panneau) =>
     set((s) => ({ panneau, piece: 'sejour', retour: s.piece === 'sejour' ? 'sejour' : null })),
   fermerPanneau: () => set((s) => ({ panneau: null, piece: s.retour ?? null })),
-  fermer: () => set({ piece: null, panneau: null }),
+  fermer: () => set({ piece: null, panneau: null, detail: null }),
   setDepart: (depart) => set({ depart }),
+  setDetail: (detail) => set({ detail }),
 }));
 
 export default useRefonteStore;

@@ -107,7 +107,10 @@ test.describe('Maison, nouvelle interface', () => {
     await page.getByRole('button', { name: 'De face' }).click();
     await expect(page.locator('.r-toile')).toHaveCSS('opacity', '0');
     await expect(page.getByRole('button', { name: 'De face' })).toHaveCount(0);
-    expect((await etiquette.boundingBox()).x).toBeCloseTo(avant.x, 0);
+    // L'étiquette glisse jusqu'à sa place : on attend la fin du mouvement.
+    await expect
+      .poll(async () => Math.abs((await etiquette.boundingBox()).x - avant.x), { timeout: 3000 })
+      .toBeLessThan(0.5);
     expect(erreurs).toEqual([]);
   });
 });

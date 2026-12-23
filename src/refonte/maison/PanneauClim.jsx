@@ -20,6 +20,11 @@ export default function PanneauClim({ temperature }) {
   const actualiser = useOrionStore((s) => s.syncMideaStatus);
   const setPage = useLayoutStore((s) => s.setPage);
   const fermer = useRefonteStore((s) => s.fermerPanneau);
+  const versProgramme = () => {
+    useRefonteStore.getState().fermer();
+    useRefonteStore.getState().setDetail('programme');
+    setPage('air');
+  };
   const c = etatClim(clim, temperature);
   const bloque = !c.joignable;
 
@@ -104,7 +109,7 @@ export default function PanneauClim({ temperature }) {
         />
       </div>
 
-      <button type="button" className="r-bouton" onClick={() => setPage('settings')}>
+      <button type="button" className="r-bouton" onClick={versProgramme}>
         Voir le programme
       </button>
     </section>

@@ -116,6 +116,22 @@ export function lumieres(devices) {
   return { lum, teintes };
 }
 
+/**
+ * Appareils pour estimer la consommation : une lampe injoignable compte pour
+ * éteinte, puisque son état affiché peut dater.
+ * @param {Object} devices
+ */
+export function sansLampesMuettes(devices) {
+  const copie = { ...devices };
+  Object.values(LAMPES)
+    .flatMap((l) => l.ids)
+    .filter((id) => copie[id]?.on && !joignable(copie[id]))
+    .forEach((id) => {
+      copie[id] = { ...copie[id], on: false };
+    });
+  return copie;
+}
+
 /** Clés des luminaires d'une pièce. @param {string} piece */
 export const lampesDe = (piece) => CLES.filter((cle) => LAMPES[cle].piece === piece);
 

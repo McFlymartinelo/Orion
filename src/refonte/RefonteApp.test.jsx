@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useLayoutStore from '../store/useLayoutStore';
 
 vi.mock('../components/home/HomeScreen', () => ({ default: () => <p>écran maison</p> }));
+vi.mock('./confort/PageConfort', () => ({ default: () => <p>nouveau confort</p> }));
+vi.mock('./energie/PageEnergie', () => ({ default: () => <p>nouvelle énergie</p> }));
 vi.mock('./maison/PageMaison', () => ({ default: () => <p>nouvelle maison</p> }));
 vi.mock('../components/RoomsPage', () => ({ default: () => <p>écran pièces</p> }));
 vi.mock('../components/AirPage', () => ({ default: () => <p>écran air</p> }));
@@ -26,9 +28,9 @@ describe('RefonteApp', () => {
     expect(screen.getByText('nouvelle maison')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Confort/ }));
-    expect(screen.getByText('écran air')).toBeTruthy();
+    expect(screen.getByText('nouveau confort')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Énergie' }));
-    expect(screen.getByText('écran énergie')).toBeTruthy();
+    expect(screen.getByText('nouvelle énergie')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Veille' }));
     expect(onSleep).toHaveBeenCalledOnce();
 
