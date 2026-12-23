@@ -11,6 +11,7 @@ import StandbySettings from './standby/StandbySettings';
 import ComfortSettings from './comfort/ComfortSettings';
 import ConfigBackupSettings from './settings/ConfigBackupSettings';
 import DisplayScaleSettings from './settings/DisplayScaleSettings';
+import InterfaceSettings from './settings/InterfaceSettings';
 import {
   enterBrowserFullscreen,
   exitBrowserFullscreen,
@@ -398,6 +399,7 @@ export default function AppHeader() {
                 </button>
               ))}
 
+              <InterfaceSettings />
               <DisplayScaleSettings />
               <StandbySettings />
               <ComfortSettings />

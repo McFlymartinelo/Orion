@@ -8,6 +8,7 @@ import StandbySettings from '../standby/StandbySettings';
 import ComfortSettings from '../comfort/ComfortSettings';
 import ConfigBackupSettings from '../settings/ConfigBackupSettings';
 import DisplayScaleSettings from '../settings/DisplayScaleSettings';
+import InterfaceSettings from '../settings/InterfaceSettings';
 
 const TABS = [
   { id: 'home', label: 'Maison', icon: Home },
@@ -176,6 +177,7 @@ export default function MobileTabBar() {
               </button>
             ))}
 
+            <InterfaceSettings />
             <DisplayScaleSettings />
             <StandbySettings />
             <ComfortSettings />

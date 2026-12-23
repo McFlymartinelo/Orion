@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import AppHeader from './components/AppHeader';
 import Dashboard from './components/Dashboard';
 import HomeScreen from './components/home/HomeScreen';
@@ -23,6 +23,16 @@ import useScheduler from './hooks/useScheduler';
 import useIdle from './hooks/useIdle';
 import useWakeLock from './hooks/useWakeLock';
 import { lockLandscapeOnLargeScreen } from './utils/fullscreen';
+
+// Chargée seulement si elle est activée : l'interface actuelle ne s'alourdit pas.
+// Si elle ne se charge pas (hors ligne, mise à jour en cours), on revient à l'actuelle.
+const RefonteApp = lazy(() =>
+  import('./refonte/RefonteApp').catch((err) => {
+    console.warn('[refonte] chargement impossible', err);
+    useLayoutStore.getState().setNewInterface(false);
+    return { default: () => null };
+  })
+);
 
 const NETATMO_POLL_INTERVAL_MS = 5 * 60 * 1000; // Netatmo ne rafraîchit ses capteurs que toutes les ~5-10 min
 const TUYA_POLL_INTERVAL_MS = 2 * 60 * 1000; // état clim Tuya (éviter le rate-limit 412)
@@ -72,7 +82,9 @@ const syncClimateProgram = () => useClimateProgramStore.getState().fetchProgram(
 export default function App() {
   const theme = useLayoutStore((s) => s.theme);
   const uiScale = useLayoutStore((s) => s.uiScale);
-  const scaleFactor = uiScaleFactor(uiScale);
+  const newInterface = useLayoutStore((s) => s.newInterface);
+  // La nouvelle interface est dessinée pour les tailles réelles des appareils.
+  const scaleFactor = newInterface ? 1 : uiScaleFactor(uiScale);
   const page = useLayoutStore((s) => s.page);
   const homeMode = useLayoutStore((s) => s.homeMode);
   const standbyMinutes = useLayoutStore((s) => s.standbyMinutes);
@@ -94,7 +106,7 @@ export default function App() {
   const isPhone = useIsPhone();
 
   // Veille : inactivité → écran lisible de loin. `0` désactive tout.
-  const { idle, wake } = useIdle({ timeoutMs: standbyMinutes * 60 * 1000 });
+  const { idle, wake, sleep } = useIdle({ timeoutMs: standbyMinutes * 60 * 1000 });
   // Le verrou d'écran suit l'option « Garder l'écran allumé ».
   useWakeLock(standbyKeepAwake);
   const pollOptions = { standby: idle };
@@ -208,21 +220,29 @@ export default function App() {
         className="orion-frame relative flex h-full w-full flex-col overflow-hidden"
         inert={idle || undefined}
       >
-        {!isPhone && <AppHeader />}
-        <div className="flex min-h-0 flex-1 flex-col">
-          {page === 'home' && homeMode === 'simple' ? (
-            <HomeScreen />
-          ) : page === 'rooms' ? (
-            <RoomsPage />
-          ) : page === 'air' ? (
-            <AirPage />
-          ) : page === 'energy' ? (
-            <EnergyPage />
-          ) : (
-            <Dashboard />
-          )}
-        </div>
-        {isPhone && <MobileTabBar />}
+        {newInterface ? (
+          <Suspense fallback={null}>
+            <RefonteApp onSleep={sleep} />
+          </Suspense>
+        ) : (
+          <>
+            {!isPhone && <AppHeader />}
+            <div className="flex min-h-0 flex-1 flex-col">
+              {page === 'home' && homeMode === 'simple' ? (
+                <HomeScreen />
+              ) : page === 'rooms' ? (
+                <RoomsPage />
+              ) : page === 'air' ? (
+                <AirPage />
+              ) : page === 'energy' ? (
+                <EnergyPage />
+              ) : (
+                <Dashboard />
+              )}
+            </div>
+            {isPhone && <MobileTabBar />}
+          </>
+        )}
       </div>
 
       <StandbyScreen

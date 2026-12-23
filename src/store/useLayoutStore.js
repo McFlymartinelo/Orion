@@ -14,6 +14,8 @@ export const DEFAULT_HERO_FRAC = WIDE_VIEWPORT ? 0.34 : 0.28;
 const DEFAULT_WIDGETS = WIDE_VIEWPORT ? DEFAULT_WIDGETS_WIDE : DEFAULT_WIDGETS_COMPACT;
 export const DEFAULT_THEME = 'mockup';
 export const PAGES = ['home', 'rooms', 'air', 'energy'];
+/** Pages propres à la nouvelle interface. */
+export const NEW_PAGES = [...PAGES, 'tv', 'settings'];
 export const HOME_MODES = [
   { id: 'simple', label: 'Simplifié', description: 'Résumé, scènes et rendu' },
   { id: 'widgets', label: 'Widgets personnalisables', description: 'Grille de widgets' },
@@ -106,12 +108,17 @@ const useLayoutStore = create(
       awayMode: false,
       // Taille de l'interface : 'normal' (100 %), 'large' (110 %) ou 'xlarge' (120 %).
       uiScale: DEFAULT_UI_SCALE,
+      // Refonte en cours : nouvelle interface à la place de l'actuelle (par appareil).
+      newInterface: false,
       // Page affichée ('home' | 'rooms' | 'air' | 'energy') : volontairement hors persistance, on démarre sur la maison.
       page: INITIAL_PIECE ? 'rooms' : 'home',
       // Pièce sélectionnée sur la page « Pièces » (hors persistance, comme la page).
       selectedRoomId: INITIAL_PIECE || 'sejour',
 
-      setPage: (page) => set({ page: PAGES.includes(page) ? page : 'home' }),
+      setPage: (page) =>
+        set((s) => ({ page: (s.newInterface ? NEW_PAGES : PAGES).includes(page) ? page : 'home' })),
+      // On repart de la maison : les deux interfaces n'ont pas les mêmes pages.
+      setNewInterface: (enabled) => set({ newInterface: Boolean(enabled), page: 'home' }),
       setTheme: (theme) => set({ theme: THEMES.some((t) => t.id === theme) ? theme : DEFAULT_THEME }),
       setHomeMode: (homeMode) =>
         set({ homeMode: HOME_MODES.some((m) => m.id === homeMode) ? homeMode : 'simple' }),
@@ -175,6 +182,7 @@ const useLayoutStore = create(
         airAlertsEnabled: s.airAlertsEnabled,
         awayMode: s.awayMode,
         uiScale: s.uiScale,
+        newInterface: s.newInterface,
       }),
       merge: (persisted, current) => {
         const widgets = Array.isArray(persisted?.widgets)
@@ -217,6 +225,7 @@ const useLayoutStore = create(
           uiScale: UI_SCALES.some((scale) => scale.id === persisted?.uiScale)
             ? persisted.uiScale
             : current.uiScale,
+          newInterface: persisted?.newInterface === true,
         };
       },
     }

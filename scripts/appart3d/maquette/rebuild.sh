@@ -1,0 +1,1 @@
+python patch.py && (cd project && python ../gen.py >/dev/null) && sed -i 's|<dc-import name="Main" moment="jour"|<dc-import name="Main" angle="{{ 27 }}" moment="jour"|' project/Jour.dc.html && grep -c 'angle="{{ 27 }}"' project/Jour.dc.html && python clim.py
