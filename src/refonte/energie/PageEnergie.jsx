@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import useEnergyStore from '../../store/useEnergyStore';
 import useOrionStore from '../../store/useOrionStore';
+import { useIsPhone } from '../../hooks/useMediaQuery';
 import { useNow } from '../../components/energy/energyUtils';
 import Appart3D from '../appart3d/Appart3D';
 import Pilote from '../appart3d/pilote';
@@ -37,6 +38,28 @@ function Bulle({ bulle, choisie, onClick }) {
   );
 }
 
+/**
+ * Point posé sur l'image du téléphone ; seul l'endroit choisi porte son nom.
+ * Les boutons de la grille disent la même chose.
+ */
+function Repere({ bulle, choisi, onClick }) {
+  const taille = Math.max(12, Math.min(30, Math.round(Math.sqrt(bulle.w) * 1.6)));
+  return (
+    <button
+      type="button"
+      className="r-conso r-repere"
+      tabIndex={-1}
+      aria-hidden="true"
+      data-choisi={choisi}
+      style={{ left: `${bulle.x}%`, top: `${bulle.y}%`, '--d': `${taille}px` }}
+      onClick={onClick}
+    >
+      <i />
+      {choisi && <span>{`${bulle.nom} ${watts(bulle.w)}`}</span>}
+    </button>
+  );
+}
+
 function Poste({ poste, max, ouvert, pale, onClick }) {
   const valeur = () => {
     if (poste.w == null) return 'Injoignable';
@@ -68,6 +91,7 @@ export default function PageEnergie() {
   const tv = useOrionStore((s) => s.tv);
   const releves = useEnergyStore((s) => s.samples);
   const now = useNow(30_000);
+  const telephone = useIsPhone();
   const { moment } = useMoment();
   const historiqueOuvert = useRefonteStore((s) => s.detail === 'historique');
   const setDetail = useRefonteStore((s) => s.setDetail);
@@ -114,6 +138,10 @@ export default function PageEnergie() {
   const nomSource = source ? `${SOURCES.find((s) => s.id === source).nom}, ` : '';
   const max = Math.max(1, ...postes.map((p) => p.w ?? 0));
   const bulle = bulles.find((b) => b.id === groupe);
+  const choisir = (id) => {
+    setGroupe(groupe === id ? null : id);
+    setOuvert(null);
+  };
   let sousTitre = `${nomSource}${kwhTexte(kwhJour)} depuis minuit`;
   if (kwhJour == null) {
     sousTitre = {
@@ -130,22 +158,43 @@ export default function PageEnergie() {
       <div className="r-energie-image">
         <div className="r-ciel" />
         <Appart3D pilote={pilote} lampes={lampes} toile={0} />
-        {bulles.map((b) => (
-          <Bulle
-            key={b.id}
-            bulle={b}
-            choisie={groupe === b.id}
-            onClick={() => {
-              setGroupe(groupe === b.id ? null : b.id);
-              setOuvert(null);
-            }}
-          />
-        ))}
+        {bulles.map((b) =>
+          telephone ? (
+            <Repere
+              key={b.id}
+              bulle={b}
+              choisi={groupe === b.id}
+              onClick={() => choisir(b.id)}
+            />
+          ) : (
+            <Bulle
+              key={b.id}
+              bulle={b}
+              choisie={groupe === b.id}
+              onClick={() => choisir(b.id)}
+            />
+          )
+        )}
       </div>
+      {telephone && (
+        <div role="group" aria-label="Consommation par endroit" className="r-endroits">
+          {bulles.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              aria-pressed={groupe === b.id}
+              onClick={() => choisir(b.id)}
+            >
+              {b.nom}
+              <strong>{watts(b.w)}</strong>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="r-energie-titre">
         <h1 className="r-titre">{nombre(totalW)} W en ce moment</h1>
         <p>
-          {bulle ? (
+          {bulle && !telephone ? (
             `${bulle.nom} : ${watts(bulle.w)}`
           ) : (
             <>

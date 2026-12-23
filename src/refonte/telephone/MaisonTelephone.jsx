@@ -364,7 +364,7 @@ export default function MaisonTelephone() {
           <div ref={pilote.noeud('mot')} role="status" className="r-mot" />
           <PastilleClim pilote={pilote} onRegler={() => ouvrirFeuille('clim')} />
         </div>
-        <div className="r-tel-titre">
+        <div ref={pilote.noeud('titre')} className="r-tel-titre">
           <h1 className="r-titre">{piece ? piece.nom : titreMaison(devices, absent)}</h1>
           <p>{detail}</p>
         </div>
@@ -392,7 +392,7 @@ export default function MaisonTelephone() {
           </button>
         </div>
       </div>
-      <div className="r-tel-bas">
+      <div ref={pilote.noeud('bas')} className="r-tel-bas">
         <Pieces piece={idPiece} onPiece={aller} />
         <div className="r-tel-contenu">
           {piece ? <Piece key={piece.id} piece={piece} onNiveau={reglerPiece} /> : <VueGenerale />}

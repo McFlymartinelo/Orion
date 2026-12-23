@@ -1,5 +1,11 @@
 /* Application téléphone (dessinée pour 424 × 924). */
+/* Le fond passe sous la barre d'état : chaque page réserve elle-même sa hauteur. */
+body:has(.refonte[data-appareil='telephone']) {
+  padding-top: 0;
+}
 .refonte[data-appareil='telephone'] {
+  /* La caméra s'arrête avant le bas de la zone réservée : les lettres passent juste dessous. */
+  --r-marge-haute: max(12px, calc(var(--safe-top, 0px) - 6px));
   background: linear-gradient(var(--r-haut), var(--r-bas));
 }
 [data-appareil='telephone'] strong {
@@ -22,7 +28,7 @@
 
 /* Maison */
 .r-tel-maison {
-  --r-scene: clamp(300px, 54dvh, 500px);
+  --r-scene: calc(clamp(300px, 54dvh, 500px) + var(--safe-top, 0px));
   position: relative;
   flex: 1 1 0;
   min-height: 0;
@@ -52,8 +58,9 @@
   position: absolute;
   z-index: 1;
   inset: 0 0 auto;
-  height: 34%;
-  background: linear-gradient(var(--r-haut) 35%, transparent);
+  /* `--r-sous-titre` : bas du titre, mesuré par le pilote. */
+  height: calc(var(--r-sous-titre, 34%) + 12px);
+  background: linear-gradient(var(--r-haut) calc(100% - 28px), transparent);
   pointer-events: none;
 }
 .r-tel-maison .r-scene::after {
@@ -69,7 +76,7 @@
   z-index: 2;
   left: 20px;
   right: 20px;
-  top: calc(20px + var(--safe-top, 0px));
+  top: var(--r-marge-haute);
   pointer-events: none;
 }
 .r-tel-titre p {
@@ -349,7 +356,7 @@
 [data-appareil='telephone'] :is(.r-confort, .r-historique) {
   flex: 1 1 0;
   min-height: 0;
-  padding: calc(24px + var(--safe-top, 0px)) 20px 28px;
+  padding: var(--r-marge-haute) 20px 28px;
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -534,26 +541,72 @@
 /* Énergie */
 [data-appareil='telephone'] .r-energie {
   container-type: normal;
+  display: flex;
+  flex-direction: column;
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
   background: linear-gradient(var(--r-haut) 260px, var(--r-bas) 260px) local;
+}
+[data-appareil='telephone'] .r-energie > * {
+  flex: none;
 }
 [data-appareil='telephone'] .r-energie-image {
   position: relative;
   inset: auto;
   --l: min(480px, 113vw);
   width: var(--l);
-  margin: 122px 0 0 calc(50% - var(--l) * 0.5625);
+  margin: 4px 0 0 calc(50% - var(--l) * 0.5625);
 }
 [data-appareil='telephone'] .r-energie-titre {
-  left: 20px;
-  right: 20px;
-  top: calc(20px + var(--safe-top, 0px));
+  position: static;
+  order: -1;
+  padding: var(--r-marge-haute) 20px 0;
 }
 [data-appareil='telephone'] .r-energie-titre h1 {
   font-size: clamp(28px, 8.2vw, 36px);
   white-space: nowrap;
+}
+/* Un point par endroit ; les noms et les watts sont dans la grille, sous l'image. */
+.r-repere i {
+  border: 0;
+  background: var(--r-accent);
+  box-shadow: 0 0 0 5px rgba(255, 220, 168, 0.28);
+}
+.r-repere[data-choisi='true'] {
+  z-index: 1;
+}
+.r-repere[data-choisi='true'] i {
+  box-shadow:
+    0 0 0 3px var(--r-encre),
+    0 0 0 5px #fff;
+}
+.r-repere > span {
+  bottom: calc(50% + var(--d) / 2 + 10px);
+  background: rgba(16, 15, 32, 0.92);
+}
+.r-endroits {
+  position: relative;
+  padding: 8px 20px 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.r-endroits button {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--r-voile);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+}
+.r-endroits button[aria-pressed='true'] {
+  background: var(--r-accent);
+  color: var(--r-encre);
 }
 [data-appareil='telephone'] :is(.r-energie-jour, .r-postes) {
   position: relative;
@@ -568,7 +621,7 @@
 }
 [data-appareil='telephone'] .r-aires {
   height: 160px;
-  margin: 18px 0 34px 54px;
+  margin: 18px 0 34px 62px;
 }
 [data-appareil='telephone'] .r-reperes span:last-child {
   transform: translateX(-100%);
@@ -845,7 +898,7 @@
     min-height: 0;
   }
   .r-tel-bas {
-    padding-top: 12px;
+    padding-top: calc(12px + var(--safe-top, 0px));
   }
   .r-tel-maison .r-rotation {
     bottom: 12px;

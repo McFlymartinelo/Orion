@@ -142,6 +142,36 @@ test.describe('Téléphone, nouvelle interface', () => {
     expect(erreurs).toEqual([]);
   });
 
+  test('la barre d’état est comptée une fois et l’image reste sous le titre', async ({ page }) => {
+    await page.setViewportSize({ width: 364, height: 794 });
+    await page.addInitScript(() =>
+      document.addEventListener('DOMContentLoaded', () =>
+        document.documentElement.style.setProperty('--safe-top', '41px')
+      )
+    );
+    const { erreurs } = await ouvrir(page);
+    const haut = async () => (await titre(page).boundingBox()).y;
+    expect(await haut()).toBeLessThan(42);
+    expect(await haut()).toBeGreaterThanOrEqual(34);
+    await expect
+      .poll(async () => {
+        const texte = await page.locator('.r-tel-titre').boundingBox();
+        const clim = await page.locator('.r-pastille').boundingBox();
+        return clim.y - (texte.y + texte.height);
+      })
+      .toBeGreaterThan(0);
+
+    await bouton(page, 'Énergie').click();
+    expect(await haut()).toBeLessThan(42);
+    const texte = await page.locator('.r-energie-titre').boundingBox();
+    const image = await page.locator('.r-energie-image').boundingBox();
+    expect(image.y).toBeGreaterThanOrEqual(texte.y + texte.height);
+    const endroits = page.getByRole('group', { name: 'Consommation par endroit' });
+    await endroits.getByRole('button', { name: /^Bureau/ }).click();
+    await expect(page.locator('.r-repere > span')).toHaveText(/^Bureau \d+ W$/);
+    expect(erreurs).toEqual([]);
+  });
+
   test('aucun écran ne déborde, même sur un petit téléphone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
     const { commandes, erreurs } = await ouvrir(page);
