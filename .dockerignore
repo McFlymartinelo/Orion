@@ -17,6 +17,7 @@ server/.climate-schedule.json
 server/.schedules.json
 server/.orion-config.json
 server/.notifications-state.json
+server/.notifications-settings.json
 .vscode
 .idea
 *.md
