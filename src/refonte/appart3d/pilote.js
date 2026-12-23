@@ -51,7 +51,10 @@ export default class Pilote {
   monter(surEtat) {
     this.fini = false;
     this.surEtat = surEtat;
-    this.surTaille = () => this.actif && this.peindre();
+    this.surTaille = () => {
+      this.placer(0);
+      if (this.actif) this.peindre();
+    };
     window.addEventListener('resize', this.surTaille);
     this.placer(0);
   }
@@ -337,7 +340,7 @@ export default class Pilote {
       e.currentTarget.setPointerCapture?.(e.pointerId);
       return;
     }
-    vue.a = geste.a - dx / PIXELS_PAR_PAS;
+    vue.a = geste.a - dx / this.pixels;
     vue.e = borner(geste.e + dy * 0.16, PLONGEE_MIN, PLONGEE_MAX);
     const { traces } = geste;
     traces.push([e.timeStamp, vue.a, vue.e]);
@@ -438,3 +441,4 @@ export default class Pilote {
 }
 
 Pilote.prototype.qualite = 1;
+Pilote.prototype.pixels = PIXELS_PAR_PAS;

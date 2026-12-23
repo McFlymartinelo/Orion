@@ -110,6 +110,16 @@ export async function brancherFauxServeur(page) {
       ...(targetTemp && { mode: 'heat', targetTemp }),
     })),
   };
+  etat.programmations = [
+    { id: 's-reveil', at: '07:30', label: 'Réveil', enabled: true, days: [1, 2, 3, 4, 5] },
+    { id: 's-depart', at: '09:00', label: 'Départ', scene: 'depart', enabled: false, days: [1, 2, 3, 4, 5] },
+    { id: 's-lights-off', at: '23:00', label: 'Lumières off', scene: 'lights-off', enabled: true },
+  ];
+  etat.alexa = ['salon', 'cuisine', 'bureau', 'chambre', 'sdb'].map((id, i) => ({
+    id: `alexa-${id}`,
+    on: true,
+    volume: 50 - i * 5,
+  }));
   const maintenant = await page.evaluate(() => Date.now()).catch(() => Date.now());
   const commandes = [];
 
@@ -142,6 +152,9 @@ export async function brancherFauxServeur(page) {
           { id: 'matter-prise-tv', on: true, watts: 62, energyKwh: 12, hasEmeter: true, hasMeter: true },
         ],
         'climate/schedule': etat.programme,
+        schedules: { initialized: true, schedules: etat.programmations },
+        'alexa/devices': etat.alexa,
+        'vinora/summary': { bottlesCount: 34, referenceCount: 21, stale: false },
         'energy/samples': { samples: releves(maintenant) },
       };
       if (chemin === 'kasa/history') {
@@ -191,6 +204,10 @@ export async function brancherFauxServeur(page) {
       return repondre({ status: etat.midea });
     }
     if (chemin === 'climate/schedule') return repondre(Object.assign(etat.programme, corps));
+    if (chemin === 'schedules') {
+      etat.programmations = corps.schedules;
+      return repondre({ initialized: true, schedules: corps.schedules });
+    }
     if (chemin === 'climate/schedule/enabled') {
       return repondre(Object.assign(etat.programme, corps));
     }

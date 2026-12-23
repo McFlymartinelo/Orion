@@ -1,6 +1,7 @@
 /* Habillage de la nouvelle interface, limité à `.refonte` : l'ancienne n'est pas touchée. */
 .refonte {
   --r-haut: #000d20;
+  --r-milieu: #110e1e;
   --r-bas: #190b1c;
   --r-texte: #f6f2ff;
   --r-doux: #c3bdd2;

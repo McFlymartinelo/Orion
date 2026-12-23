@@ -1,29 +1,26 @@
 import useOrionStore from '../../store/useOrionStore';
 import useLayoutStore from '../../store/useLayoutStore';
 import useRefonteStore from '../useRefonteStore';
-import { Icone, Interrupteur, Segments } from '../elements';
+import { Icone, Interrupteur } from '../elements';
 import { TRACES } from '../traces';
-import {
-  MODES,
-  SOUFFLES,
-  ajusterConsigne,
-  basculerClim,
-  choisirMode,
-  choisirSouffle,
-  degres,
-  etatClim,
-} from './clim';
+import ReglagesClim from './ReglagesClim';
+import { ajusterConsigne, basculerClim, degres, etatClim } from './clim';
 
-/** Panneau de commande de la clim. @param {{temperature: number|null}} props */
-export default function PanneauClim({ temperature }) {
+/**
+ * Panneau de commande de la clim.
+ * @param {{temperature: number|null, onFermer?: Function}} props `onFermer` : feuille du téléphone.
+ */
+export default function PanneauClim({ temperature, onFermer }) {
   const clim = useOrionStore((s) => s.devices['clim-mobile']);
   const actualiser = useOrionStore((s) => s.syncMideaStatus);
   const setPage = useLayoutStore((s) => s.setPage);
-  const fermer = useRefonteStore((s) => s.fermerPanneau);
+  const fermerPanneau = useRefonteStore((s) => s.fermerPanneau);
+  const fermer = onFermer ?? fermerPanneau;
   const versProgramme = () => {
     useRefonteStore.getState().fermer();
-    useRefonteStore.getState().setDetail('programme');
-    setPage('air');
+    // Sur le téléphone, le programme est rangé avec les autres programmations.
+    useRefonteStore.getState().setDetail(onFermer ? 'programmes' : 'programme');
+    setPage(onFermer ? 'settings' : 'air');
   };
   const c = etatClim(clim, temperature);
   const bloque = !c.joignable;
@@ -82,32 +79,7 @@ export default function PanneauClim({ temperature }) {
         </button>
       </div>
 
-      <div role="group" aria-label="Mode" className="r-modes">
-        {Object.entries(MODES).map(([id, m]) => (
-          <button
-            key={id}
-            type="button"
-            className="r-bouton"
-            disabled={bloque}
-            aria-pressed={c.on && clim.mode === id}
-            onClick={() => choisirMode(id)}
-          >
-            <Icone trace={m.trace} />
-            {m.nom}
-          </button>
-        ))}
-      </div>
-
-      <div className="r-souffle">
-        <span>Souffle</span>
-        <Segments
-          nom="Souffle"
-          choix={SOUFFLES}
-          valeur={bloque ? null : clim.fanSpeed}
-          onChoix={choisirSouffle}
-          disabled={bloque}
-        />
-      </div>
+      <ReglagesClim />
 
       <button type="button" className="r-bouton" onClick={versProgramme}>
         Voir le programme

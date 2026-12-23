@@ -95,8 +95,11 @@ function useTouches() {
   return { presser, maintenir };
 }
 
-/** Télécommande de la TV du séjour. */
-export default function PanneauTele() {
+/**
+ * Télécommande de la TV du séjour.
+ * @param {{page?: boolean}} props `page` : page entière du téléphone, sans retour.
+ */
+export default function PanneauTele({ page = false }) {
   const tv = useOrionStore((s) => s.tv);
   const actualiser = useOrionStore((s) => s.syncTvStatus);
   const basculer = useOrionStore((s) => s.toggleTvPower);
@@ -128,13 +131,15 @@ export default function PanneauTele() {
   };
 
   return (
-    <section aria-label="Télécommande" className="r-panneau r-tele">
+    <section aria-label="Télécommande" className={page ? 'r-tele r-tele-page' : 'r-panneau r-tele'}>
       <div className="r-panneau-tete">
-        <button type="button" className="r-bouton r-rond" onClick={fermer} aria-label="Revenir">
-          <Icone trace={TRACES.gauche} taille={24} epaisseur={2.4} />
-        </button>
+        {!page && (
+          <button type="button" className="r-bouton r-rond" onClick={fermer} aria-label="Revenir">
+            <Icone trace={TRACES.gauche} taille={24} epaisseur={2.4} />
+          </button>
+        )}
         <div>
-          <h2 className="r-titre">TV Philips 65″</h2>
+          {page ? <h1 className="r-titre">TV</h1> : <h2 className="r-titre">TV Philips 65″</h2>}
           <p>
             {tvPowerLabel(tv)}
             {activite && `, ${activite}`}
@@ -170,6 +175,11 @@ export default function PanneauTele() {
                 Réessayer
               </button>
             </div>
+          )}
+          {page && !on && (
+            <button type="button" className="r-bouton r-principal r-grand" onClick={basculer}>
+              Allumer la TV
+            </button>
           )}
           <fieldset disabled={!on} className="r-touches">
             {tv.capabilities?.sources && (

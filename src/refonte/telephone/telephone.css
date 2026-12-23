@@ -1,0 +1,851 @@
+/* Application téléphone (dessinée pour 424 × 924). */
+.refonte[data-appareil='telephone'] {
+  background: linear-gradient(var(--r-haut), var(--r-bas));
+}
+[data-appareil='telephone'] strong {
+  font-weight: 600;
+}
+[data-appareil='telephone'] .r-barre {
+  padding: 6px 8px calc(12px + var(--safe-bottom, 0px));
+  background: #100f20;
+}
+[data-appareil='telephone'] .r-barre button {
+  min-height: 56px;
+  gap: 4px;
+}
+.r-bouton.r-grand {
+  flex: none;
+  height: 56px;
+  border-radius: 28px;
+  font-size: 17px;
+}
+
+/* Maison */
+.r-tel-maison {
+  --r-scene: clamp(300px, 54dvh, 500px);
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--r-bas);
+}
+.r-tel-haut {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--r-scene);
+}
+.r-tel-maison .r-scene {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  overflow: hidden;
+}
+.r-tel-maison .r-zoom {
+  inset: 0 auto auto 50%;
+  width: 1250px;
+  height: 703.125px;
+}
+/* Le titre et les pièces restent lisibles sur l'image. */
+.r-tel-maison .r-scene::before,
+.r-tel-maison .r-scene::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 34%;
+  background: linear-gradient(var(--r-haut) 35%, transparent);
+  pointer-events: none;
+}
+.r-tel-maison .r-scene::after {
+  inset: auto 0 0;
+  height: 26%;
+  background: linear-gradient(transparent, var(--r-bas) 85%);
+}
+.r-tel-maison .r-pastille {
+  z-index: 2;
+}
+.r-tel-titre {
+  position: absolute;
+  z-index: 2;
+  left: 20px;
+  right: 20px;
+  top: calc(20px + var(--safe-top, 0px));
+  pointer-events: none;
+}
+.r-tel-titre p {
+  margin-top: 6px;
+  color: #ddd7ea;
+}
+.r-tel-maison .r-rotation {
+  z-index: 2;
+  top: auto;
+  right: 20px;
+  bottom: 84px;
+}
+.r-tel-maison .r-rotation .r-bouton {
+  height: 44px;
+  background: rgba(38, 33, 58, 0.88);
+  font-size: 15px;
+}
+.r-tel-maison .r-rotation .r-rond {
+  width: 44px;
+}
+.r-tel-bas {
+  position: absolute;
+  z-index: 3;
+  inset: calc(var(--r-scene) - 68px) 0 0;
+  display: flex;
+  flex-direction: column;
+}
+.r-puces {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 0 20px 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.r-puces button {
+  flex: none;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(54, 45, 70, 0.94);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.r-puces button[aria-pressed='true'] {
+  background: var(--r-texte);
+  color: var(--r-encre);
+}
+.r-puces i {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--r-doux);
+  border-radius: 50%;
+}
+.r-puces i[data-on='true'] {
+  border-color: var(--r-accent);
+  background: var(--r-accent);
+}
+.r-puces [aria-pressed='true'] i[data-on='true'] {
+  border-color: #b77a12;
+  background: #b77a12;
+}
+.r-tel-contenu {
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: var(--r-bas);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.r-tel-contenu > * {
+  flex: none;
+}
+.r-tel-contenu .r-appareils {
+  padding: 0;
+  border: 0;
+}
+.r-aide {
+  font-size: 14px;
+  text-align: center;
+  color: var(--r-doux);
+}
+.r-scenes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.r-scenes button {
+  min-height: clamp(104px, 14dvh, 136px);
+  padding: 14px 12px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--r-voile);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  line-height: 1.25;
+}
+.r-scenes button[aria-pressed='true'] {
+  background: var(--r-accent);
+  color: var(--r-encre);
+}
+.r-scenes button > span:first-child {
+  display: flex;
+}
+.r-scenes i {
+  width: 20px;
+  height: 20px;
+  margin-right: -6px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(16, 15, 32, 0.6);
+}
+.r-scenes strong,
+.r-scenes small {
+  display: block;
+}
+.r-scenes strong {
+  font-size: 17px;
+}
+.r-scenes small {
+  font-size: 13px;
+}
+.r-deux {
+  display: flex;
+  gap: 8px;
+}
+.r-deux > .r-bouton {
+  flex: 1;
+}
+
+.r-curseur {
+  position: relative;
+  height: 72px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.14);
+}
+.r-curseur[data-disabled='true'] {
+  opacity: 0.5;
+}
+.r-curseur > div {
+  height: 100%;
+}
+.refonte .r-curseur > input[type='range']:not(.r-reglages *) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.r-curseur:has(> input:focus-visible) {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.r-curseur > span,
+.r-curseur > button {
+  position: absolute;
+  top: 14px;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: #150c1d;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.r-curseur > span {
+  left: 12px;
+  pointer-events: none;
+}
+.r-curseur > button {
+  right: 12px;
+}
+.r-curseur b {
+  font-weight: 600;
+  color: var(--r-accent);
+}
+.r-feuille .r-curseur {
+  height: 88px;
+}
+
+/* Listes */
+.r-liste > li {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--r-trait);
+}
+.r-liste .r-voyant {
+  width: 48px;
+  height: 48px;
+  margin: 0 -12px 0 -13px;
+}
+.r-liste .r-voyant > span {
+  width: 22px;
+  height: 22px;
+}
+.r-vers {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  line-height: 1.3;
+}
+.r-vers > strong,
+.r-vers > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.r-vers > span:not(:first-child) {
+  color: var(--r-doux);
+}
+.r-vers.r-haute {
+  min-height: 68px;
+  padding: 8px 0;
+}
+.r-vers svg {
+  flex: none;
+}
+.r-haute strong,
+.r-texte strong {
+  display: block;
+  font-size: 17px;
+}
+.r-haute small,
+.r-texte small {
+  display: block;
+  font-size: 15px;
+  color: var(--r-doux);
+}
+.r-texte {
+  flex: 1;
+  padding: 10px 0;
+  line-height: 1.3;
+}
+.r-infos > li {
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+}
+.r-infos > li > span {
+  text-align: right;
+  color: var(--r-doux);
+}
+.r-infos > li > span:only-child {
+  text-align: left;
+}
+.r-infos > li[data-muet='true'] > span {
+  color: var(--r-alerte);
+}
+
+/* Pages qui défilent */
+.r-tel-page,
+[data-appareil='telephone'] :is(.r-confort, .r-historique) {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: calc(24px + var(--safe-top, 0px)) 20px 28px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.r-tel-page > * {
+  flex: none;
+}
+.r-tel-page > p,
+.r-tel-page > section > p {
+  color: var(--r-doux);
+}
+.r-tel-entete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.refonte .r-tel-entete h1.r-titre {
+  font-size: 28px;
+}
+.r-tel-page .r-reglages {
+  margin: 0;
+}
+.r-grand-chiffre strong {
+  margin-right: 8px;
+  font-family: var(--r-titre);
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--r-texte);
+}
+.r-journal li {
+  display: flex;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--r-trait);
+  line-height: 1.3;
+}
+.r-journal time {
+  flex: none;
+  width: 48px;
+  font-family: var(--r-titre);
+  font-weight: 600;
+}
+.r-enceintes li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--r-trait);
+}
+.r-enceintes li > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1.3;
+}
+.r-enceintes strong,
+.r-enceintes small {
+  display: block;
+}
+.r-enceintes strong {
+  font-size: 17px;
+}
+.r-enceintes small {
+  font-size: 15px;
+  color: var(--r-doux);
+}
+.r-enceintes .r-bouton {
+  height: 44px;
+  font-size: 14px;
+}
+.r-enceintes input {
+  width: 100%;
+  margin-top: 6px;
+}
+
+/* TV */
+.r-tele-page {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.r-tele-page .r-touches {
+  gap: 16px;
+}
+.r-tele-page .r-croix {
+  width: clamp(196px, 28dvh, 300px);
+  height: clamp(196px, 28dvh, 300px);
+}
+.r-tele-page .r-compteur,
+.r-tele-page .r-compteur button {
+  height: 56px;
+}
+
+/* Confort */
+[data-appareil='telephone'] .r-confort h1.r-titre {
+  font-size: 36px;
+}
+[data-appareil='telephone'] .r-confort > * {
+  flex: none;
+  align-self: stretch;
+}
+[data-appareil='telephone'][data-page='air'] .r-consigne strong {
+  font-size: 64px;
+}
+[data-appareil='telephone'] .r-consigne .r-rond {
+  width: 72px;
+  height: 72px;
+}
+.r-reglages-clim {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+[data-appareil='telephone'] .r-tuiles {
+  gap: 4px;
+  margin: 0 -8px;
+}
+[data-appareil='telephone'] .r-tuiles button {
+  padding: 10px 8px 10px 12px;
+  display: flex;
+  flex-direction: column;
+}
+[data-appareil='telephone'] .r-tuiles span {
+  font-size: 14px;
+}
+[data-appareil='telephone'] .r-tuiles strong {
+  font-size: 22px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+[data-appareil='telephone'] .r-tuiles small {
+  font-size: 13px;
+}
+[data-appareil='telephone'] .r-courbes-tete {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-appareil='telephone'] .r-courbes-tete > span:empty {
+  display: none;
+}
+[data-appareil='telephone'] .r-courbes-tete .r-segments {
+  flex: 1 0 100%;
+}
+[data-appareil='telephone'] .r-courbes {
+  flex: none;
+  height: 200px;
+  margin: 10px 72px 32px 30px;
+}
+[data-appareil='telephone'] .r-confort aside > .r-bouton {
+  height: 56px;
+  border-radius: 28px;
+}
+
+/* Programme */
+[data-appareil='telephone'] .r-programme > header {
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+[data-appareil='telephone'] .r-jours {
+  width: 100%;
+  margin: 0;
+  justify-content: space-between;
+}
+[data-appareil='telephone'] .r-programme li {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--r-trait);
+  line-height: 1.2;
+}
+[data-appareil='telephone'] .r-programme time {
+  width: 70px;
+}
+[data-appareil='telephone'] .r-programme li strong {
+  min-width: 46px;
+}
+
+/* Énergie */
+[data-appareil='telephone'] .r-energie {
+  container-type: normal;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: linear-gradient(var(--r-haut) 260px, var(--r-bas) 260px) local;
+}
+[data-appareil='telephone'] .r-energie-image {
+  position: relative;
+  inset: auto;
+  --l: min(480px, 113vw);
+  width: var(--l);
+  margin: 122px 0 0 calc(50% - var(--l) * 0.5625);
+}
+[data-appareil='telephone'] .r-energie-titre {
+  left: 20px;
+  right: 20px;
+  top: calc(20px + var(--safe-top, 0px));
+}
+[data-appareil='telephone'] .r-energie-titre h1 {
+  font-size: clamp(28px, 8.2vw, 36px);
+  white-space: nowrap;
+}
+[data-appareil='telephone'] :is(.r-energie-jour, .r-postes) {
+  position: relative;
+  inset: auto;
+  width: auto;
+  padding: 16px 20px 12px;
+  overflow: visible;
+}
+[data-appareil='telephone'] .r-courbe-tete {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+[data-appareil='telephone'] .r-aires {
+  height: 160px;
+  margin: 18px 0 34px 54px;
+}
+[data-appareil='telephone'] .r-reperes span:last-child {
+  transform: translateX(-100%);
+}
+[data-appareil='telephone'] .r-sources {
+  margin: 0 -20px;
+  padding: 0 20px;
+}
+
+/* Historique */
+[data-appareil='telephone'] .r-historique > * {
+  flex: none;
+}
+[data-appareil='telephone'] .r-historique > header {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+[data-appareil='telephone'] .r-historique h1 {
+  flex: 1 0 calc(100% - 62px);
+  font-size: 30px;
+}
+[data-appareil='telephone'] .r-historique > header .r-segments:first-of-type {
+  flex: 1 1 200px;
+}
+[data-appareil='telephone'] .r-historique .r-segments button {
+  padding: 0 14px;
+}
+[data-appareil='telephone'] .r-mois {
+  order: 3;
+  width: 100%;
+  justify-content: space-between;
+}
+[data-appareil='telephone'] .r-hist-haut {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+[data-appareil='telephone'] .r-barres {
+  height: 190px;
+}
+[data-appareil='telephone'] .r-moyennes li {
+  min-height: 46px;
+}
+[data-appareil='telephone'] .r-tableau {
+  padding: 0;
+  overflow: visible;
+}
+.r-lignes li {
+  border-bottom: 1px solid var(--r-trait);
+}
+.r-lignes button {
+  width: 100%;
+  min-height: 58px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  text-align: left;
+}
+.r-lignes button > span {
+  display: flex;
+  gap: 2px;
+}
+.r-lignes button > span:first-child {
+  width: 100%;
+  gap: 14px;
+}
+.r-lignes button strong {
+  flex: 1;
+}
+.r-lignes button > span:first-child > span {
+  color: var(--r-doux);
+}
+.r-lignes b {
+  min-width: 62px;
+  font-weight: 600;
+  text-align: right;
+  color: var(--r-accent);
+}
+.r-lignes button i {
+  width: 0;
+  height: 8px;
+  margin: 0;
+  border-radius: 2px;
+}
+.r-lignes dl {
+  padding-bottom: 12px;
+}
+.r-lignes dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 62px;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 1.75;
+}
+.r-lignes dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.r-lignes dt i {
+  margin: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.r-lignes dd {
+  margin: 0;
+  text-align: right;
+  color: var(--r-doux);
+}
+
+/* Feuilles du bas */
+[data-appareil='telephone'] .r-voile {
+  place-items: end stretch;
+  background: rgba(5, 6, 16, 0.62);
+}
+.r-feuille,
+[data-appareil='telephone'] .r-voile > section {
+  width: 100%;
+  max-height: calc(100dvh - 24px - var(--safe-top, 0px));
+  padding: 24px 20px calc(24px + var(--safe-bottom, 0px));
+  border-radius: 28px 28px 0 0;
+  background: var(--r-encre);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: r-monter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.r-feuille {
+  outline: none;
+}
+.r-feuille,
+.r-feuille form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.r-feuille > *,
+.r-feuille form > * {
+  flex: none;
+}
+.r-feuille p {
+  color: var(--r-doux);
+}
+.r-feuille h2.r-titre {
+  font-size: 28px;
+}
+.r-feuille > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.r-feuille .r-panneau {
+  position: static;
+  width: auto;
+  padding: 0;
+  gap: 20px;
+  background: none;
+  overflow: visible;
+}
+.r-feuille .r-panneau > .r-bouton:last-child {
+  height: 56px;
+  border-radius: 28px;
+}
+.r-feuille label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: 600;
+}
+.r-feuille label input {
+  width: 100%;
+  height: 56px;
+  padding: 0 16px;
+  border: 2px solid #8f88a6;
+  border-radius: 18px;
+  background: transparent;
+  color: inherit;
+  color-scheme: dark;
+  font: inherit;
+  font-size: 17px;
+}
+.r-feuille input::placeholder {
+  color: #aaa3bd;
+}
+.r-choix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.r-choix .r-bouton {
+  height: 44px;
+  font-size: 15px;
+}
+.r-teintes {
+  display: flex;
+}
+.r-teintes button {
+  flex: 1;
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--r-doux);
+}
+.r-teintes i {
+  width: 34px;
+  height: 34px;
+  margin-top: 6px;
+  border-radius: 50%;
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+}
+.r-teintes [aria-pressed='true'] i {
+  outline-color: #fff;
+}
+[data-appareil='telephone'] .r-voile > section > div {
+  flex-direction: column;
+}
+[data-appareil='telephone'] .r-voile > section > div > .r-bouton {
+  height: 56px;
+  border-radius: 28px;
+}
+@keyframes r-monter {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
+/* Petit téléphone : le titre laisse la place à l'image. */
+@media (max-height: 720px) {
+  .refonte .r-tel-titre h1.r-titre {
+    font-size: 28px;
+  }
+  .r-tel-titre p {
+    margin-top: 2px;
+    font-size: 15px;
+  }
+}
+
+/* Téléphone couché : l'appartement à gauche, les commandes à droite. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .r-tel-maison {
+    --r-scene: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .r-tel-haut,
+  .r-tel-bas {
+    position: relative;
+    inset: auto;
+    min-height: 0;
+  }
+  .r-tel-bas {
+    padding-top: 12px;
+  }
+  .r-tel-maison .r-rotation {
+    bottom: 12px;
+  }
+  .refonte .r-tel-titre h1.r-titre {
+    font-size: 26px;
+  }
+  [data-appareil='telephone'] .r-barre button {
+    min-height: 44px;
+    flex-direction: row;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .r-feuille,
+  [data-appareil='telephone'] .r-voile > section {
+    animation: none;
+  }
+}

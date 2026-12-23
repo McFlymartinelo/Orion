@@ -110,6 +110,7 @@ export function BarreTelephone() {
   const setPage = useLayoutStore((s) => s.setPage);
   const alerte = useAlerteAir();
   const actif = ongletActif(page);
+  const fermer = useRefonteStore((s) => s.fermer);
 
   return (
     <nav aria-label="Navigation principale" className="r-barre">
@@ -117,7 +118,10 @@ export function BarreTelephone() {
         <button
           key={id}
           type="button"
-          onClick={() => setPage(id)}
+          onClick={() => {
+            fermer();
+            setPage(id);
+          }}
           aria-current={actif === id ? 'page' : undefined}
           aria-label={id === 'air' && alerte ? 'Confort, alerte en cours' : undefined}
         >

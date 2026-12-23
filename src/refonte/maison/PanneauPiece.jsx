@@ -149,7 +149,8 @@ function AppareilsSejour() {
   );
 }
 
-function PrisePc() {
+/** État de la prise du PC : elle ne se coupe pas d'ici. */
+export function PrisePc() {
   const prise = useOrionStore((s) => s.devices['tplink-pc']);
   let etat = prise.on ? `Allumée, ${watts(prise.watts || 0)}` : 'Coupée';
   if (prise.offline) etat = 'Injoignable';

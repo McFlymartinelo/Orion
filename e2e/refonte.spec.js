@@ -26,6 +26,7 @@ test.describe('Nouvelle interface', () => {
       );
       expect(debord, `débordement sur ${nom}`).toBeLessThanOrEqual(1);
     }
+    if (telephone) await page.getByRole('button', { name: /^Réglages/ }).click();
     await page.getByRole('switch', { name: /Nouvelle interface/ }).click();
     await expect(page.locator('.refonte')).toHaveCount(0);
     expect(erreurs).toEqual([]);

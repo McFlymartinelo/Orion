@@ -164,3 +164,15 @@ export function creerProgramme() {
   );
   return true;
 }
+
+/** « du lundi au vendredi », « tous les jours »… @param {number[]} [jours] */
+export function nomJours(jours) {
+  if (!jours || jours.length === 7) return 'tous les jours';
+  if (!jours.length) return 'aucun jour';
+  const cle = [...jours].sort().join('');
+  if (cle === '12345') return 'du lundi au vendredi';
+  if (cle === '06') return 'le week-end';
+  return JOURS.filter((j) => jours.includes(j.id))
+    .map((j) => j.nom.slice(0, 3))
+    .join(', ');
+}

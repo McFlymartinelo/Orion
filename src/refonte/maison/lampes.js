@@ -166,6 +166,30 @@ export function reglerNiveau(cle, niveau) {
   LAMPES[cle].ids.filter((id) => joignable(devices[id])).forEach((id) => setBrightness(id, niveau));
 }
 
+/**
+ * Luminaires qu'un réglage de pièce doit toucher : ceux allumés, sinon tous.
+ * @param {string} piece
+ */
+export function ciblesDe(piece) {
+  const { devices } = useOrionStore.getState();
+  const cles = lampesDe(piece).filter((cle) => etatLampe(devices, cle).joignable);
+  const on = cles.filter((cle) => etatLampe(devices, cle).on);
+  return on.length ? on : cles;
+}
+
+/** Niveau de la lampe la plus forte d'une pièce, 0 si tout est éteint. */
+export const niveauPiece = (devices, piece) =>
+  Math.max(0, ...lampesDe(piece).map((cle) => etatLampe(devices, cle).niveau));
+
+/** @returns {boolean} au moins une lampe connue est allumée quelque part. */
+export const uneAllumee = (devices) => CLES.some((cle) => etatLampe(devices, cle).on);
+
+/** Éteint toutes les lampes allumées. */
+export function toutEteindre() {
+  const { devices } = useOrionStore.getState();
+  CLES.filter((cle) => etatLampe(devices, cle).on).forEach((cle) => regler(LAMPES[cle].ids, false));
+}
+
 /** Teintes proposées ; `null` : blanc chaud. */
 export const TEINTES = [
   { nom: 'Blanc chaud', hex: null, vue: CHAUD },
@@ -187,6 +211,23 @@ export function choisirTeinte(cle, hex) {
     // Un changement de couleur Hue remet la lampe à pleine puissance et ne
     // l'allume pas : on renvoie donc la luminosité, qui fait les deux.
     setBrightness(id, niveau);
+  });
+}
+
+/** Blancs proposés pour les plafonniers. */
+export const BLANCS = [
+  { nom: 'Chaud', kelvin: 2700 },
+  { nom: 'Neutre', kelvin: 4000 },
+  { nom: 'Froid', kelvin: 6000 },
+].map((b) => ({ ...b, vue: kelvinToHex(b.kelvin) }));
+
+/** Change le blanc d'un luminaire et l'allume au besoin. @param {string} cle @param {number} kelvin */
+export function choisirBlanc(cle, kelvin) {
+  const { devices, setBrightness, setColor, setKelvin } = useOrionStore.getState();
+  LAMPES[cle].ids.filter((id) => joignable(devices[id])).forEach((id) => {
+    if (devices[id].hueId) setKelvin(id, kelvin);
+    else setColor(id, kelvinToHex(kelvin));
+    setBrightness(id, devices[id].brightness > 0 ? devices[id].brightness : NIVEAU_DEFAUT);
   });
 }
 

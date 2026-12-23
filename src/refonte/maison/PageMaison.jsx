@@ -2,10 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import useOrionStore from '../../store/useOrionStore';
 import useLayoutStore from '../../store/useLayoutStore';
-import useWeatherStore from '../../store/useWeatherStore';
-import { useOfflineServices } from '../../store/selectors';
 import { estimateConsumption } from '../../data/energy';
-import { co2Level } from '../../utils/airQuality';
 import Appart3D from '../appart3d/Appart3D';
 import Pilote from '../appart3d/pilote';
 import { Icone } from '../elements';
@@ -17,43 +14,13 @@ import DialogueDepart from './DialogueDepart';
 import PanneauClim from './PanneauClim';
 import PanneauPiece from './PanneauPiece';
 import PanneauTele from './PanneauTele';
-import { ICONE_MARCHE, ajusterConsigne, basculerClim, degres, etatClim, mesureDe } from './clim';
+import PastilleClim from './PastilleClim';
+import { ajusterConsigne, degres, etatClim, mesureDe } from './clim';
+import useSousTitre from './useSousTitre';
 import { PIECES, basculerPiece, etatLampe, lampesDe, lumieres, pieceAllumee, sansLampesMuettes, titreMaison } from './lampes';
 
 const ETIQUETTES = [...PIECES, { id: 'clim', nom: 'Clim 20,5°' }];
-const AIR = {
-  good: 'L’air du séjour est bon.',
-  fair: 'L’air du séjour est correct.',
-  poor: 'L’air du séjour est à renouveler.',
-  bad: 'L’air du séjour est mauvais, ouvrez une fenêtre.',
-};
 const auDixieme = (v) => degres(Math.round(v * 10) / 10);
-
-/** Phrase sous le titre : ce qui ne répond pas d'abord, puis dehors et l'air. */
-function useSousTitre() {
-  const absent = useLayoutStore((s) => s.awayMode);
-  const muets = useOfflineServices();
-  const netatmo = useOrionStore((s) => s.netatmo);
-  const meteo = useWeatherStore((s) => s.data?.current?.temp);
-  const syncWeather = useWeatherStore((s) => s.syncWeather);
-  useEffect(() => {
-    syncWeather();
-  }, [syncWeather]);
-
-  if (absent) return 'Mode absent actif. Le PC reste alimenté.';
-  if (muets.length > 3) return `${muets.length} services ne répondent pas.`;
-  const phrases = [];
-  if (muets.length) {
-    const noms = muets.map((m) => m.label);
-    const liste = noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0];
-    phrases.push(`${liste} ne ${noms.length > 1 ? 'répondent' : 'répond'} pas.`);
-  }
-  const dehors = netatmo.connected ? netatmo.outdoorTemp : meteo;
-  if (dehors != null) phrases.push(`${Math.round(dehors)}° dehors.`);
-  const air = netatmo.connected ? co2Level(netatmo.co2) : null;
-  if (air) phrases.push(AIR[air.id]);
-  return phrases.join(' ');
-}
 
 function PastillePiece({ piece, pilote }) {
   const on = useOrionStore((s) => pieceAllumee(s.devices, piece.id));
@@ -75,33 +42,6 @@ function PastillePiece({ piece, pilote }) {
       </button>
       <button type="button" onClick={() => ouvrirPiece(piece.id)}>
         {piece.nom}
-      </button>
-    </div>
-  );
-}
-
-function PastilleClim({ pilote }) {
-  const clim = useOrionStore((s) => s.devices['clim-mobile']);
-  const ouverte = useRefonteStore((s) => s.panneau === 'clim');
-  const ouvrirPanneau = useRefonteStore((s) => s.ouvrirPanneau);
-  const c = etatClim(clim);
-  return (
-    <div ref={pilote.etiquette('clim')} className="r-pastille" data-ouverte={ouverte}>
-      <button
-        type="button"
-        className="r-voyant"
-        disabled={!c.joignable}
-        aria-pressed={c.on}
-        aria-label={`${c.on ? 'Éteindre' : 'Allumer'} la clim`}
-        onClick={basculerClim}
-      >
-        <Icone
-          trace={c.on ? c.mode.trace : ICONE_MARCHE}
-          couleur={c.on ? c.mode.couleur : '#c3bdd2'}
-        />
-      </button>
-      <button type="button" aria-label="Régler la clim" onClick={() => ouvrirPanneau('clim')}>
-        {c.on && c.mode.consigne ? `Clim ${degres(c.consigne)}` : 'Clim'}
       </button>
     </div>
   );

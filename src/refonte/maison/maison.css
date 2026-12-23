@@ -1,6 +1,7 @@
 /* Page Maison de la tablette (dessinée pour 1097 × 640). */
 .refonte[data-moment='jour'] {
   --r-haut: #1a3052;
+  --r-milieu: #332a46;
   --r-bas: #442438;
 }
 /* L'image se fond dans le bandeau du haut et dans celui du bas. */
@@ -423,7 +424,7 @@
 .r-reglage button:disabled {
   opacity: 0.4;
 }
-[data-page='maison'] input[type='range'] {
+.refonte input[type='range']:not(.r-reglages *) {
   -webkit-appearance: none;
   appearance: none;
   flex: 1;
@@ -433,20 +434,20 @@
   background: transparent;
   cursor: pointer;
 }
-[data-page='maison'] input[type='range']:disabled {
+.refonte input[type='range']:not(.r-reglages *):disabled {
   opacity: 0.4;
 }
-[data-page='maison'] input[type='range']::-webkit-slider-runnable-track {
+.refonte input[type='range']:not(.r-reglages *)::-webkit-slider-runnable-track {
   height: 12px;
   border-radius: 6px;
   background: linear-gradient(90deg, var(--c) var(--v), rgba(255, 255, 255, 0.16) var(--v));
 }
-[data-page='maison'] input[type='range']::-moz-range-track {
+.refonte input[type='range']:not(.r-reglages *)::-moz-range-track {
   height: 12px;
   border-radius: 6px;
   background: linear-gradient(90deg, var(--c) var(--v), rgba(255, 255, 255, 0.16) var(--v));
 }
-[data-page='maison'] input[type='range']::-webkit-slider-thumb {
+.refonte input[type='range']:not(.r-reglages *)::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 28px;
   height: 28px;
@@ -455,7 +456,7 @@
   border-radius: 50%;
   background: #fff;
 }
-[data-page='maison'] input[type='range']::-moz-range-thumb {
+.refonte input[type='range']:not(.r-reglages *)::-moz-range-thumb {
   width: 28px;
   height: 28px;
   border: 0;
@@ -745,14 +746,14 @@
   flex-direction: column;
   gap: 20px;
 }
-.r-voile p {
+.r-voile > section p {
   color: var(--r-doux);
 }
-.r-voile section > div {
+.r-voile > section > div {
   display: flex;
   gap: 12px;
 }
-.r-voile .r-bouton {
+.r-voile > section .r-bouton {
   flex: 1;
   height: 56px;
   border-radius: 28px;

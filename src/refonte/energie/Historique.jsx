@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { ELECTRICITY_PRICE_PER_KWH } from '../../data/energy';
+import { useIsPhone } from '../../hooks/useMediaQuery';
+import LignesHistorique from '../telephone/LignesHistorique';
 import { Icone, Segments } from '../elements';
 import { TRACES } from '../traces';
 import { cleJour, decimalesDe, euros, graduer, kwhTexte, nombre } from '../format';
@@ -26,6 +28,7 @@ const nomMois = (cle) => majuscule(ecrire(cle, { month: 'long', year: 'numeric' 
  * @param {{historique: Object, mois: string, onMois: Function, resteW: number, now: number, onRetour: Function}} props
  */
 export default function Historique({ historique, mois, onMois, resteW, now, onRetour }) {
+  const telephone = useIsPhone();
   const [periode, setPeriode] = useState('mois');
   const [unite, setUnite] = useState('kwh');
   const [source, setSource] = useState(null);
@@ -184,35 +187,45 @@ export default function Historique({ historique, mois, onMois, resteW, now, onRe
       </div>
 
       <div className="r-tableau orion-scroll">
-        <table aria-label="Consommation selon les prises">
-          <thead>
-            <tr>
-              <th>{periode === 'an' ? 'Mois' : 'Jour'}</th>
-              {SOURCES.map((s) => (
-                <th key={s.id}>
-                  <i style={{ background: s.couleur }} />
-                  {s.nom}
-                </th>
-              ))}
-              <th>Total</th>
-              <th>Coût</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...liste].reverse().map((r) => (
-              <tr key={r.cle} data-vu={vu === r.cle} onClick={() => setVu(vu === r.cle ? null : r.cle)}>
-                <th scope="row">{nomRang(r.cle)}</th>
+        {telephone ? (
+          <LignesHistorique
+            titre={periode === 'an' ? 'Mois par mois' : 'Jour par jour'}
+            liste={liste}
+            vu={vu}
+            onVu={setVu}
+            nommer={nomRang}
+          />
+        ) : (
+          <table aria-label="Consommation selon les prises">
+            <thead>
+              <tr>
+                <th>{periode === 'an' ? 'Mois' : 'Jour'}</th>
                 {SOURCES.map((s) => (
-                  <td key={s.id}>{cellule(r[s.id])}</td>
+                  <th key={s.id}>
+                    <i style={{ background: s.couleur }} />
+                    {s.nom}
+                  </th>
                 ))}
-                <td>{kwhTexte(totalDe(r))}</td>
-                <td>{euros(totalDe(r))}</td>
+                <th>Total</th>
+                <th>Coût</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {[...liste].reverse().map((r) => (
+                <tr key={r.cle} data-vu={vu === r.cle} onClick={() => setVu(vu === r.cle ? null : r.cle)}>
+                  <th scope="row">{nomRang(r.cle)}</th>
+                  {SOURCES.map((s) => (
+                    <td key={s.id}>{cellule(r[s.id])}</td>
+                  ))}
+                  <td>{kwhTexte(totalDe(r))}</td>
+                  <td>{euros(totalDe(r))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         <p>
-          Détail en {enEuros ? 'euros' : 'kWh'}, à {nombre(ELECTRICITY_PRICE_PER_KWH, 4)} € le kWh. Le
+          {telephone ? 'Coût calculé' : `Détail en ${enEuros ? 'euros' : 'kWh'},`} à {nombre(ELECTRICITY_PRICE_PER_KWH, 4)} € le kWh. Le
           reste est estimé (serveur, box, frigo, veilles, cave), sans les lumières.
         </p>
       </div>

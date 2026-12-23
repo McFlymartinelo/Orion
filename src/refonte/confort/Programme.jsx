@@ -114,7 +114,7 @@ export default function Programme() {
         {error
           ? `Modification non enregistrée : ${error}`
           : program.enabled
-            ? 'Le serveur suit ce programme, même tablette éteinte.'
+            ? 'Le serveur suit ce programme, même Orion fermé.'
             : 'Programme coupé : la clim ne bouge que si vous la commandez.'}
       </p>
     </section>

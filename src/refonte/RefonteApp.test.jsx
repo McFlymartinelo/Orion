@@ -2,14 +2,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useLayoutStore from '../store/useLayoutStore';
 
-vi.mock('../components/home/HomeScreen', () => ({ default: () => <p>écran maison</p> }));
 vi.mock('./confort/PageConfort', () => ({ default: () => <p>nouveau confort</p> }));
 vi.mock('./energie/PageEnergie', () => ({ default: () => <p>nouvelle énergie</p> }));
 vi.mock('./maison/PageMaison', () => ({ default: () => <p>nouvelle maison</p> }));
+vi.mock('./telephone/MaisonTelephone', () => ({ default: () => <p>maison du téléphone</p> }));
+vi.mock('./maison/PanneauTele', () => ({ default: () => <p>télécommande</p> }));
 vi.mock('../components/RoomsPage', () => ({ default: () => <p>écran pièces</p> }));
-vi.mock('../components/AirPage', () => ({ default: () => <p>écran air</p> }));
-vi.mock('../components/EnergyPage', () => ({ default: () => <p>écran énergie</p> }));
-vi.mock('../components/TvControlWidget', () => ({ default: () => <p>écran tv</p> }));
 
 const { default: RefonteApp } = await import('./RefonteApp');
 
@@ -42,12 +40,18 @@ describe('RefonteApp', () => {
   it('téléphone : cinq onglets, dont TV et Plus', () => {
     appareil(true);
     render(<RefonteApp onSleep={() => {}} />);
+    expect(screen.getByText('maison du téléphone')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'TV' }));
-    expect(screen.getByText('écran tv')).toBeTruthy();
+    expect(screen.getByText('télécommande')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Confort' }));
+    expect(screen.getByText('nouveau confort')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Plus' }));
-    fireEvent.click(screen.getByRole('button', { name: /Toutes les pièces/ }));
-    expect(screen.getByText('écran pièces')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Maison' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(screen.getByRole('button', { name: /^Réglages/ }));
+    expect(screen.getByRole('switch', { name: /Nouvelle interface/ })).toBeTruthy();
+    // Changer d'onglet referme l'écran ouvert dans Plus.
+    fireEvent.click(screen.getByRole('button', { name: 'Maison' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Plus' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Plus');
   });
 });
 

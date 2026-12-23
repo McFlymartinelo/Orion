@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import useClimateProgramStore from '../../store/useClimateProgramStore';
 import useOrionStore from '../../store/useOrionStore';
 import useWeatherStore from '../../store/useWeatherStore';
+import { useIsPhone } from '../../hooks/useMediaQuery';
+import useLayoutStore from '../../store/useLayoutStore';
 import { useNow } from '../../components/energy/energyUtils';
 import { co2Level, humidityLevel } from '../../utils/airQuality';
 import { Segments } from '../elements';
 import { cleJour, euros, kwhTexte, nombre } from '../format';
+import ReglagesClim from '../maison/ReglagesClim';
 import { ajusterConsigne, degres, etatClim, mesureDe } from '../maison/clim';
 import useHistorique from '../energie/useHistorique';
 import useRefonteStore from '../useRefonteStore';
@@ -38,10 +41,12 @@ const PERIODES = [
 ];
 const auDixieme = (v) => degres(Math.round(v * 10) / 10);
 
-/** Page Confort de la tablette : température, air, clim et programme. */
+/** Page Confort : température, air, clim et programme. */
 export default function PageConfort() {
   const [mesure, setMesure] = useState('temp');
   const [periode, setPeriode] = useState('24h');
+  const telephone = useIsPhone();
+  const setPage = useLayoutStore((s) => s.setPage);
   const maintenant = useNow(60_000);
   const state = useOrionStore();
   const meteo = useWeatherStore((s) => s.data?.current?.temp);
@@ -74,7 +79,12 @@ export default function PageConfort() {
   if (!c.joignable) phrases.push(c.etat === 'Connexion…' ? 'Connexion à la clim…' : 'La clim ne répond pas.');
   else phrases.push(c.on ? `La clim est en marche : ${c.etat.toLowerCase()}.` : 'La clim est éteinte.');
   phrases.push(prochaineEtape(programme, jour));
-  if (kwhClim != null) phrases.push(`Aujourd’hui : ${kwhTexte(kwhClim)}, soit ${euros(kwhClim)}.`);
+  if (kwhClim != null) {
+    // Un nombre et son unité restent sur la même ligne.
+    phrases.push(
+      `Aujourd’hui : ${kwhTexte(kwhClim)}, soit ${euros(kwhClim)}.`.replace(/(\d) /g, '$1\u00A0')
+    );
+  }
 
   const tuiles = [
     { id: 'temp', valeur: sejour ? auDixieme(sejour.temperature) : '–', note: 'Au séjour' },
@@ -85,6 +95,11 @@ export default function PageConfort() {
       note: HUMIDITE[humidityLevel(hum)?.id] ?? 'Pas de mesure',
     },
   ];
+  // Le téléphone range le programme avec les autres programmations, dans Plus.
+  const versProgramme = () => {
+    if (telephone) setPage('settings');
+    setDetail(telephone ? 'programmes' : reglage ? null : 'programme');
+  };
   const lignes = useMemo(
     () => (mesure === 'temp' && periode === '24h' ? paliers(programme, new Date(maintenant)) : []),
     [mesure, periode, programme, maintenant]
@@ -120,6 +135,12 @@ export default function PageConfort() {
           +
         </button>
       </div>
+
+      {telephone && (
+        <div className="r-reglages-clim">
+          <ReglagesClim />
+        </div>
+      )}
 
       {reglage ? (
         <Programme />
@@ -183,7 +204,7 @@ export default function PageConfort() {
         <button
           type="button"
           className="r-bouton"
-          onClick={() => setDetail(reglage ? null : 'programme')}
+          onClick={versProgramme}
         >
           {reglage ? 'Revenir aux mesures' : 'Modifier le programme'}
         </button>

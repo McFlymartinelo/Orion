@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useClimateProgramStore from '../../store/useClimateProgramStore';
 import useComfortStore from '../../store/useComfortStore';
 import useScheduleStore from '../../store/useScheduleStore';
-import { ajusterEtape, basculerJour, etapes, paliers, prochaineEtape } from './etapes';
+import { ajusterEtape, basculerJour, etapes, nomJours, paliers, prochaineEtape } from './etapes';
 
 const program = {
   enabled: true,
@@ -66,5 +66,15 @@ describe('programme de chauffage', () => {
     ajusterEtape('s-comfort-morning', -1);
     await vi.runAllTimersAsync();
     expect(useClimateProgramStore.getState()).toMatchObject({ program, error: 'disque plein' });
+  });
+});
+
+describe('nomJours', () => {
+  it('résume les jours en toutes lettres', () => {
+    expect(nomJours()).toBe('tous les jours');
+    expect(nomJours([5, 1, 2, 3, 4])).toBe('du lundi au vendredi');
+    expect(nomJours([6, 0])).toBe('le week-end');
+    expect(nomJours([3, 1])).toBe('lun, mer');
+    expect(nomJours([])).toBe('aucun jour');
   });
 });

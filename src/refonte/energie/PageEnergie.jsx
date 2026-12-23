@@ -62,7 +62,7 @@ function Poste({ poste, max, ouvert, pale, onClick }) {
   );
 }
 
-/** Page Énergie de la tablette : en direct, puis l'historique. */
+/** Page Énergie : en direct, puis l'historique. */
 export default function PageEnergie() {
   const devices = useOrionStore((s) => s.devices);
   const tv = useOrionStore((s) => s.tv);
