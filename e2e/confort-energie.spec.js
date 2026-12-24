@@ -104,10 +104,10 @@ test.describe('Confort et Énergie, nouvelle interface', () => {
     await page.getByRole('button', { name: 'Historique et moyennes' }).click();
     const tableau = page.getByRole('table');
     await expect(tableau.locator('tbody tr')).toHaveCount(23);
-    // La prise du PC mesurait la cave à vin jusqu'à mi-décembre.
+    // La prise du PC n'existe que depuis 4 jours.
     const ligne = (nom) => tableau.locator('tbody tr', { hasText: nom });
-    await expect(ligne('Mercredi 16').locator('td').first()).toHaveText('–');
-    await expect(ligne('Jeudi 17').locator('td').first()).toHaveText(/^\d,\d\d$/);
+    await expect(ligne('Vendredi 18').locator('td').first()).toHaveText('–');
+    await expect(ligne('Lundi 21').locator('td').first()).toHaveText(/^\d,\d\d$/);
     await page.getByRole('button', { name: 'Mois précédent' }).click();
     await expect(page.getByText('Novembre 2026')).toBeVisible();
     await expect(tableau.locator('tbody tr')).toHaveCount(30);
@@ -116,6 +116,18 @@ test.describe('Confort et Énergie, nouvelle interface', () => {
     await page.getByRole('button', { name: 'Revenir à Énergie' }).click();
     await expect(page.getByRole('heading', { name: 'Où part le courant' })).toBeVisible();
     expect(erreurs).toEqual([]);
+  });
+
+  test('bureau : les accessoires du PC se coupent, pas le PC', async ({ page }) => {
+    const { commandes } = await ouvrir(page, 'Maison');
+    await page.getByRole('button', { name: 'Bureau', exact: true }).first().click();
+    await expect(page.getByText('Allumée, 85 W')).toBeVisible();
+    await expect(page.getByText('Allumée, 25 W')).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Prise du PC' })).toHaveCount(0);
+    await page.getByRole('switch', { name: 'PC Accessoires' }).click();
+    await expect
+      .poll(() => commandes)
+      .toEqual([{ chemin: 'matter/devices/matter-prise-pc-accessoires', corps: { on: false } }]);
   });
 
   test('le panneau clim mène au programme', async ({ page }) => {

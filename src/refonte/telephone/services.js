@@ -8,7 +8,7 @@ const SERVICES = [
   { id: 'netatmo', nom: 'Netatmo', relire: 'syncNetatmo' },
   { id: 'zigbee', nom: 'Capteurs Zigbee', relire: 'syncZigbeeStatus' },
   { id: 'kasa', nom: 'Prises Kasa', cle: 'kasaId', relire: 'syncKasaStatus' },
-  { id: 'matter', nom: 'Prise Matter', cle: 'matterId', relire: 'syncMatterStatus' },
+  { id: 'matter', nom: 'Prises Matter', cle: 'matterId', relire: 'syncMatterStatus' },
   { id: 'midea', nom: 'Clim Midea', cle: 'mideaId', relire: 'syncMideaStatus' },
   { id: 'tuya', nom: 'Clim Tuya', cle: 'tuyaId', relire: 'syncTuyaStatus' },
   { id: 'alexa', nom: 'Alexa', cle: 'alexaId', relire: 'syncAlexaStatus' },

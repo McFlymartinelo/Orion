@@ -80,8 +80,15 @@ export const RENDU_GROUPES = {
   // couper l'alimentation du PC.
   pc: {
     libelle: 'Prise PC',
-    appareils: ['tplink-pc'],
+    appareils: ['matter-prise-pc'],
     hotspot: { x: 36.9, y: 53.1 },
+    sansCalque: true,
+    ouvreFiche: true,
+  },
+  pc_accessoires: {
+    libelle: 'PC Accessoires',
+    appareils: ['matter-prise-pc-accessoires'],
+    hotspot: { x: 33, y: 55 },
     sansCalque: true,
     ouvreFiche: true,
   },

@@ -120,7 +120,7 @@ test.describe('Maison, nouvelle interface', () => {
     await page.getByRole('button', { name: 'Départ' }).click();
     await page.getByRole('button', { name: 'Tout couper' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Personne à la maison');
-    expect(commandes.some((c) => c.chemin.includes('tplink-pc'))).toBe(false);
+    expect(commandes.some((c) => c.chemin.includes('matter-prise-pc'))).toBe(false);
     await page.getByRole('button', { name: 'Désactiver le mode absent' }).click();
     await expect(page.getByRole('button', { name: 'Cinéma' })).toBeVisible();
   });

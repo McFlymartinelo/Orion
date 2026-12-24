@@ -163,17 +163,31 @@ function AppareilsSejour() {
   );
 }
 
-/** État de la prise du PC : elle ne se coupe pas d'ici. */
-export function PrisePc() {
-  const prise = useOrionStore((s) => s.devices['tplink-pc']);
-  let etat = prise.on ? `Allumée, ${watts(prise.watts || 0)}` : 'Coupée';
-  if (prise.offline) etat = 'Injoignable';
-  else if (prise.pending) etat = 'Connexion…';
+/** État d'une prise en toutes lettres. */
+function etatPrise(prise) {
+  if (prise.offline) return 'Injoignable';
+  if (prise.pending) return 'Connexion…';
+  return prise.on ? `Allumée, ${watts(prise.watts || 0)}` : 'Coupée';
+}
+
+/** Prises du bureau : celle du PC ne se coupe pas d'ici, celle des accessoires si. */
+export function PrisesBureau() {
+  const pc = useOrionStore((s) => s.devices['matter-prise-pc']);
+  const accessoires = useOrionStore((s) => s.devices['matter-prise-pc-accessoires']);
+  const basculer = useOrionStore((s) => s.toggleDevice);
+  const joignable = !accessoires.offline && !accessoires.pending;
   return (
     <div className="r-appareils">
+      <Appareil
+        nom="PC Accessoires"
+        detail={etatPrise(accessoires)}
+        on={joignable && accessoires.on}
+        disabled={!joignable}
+        onClick={() => basculer(accessoires.id)}
+      />
       <div className="r-ligne-info">
         <strong>Prise du PC</strong>
-        <span>{etat}</span>
+        <span>{etatPrise(pc)}</span>
       </div>
     </div>
   );
@@ -225,7 +239,7 @@ export default function PanneauPiece({ piece }) {
       </div>
       {(piece.id === 'sejour' || piece.id === 'chambre2') && <ScenesHue piece={piece.id} />}
       {piece.id === 'sejour' && <AppareilsSejour />}
-      {piece.id === 'chambre2' && <PrisePc />}
+      {piece.id === 'chambre2' && <PrisesBureau />}
     </section>
   );
 }

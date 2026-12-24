@@ -221,14 +221,22 @@ export const initialDevices = {
   //   zigbeeId: true,
   // },
 
-  // ---- Prise PC (TP-Link Kasa HS110) — bureau (chambre 2), derrière le PC ----
-  // Ancienne prise « Cave à vin » (ex-« Ensemble TV ») réaffectée au PC.
-  // La cave n'est plus mesurée : sa moyenne (0,197 kWh/j) est une charge fixe
-  // déclarée dans src/data/energy.js (FIXED_LOADS).
-  'tplink-pc': {
-    id: 'tplink-pc', name: 'Prise PC', type: DEVICE_TYPES.TPLINK, room: 'chambre2',
-    x: 255, y: 560, on: true, watts: 0, voltage: null, energyKwh: null, hasEmeter: true, color: '#38bdf8',
-    kasaId: true,
+  // ---- Bureau : deux prises Sonoff WS01TPE-E (Matter), derrière le bureau ----
+  // À renseigner dans .env : MATTER_DEVICES=…,matter-prise-pc:<node_id>,
+  // matter-prise-pc-accessoires:<node_id>. La première remplace la Kasa du PC.
+  'matter-prise-pc': {
+    id: 'matter-prise-pc', name: 'Prise PC', type: DEVICE_TYPES.TPLINK, room: 'chambre2',
+    x: 255, y: 560, on: true, watts: 0, voltage: null, energyKwh: null,
+    hasEmeter: true, hasMeter: true, color: '#38bdf8',
+    matterId: true,
+    offline: true,
+  },
+  'matter-prise-pc-accessoires': {
+    id: 'matter-prise-pc-accessoires', name: 'PC Accessoires', type: DEVICE_TYPES.TPLINK, room: 'chambre2',
+    x: 305, y: 560, on: true, watts: 0, voltage: null, energyKwh: null,
+    hasEmeter: true, hasMeter: true, color: '#f472b6',
+    matterId: true,
+    offline: true,
   },
 
   // ---- Cuisine ----
@@ -406,8 +414,8 @@ export const scenes = [
     icon: 'footprints',
     description: 'Lumières, TV, prises et clim',
     // Tout éteint (lumières + TV + prises + clim + prise clim) — plus large que « Lumières off ».
-    // La prise PC est volontairement exclue : couper son alimentation éteindrait
-    // le PC brutalement.
+    // Les prises du bureau sont volontairement exclues : couper leur alimentation
+    // éteindrait le PC et ses accessoires brutalement.
     deviceStates: {
       ...ALL_LIGHTS_OFF,
       'tplink-verres': { on: false },

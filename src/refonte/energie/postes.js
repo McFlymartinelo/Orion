@@ -46,7 +46,9 @@ export function lirePostes(devices, tv, { moyennes, climJour }) {
   const verres = devices['tplink-verres'];
   const wVerres = lirePrise(verres);
   const wClim = lirePrise(devices['tplink-clim']);
-  const wPc = lirePrise(devices['tplink-pc']);
+  const wPc = lirePrise(devices['matter-prise-pc']);
+  const accessoires = devices['matter-prise-pc-accessoires'];
+  const wAccessoires = lirePrise(accessoires);
 
   const postes = [
     {
@@ -110,6 +112,20 @@ export function lirePostes(devices, tv, { moyennes, climJour }) {
       couleur: couleur('pc'),
       detail: `${enMoyenne('pc')} Pas d’interrupteur ici, pour ne pas le couper par erreur.`,
     },
+    {
+      id: 'accessoires',
+      nom: 'PC Accessoires',
+      w: wAccessoires,
+      groupe: 'bureau',
+      zero: 'Éteints',
+      couleur: couleur('accessoires'),
+      detail: enMoyenne('accessoires'),
+      inter: {
+        on: wAccessoires != null && Boolean(accessoires.on),
+        disabled: wAccessoires == null,
+        onClick: () => useOrionStore.getState().toggleDevice('matter-prise-pc-accessoires'),
+      },
+    },
     ...[
       ['serveur', 'Serveur Debian', w('serveur-debian'), 'tv'],
       ['frigo', 'Frigo, chargeurs et divers', e.baseW, 'frigo'],
@@ -129,7 +145,8 @@ export function lirePostes(devices, tv, { moyennes, climJour }) {
 
   const piece = (id) => e.byRoom.find((r) => r.id === id);
   const alexa = (id) => (piece(id)?.alexaW ? ALEXA_IDLE_W : 0);
-  const bureau = (wPc ?? 0) + (piece('chambre2')?.lightsW ?? 0) + alexa('chambre2');
+  const bureau =
+    (wPc ?? 0) + (wAccessoires ?? 0) + (piece('chambre2')?.lightsW ?? 0) + alexa('chambre2');
   const chambre = (piece('chambre1')?.lightsW ?? 0) + alexa('chambre1');
   // Position des points sur l'image, en pourcentage ; `cote` : place du nom sur
   // la tablette, choisie pour qu'aucun n'en recouvre un autre.

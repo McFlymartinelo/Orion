@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import usePolling from '../../hooks/usePolling';
 import { fetchKasaTotalHistory } from '../../services/kasaApi';
 import { cleJour } from '../format';
-import { PRISES, ranger } from './calculs';
+import { ranger } from './calculs';
 
 const RELECTURE_MS = 10 * 60_000;
 const FRAICHEUR_MS = 5 * 60_000;
@@ -46,9 +46,7 @@ export default function useHistorique(moisVu) {
     setStatut((avant) => (bons.length ? 'pret' : avant === 'pret' ? avant : 'panne'));
   };
 
-  // Le mois où une prise a changé d'usage se recompte jour par jour.
-  const bascules = PRISES.map((s) => s.depuis?.slice(0, 7)).filter((m) => m && m < ceMois);
-  usePolling(() => charger([ceMois, ...bascules]), RELECTURE_MS);
+  usePolling(() => charger([ceMois]), RELECTURE_MS);
   usePolling(() => charger([vu]), RELECTURE_MS, { enabled: vu !== ceMois });
 
   // Le mois en cours en dernier : ses valeurs, plus fraîches, l'emportent.

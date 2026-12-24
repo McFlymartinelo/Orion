@@ -21,18 +21,13 @@ const reponse = {
   plugs: [{ id: 'tplink-verres', error: 'délai dépassé' }],
   series: [
     {
-      id: 'tplink-pc',
-      // Jusqu'à mi-décembre, cette prise mesurait la cave à vin.
+      id: 'matter-prise-pc',
       days: [
-        { date: jour(10), kwh: 0.2 },
         { date: jour(18), kwh: 1 },
         { date: jour(22), kwh: 2 },
         { date: jour(23), kwh: 0.5 },
       ],
-      months: [
-        { month: '2026-11', kwh: 6 },
-        { month: '2026-12', kwh: 9 },
-      ],
+      months: [{ month: '2026-12', kwh: 3.5 }],
     },
     {
       id: 'tplink-clim',
@@ -49,8 +44,8 @@ const hist = ranger([reponse]);
 const base = { mois: '2026-12', resteW: 100, now };
 
 describe('historique des prises', () => {
-  it('écarte les relevés de la cave à vin de la prise du PC', () => {
-    expect(hist.jours.pc[jour(10)]).toBeUndefined();
+  it('range les relevés par source et signale les prises muettes', () => {
+    expect(hist.jours.pc[jour(18)]).toBe(1);
     expect(hist.mois.pc).toEqual({ '2026-12': 3.5 });
     expect(hist.muettes).toEqual(['Verres']);
   });
@@ -96,7 +91,7 @@ describe('courbe du jour', () => {
         [t(0.2), 50, { 'tplink-clim': 300 }],
         [t(0.6), 50, { 'tplink-clim': 60 }],
         [t(2), 50],
-        [t(5), 50, { 'tplink-pc': 10 }],
+        [t(5), 50, { 'matter-prise-pc': 10 }],
       ],
       100,
       now
@@ -119,17 +114,26 @@ describe('où part le courant', () => {
     const connus = {
       ...devices,
       'tplink-clim': { ...devices['tplink-clim'], pending: false, offline: false, on: true, watts: 70 },
-      'tplink-pc': { ...devices['tplink-pc'], pending: false, offline: true },
+      'matter-prise-pc': { ...devices['matter-prise-pc'], pending: false, offline: true },
       'tplink-verres': { ...devices['tplink-verres'], pending: false, offline: false, on: true, watts: 40 },
       'matter-prise-tv': { ...devices['matter-prise-tv'], pending: false, offline: false, on: true, watts: 65 },
+      'matter-prise-pc-accessoires': {
+        ...devices['matter-prise-pc-accessoires'],
+        pending: false,
+        offline: false,
+        on: true,
+        watts: 25,
+      },
     };
-    const { postes, totalW, mesureW } = lirePostes(connus, tv, { moyennes: {}, climJour: null });
+    const { postes, bulles, totalW, mesureW } = lirePostes(connus, tv, { moyennes: {}, climJour: null });
     const p = Object.fromEntries(postes.map((x) => [x.id, x]));
     expect(p.clim).toMatchObject({ w: 70 });
     expect(p.pc.w).toBeNull();
+    expect(p.accessoires).toMatchObject({ w: 25 });
+    expect(bulles.find((b) => b.id === 'bureau').w).toBeGreaterThanOrEqual(25);
     expect(p.tv).toMatchObject({ w: 65, estime: false });
     expect(p.serveur.estime).toBe(true);
-    expect(mesureW).toBeCloseTo(175);
+    expect(mesureW).toBeCloseTo(200);
     expect(postes.reduce((t, x) => t + (x.w ?? 0), 0)).toBeCloseTo(totalW);
   });
 });

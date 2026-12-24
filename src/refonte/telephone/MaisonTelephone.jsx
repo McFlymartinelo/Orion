@@ -7,7 +7,7 @@ import { tvPowerLabel } from '../../utils/tvFormat';
 import Appart3D from '../appart3d/Appart3D';
 import { Icone, Interrupteur } from '../elements';
 import PastilleClim from '../maison/PastilleClim';
-import { PrisePc } from '../maison/PanneauPiece';
+import { PrisesBureau } from '../maison/PanneauPiece';
 import ScenesHue from '../maison/ScenesHue';
 import { basculerClim, degres, etatClim, mesureDe } from '../maison/clim';
 import {
@@ -259,7 +259,7 @@ function Piece({ piece, onNiveau }) {
         ))}
         {piece.id === 'sejour' && <AppareilsSejour />}
       </ul>
-      {piece.id === 'chambre2' && <PrisePc />}
+      {piece.id === 'chambre2' && <PrisesBureau />}
       {joignable && (
         <p className="r-aide">Glissez l’image vers le haut pour plus de lumière.</p>
       )}

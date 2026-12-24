@@ -1,14 +1,11 @@
 import { cleJour, minuit } from '../format';
 
-/**
- * Ce que l'on suit, du haut vers le bas des barres. `prise` : mesuré.
- * La prise du PC a mesuré la cave à vin jusqu'à la mi-décembre 2026 : ses
- * relevés ne comptent qu'à partir de `depuis`.
- */
+/** Ce que l'on suit, du haut vers le bas des barres. `prise` : mesuré. */
 export const SOURCES = [
-  { id: 'pc', nom: 'PC', couleur: '#d55181', prise: 'tplink-pc', depuis: '2026-12-17' },
+  { id: 'pc', nom: 'PC', couleur: '#d55181', prise: 'matter-prise-pc' },
   { id: 'tv', nom: 'Meuble TV', couleur: '#3987e5', prise: 'matter-prise-tv' },
   { id: 'clim', nom: 'Clim', couleur: '#c98500', prise: 'tplink-clim' },
+  { id: 'accessoires', nom: 'PC Accessoires', couleur: '#9b5de5', prise: 'matter-prise-pc-accessoires' },
   { id: 'verres', nom: 'Verres', couleur: '#199e70', prise: 'tplink-verres' },
   { id: 'reste', nom: 'Reste', couleur: '#8f8a9f' },
 ];
@@ -39,24 +36,18 @@ export function ranger(reponses) {
       const s = PRISES.find((x) => x.prise === p.id);
       if (s && p.error) muettes.add(s.nom);
     });
-    PRISES.forEach(({ id, prise, depuis = '' }) => {
+    PRISES.forEach(({ id, prise }) => {
       const serie = r?.series?.find((x) => x.id === prise);
       if (!serie) return;
       jours[id] ??= {};
       mois[id] ??= {};
       (serie.days ?? []).forEach((d) => {
-        if (d.date >= depuis) jours[id][d.date] = d.kwh;
+        jours[id][d.date] = d.kwh;
       });
       (serie.months ?? []).forEach((m) => {
-        if (m.month > depuis.slice(0, 7)) mois[id][m.month] = m.kwh;
+        mois[id][m.month] = m.kwh;
       });
     });
-  });
-  // Le mois où la prise a changé d'usage ne compte que ses jours valables.
-  PRISES.filter((s) => s.depuis && jours[s.id]).forEach(({ id, depuis }) => {
-    const m = depuis.slice(0, 7);
-    const valables = Object.entries(jours[id]).filter(([d]) => d.startsWith(m));
-    if (valables.length) mois[id][m] = valables.reduce((t, [, k]) => t + k, 0);
   });
   return { jours, mois, muettes: [...muettes] };
 }

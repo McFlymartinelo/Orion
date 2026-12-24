@@ -86,7 +86,7 @@ describe('applySceneOnServer', () => {
     expect(result.failed).toEqual([]);
     expect(mocks.setPlugPower).toHaveBeenCalledWith('tplink-verres', false);
     expect(mocks.setPlugPower).toHaveBeenCalledWith('tplink-clim', false);
-    expect(mocks.setPlugPower).not.toHaveBeenCalledWith('tplink-pc', expect.anything());
+    expect(mocks.setMatterState).not.toHaveBeenCalled();
     expect(mocks.sendMideaControl).toHaveBeenCalledWith({ on: false });
     expect(mocks.setTvPower).toHaveBeenCalledWith(false);
   });

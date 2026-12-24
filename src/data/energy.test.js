@@ -79,7 +79,7 @@ describe('estimateConsumption', () => {
 
 describe('parc des prises', () => {
   it('a remplacé la prise cave à vin par la prise PC', () => {
-    expect(initialDevices['tplink-pc']).toMatchObject({
+    expect(initialDevices['matter-prise-pc']).toMatchObject({
       name: 'Prise PC',
       room: 'chambre2',
       type: 'tplink',
@@ -90,8 +90,8 @@ describe('parc des prises', () => {
   it('compte la prise PC mesurée dans la puissance et le détail de Bureau', () => {
     const devices = {
       ...initialDevices,
-      'tplink-pc': {
-        ...initialDevices['tplink-pc'],
+      'matter-prise-pc': {
+        ...initialDevices['matter-prise-pc'],
         on: true,
         watts: 219,
         pending: false,
@@ -104,13 +104,13 @@ describe('parc des prises', () => {
     expect(chambre2).toBeTruthy();
     expect(chambre2.measuredW).toBeCloseTo(219, 1);
     expect(chambre2.plugs).toContainEqual(
-      expect.objectContaining({ id: 'tplink-pc', name: 'Prise PC', watts: 219 })
+      expect.objectContaining({ id: 'matter-prise-pc', name: 'Prise PC', watts: 219 })
     );
   });
 
   it('détaille la puissance par prise mesurée joignable', () => {
     const devices = {
-      pc: { id: 'tplink-pc', type: 'tplink', hasEmeter: true, on: true, watts: 219.04 },
+      pc: { id: 'matter-prise-pc', type: 'tplink', hasEmeter: true, on: true, watts: 219.04 },
       verres: { id: 'tplink-verres', type: 'tplink', hasEmeter: true, on: false, watts: 0 },
       clim: {
         id: 'tplink-clim',
@@ -122,14 +122,14 @@ describe('parc des prises', () => {
       },
     };
 
-    expect(measuredPlugWatts(devices)).toEqual({ 'tplink-pc': 219, 'tplink-verres': 0 });
+    expect(measuredPlugWatts(devices)).toEqual({ 'matter-prise-pc': 219, 'tplink-verres': 0 });
   });
 
   it('garde la prise PC dans Bureau même hors ligne ou en synchro', () => {
     const devices = {
       ...initialDevices,
-      'tplink-pc': {
-        ...initialDevices['tplink-pc'],
+      'matter-prise-pc': {
+        ...initialDevices['matter-prise-pc'],
         watts: 0,
         pending: true,
         offline: false,
@@ -141,7 +141,7 @@ describe('parc des prises', () => {
     expect(chambre2.measuredW).toBe(0);
     expect(chambre2.plugs).toContainEqual(
       expect.objectContaining({
-        id: 'tplink-pc',
+        id: 'matter-prise-pc',
         name: 'Prise PC',
         watts: 0,
         pending: true,

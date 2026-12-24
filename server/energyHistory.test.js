@@ -25,8 +25,8 @@ describe('energyHistory · historique par prise', () => {
       path.join(dir, '.energy-samples.json'),
       JSON.stringify([
         [now - 90_000, 120.4],
-        [now - 60_000, 219.7, { 'tplink-pc': 210.2, 'tplink-clim': 9.5 }],
-        [now - 30_000, 50, { 'tplink-pc': 'invalide', '': 3 }],
+        [now - 60_000, 219.7, { 'matter-prise-pc': 210.2, 'tplink-clim': 9.5 }],
+        [now - 30_000, 50, { 'matter-prise-pc': 'invalide', '': 3 }],
       ])
     );
 
@@ -37,7 +37,7 @@ describe('energyHistory · historique par prise', () => {
     expect(samples[1]).toEqual([
       now - 60_000,
       219.7,
-      { 'tplink-pc': 210.2, 'tplink-clim': 9.5 },
+      { 'matter-prise-pc': 210.2, 'tplink-clim': 9.5 },
     ]);
     // Carte par prise invalide : le relevé reste lisible en total seul.
     expect(samples[2]).toEqual([now - 30_000, 50]);
@@ -49,15 +49,15 @@ describe('energyHistory · historique par prise', () => {
     const { addSample, flush, getSamples } = await loadFresh(dir);
     const t = Date.now();
 
-    addSample(t, 228.34, { 'tplink-pc': 219.04, 'tplink-verres': 0, 'tplink-clim': 9.3 });
+    addSample(t, 228.34, { 'matter-prise-pc': 219.04, 'tplink-verres': 0, 'tplink-clim': 9.3 });
     flush();
 
     expect(getSamples(t - 1000)).toEqual([
-      [t, 228.3, { 'tplink-pc': 219, 'tplink-verres': 0, 'tplink-clim': 9.3 }],
+      [t, 228.3, { 'matter-prise-pc': 219, 'tplink-verres': 0, 'tplink-clim': 9.3 }],
     ]);
     const persisted = JSON.parse(readFileSync(path.join(dir, '.energy-samples.json'), 'utf-8'));
     expect(persisted).toEqual([
-      [t, 228.3, { 'tplink-pc': 219, 'tplink-verres': 0, 'tplink-clim': 9.3 }],
+      [t, 228.3, { 'matter-prise-pc': 219, 'tplink-verres': 0, 'tplink-clim': 9.3 }],
     ]);
   });
 });

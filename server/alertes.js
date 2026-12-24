@@ -87,7 +87,7 @@ async function relever(now) {
       ? lireUn(getLights, 'hue', 'Pont Philips Hue')
       : [],
     isYeelightConfigured() ? lireListe(getAllStripStatuses, 'yeelight', 'Rubans Yeelight') : [],
-    isMatterConfigured() ? lireListe(getAllMatterStatuses, 'matter', 'Prise Matter') : [],
+    isMatterConfigured() ? lireListe(getAllMatterStatuses, 'matter', 'Prises Matter') : [],
     // Prise coupée (départ) : la clim se tait, ce n'est pas une panne.
     isMideaConfigured() && !priseClimCoupee ? lireUn(getMideaStatus, 'midea', 'Clim Midea') : [],
   ]);

@@ -4,7 +4,7 @@ import EnergyPlugsBody from './EnergyPlugsBody';
 import EnergyRoomsBody from './EnergyRoomsBody';
 import { initialDevices } from '../../data/mockData';
 
-const PC = initialDevices['tplink-pc'];
+const PC = initialDevices['matter-prise-pc'];
 
 describe('EnergyPlugsBody', () => {
   it('affiche la prise PC même en attente de synchronisation', () => {

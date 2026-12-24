@@ -323,7 +323,8 @@ const SNAP_3D_CM = {
   'yeelight-tv':       { x: 213, z: -4, y: 1.72 },
   'yeelight-sejour':    { x: 207, z: 300, y: 1.15 },
   // ── Coins séjour / bureau ────────────────────────────────────────────────
-  'tplink-pc':     { x: 158, z: 795, y: 0.40 }, // Prise PC : derrière le bureau
+  'matter-prise-pc': { x: 140, z: 795, y: 0.40 }, // Prise PC : derrière le bureau
+  'matter-prise-pc-accessoires': { x: 176, z: 795, y: 0.40 }, // Accessoires : à côté
   'matter-prise-tv': { x: 285, z: 22, y: 0.40 }, // Multiprise 2 : sur le meuble TV
   'tplink-verres': { x: 320, z: 22, y: 0.40 }, // Verres : à gauche de la cave à vin
   'cave-a-vin':    { x: 372, z: 22, y: 0.55 }, // Cave : à droite de la prise Verres

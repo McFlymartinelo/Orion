@@ -493,7 +493,7 @@ Vous obtenez une liste `[{ host, alias, model }]`. Notez l'`host` de
 Dans `.env` :
 
 ```bash
-KASA_DEVICES=tplink-verres:192.168.1.50,tplink-pc:192.168.1.51
+KASA_DEVICES=tplink-verres:192.168.1.50,tplink-clim:192.168.1.51
 ```
 
 Plusieurs prises : `id1:ip1,id2:ip2`. L'`id` doit correspondre à la clé du

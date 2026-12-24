@@ -8,13 +8,13 @@ const from = now - 60 * 60 * 1000;
 const allPlugs = [
   initialDevices['tplink-clim'],
   initialDevices['tplink-verres'],
-  initialDevices['tplink-pc'],
+  initialDevices['matter-prise-pc'],
 ];
 
 function makeEnergy(overrides = {}) {
   const samples = [
-    [now - 30 * 60 * 1000, 228, { 'tplink-pc': 219, 'tplink-clim': 9 }],
-    [now - 29 * 60 * 1000, 200, { 'tplink-pc': 190, 'tplink-clim': 10 }],
+    [now - 30 * 60 * 1000, 228, { 'matter-prise-pc': 219, 'tplink-clim': 9 }],
+    [now - 29 * 60 * 1000, 200, { 'matter-prise-pc': 190, 'tplink-clim': 10 }],
   ];
   const points = samples.map(([t, watts]) => [t, watts]);
   return {

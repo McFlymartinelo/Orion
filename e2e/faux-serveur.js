@@ -2,22 +2,22 @@ const cle = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const HEURE = 3_600_000;
 
-/** Compteurs de deux mois : la prise du meuble TV n'existe que depuis 4 jours. */
+/** Compteurs de deux mois : les prises Matter n'existent que depuis 4 jours. */
 function compteurs(maintenant, annee, mois) {
   const fin = Math.min(maintenant, new Date(annee, mois, 1) - 1);
   const debut = new Date(annee, mois - 2, 1);
-  const moyen = { 'tplink-verres': 0.11, 'tplink-clim': 1.6, 'tplink-pc': 0.6, 'matter-prise-tv': 1.7 };
+  const moyen = { 'tplink-verres': 0.11, 'tplink-clim': 1.6, 'matter-prise-tv': 1.7, 'matter-prise-pc': 0.6, 'matter-prise-pc-accessoires': 0.3 };
   const series = Object.entries(moyen).map(([id, kwh]) => {
     const days = [];
     for (let d = new Date(debut); d <= fin; d.setDate(d.getDate() + 1)) {
-      if (id === 'matter-prise-tv' && maintenant - d > 4 * 24 * HEURE) continue;
+      if (id.startsWith('matter-') && maintenant - d > 4 * 24 * HEURE) continue;
       const part = cle(d) === cle(new Date(maintenant)) ? 0.7 : 1;
       days.push({ date: cle(d), kwh: kwh * part * (1 + 0.3 * Math.sin(d.getDate() * 1.7)) });
     }
     const ceMois = cle(new Date(maintenant)).slice(0, 7);
     const months =
-      id === 'matter-prise-tv'
-        ? [{ month: ceMois, kwh: 6 }]
+      id.startsWith('matter-')
+        ? [{ month: ceMois, kwh: kwh * 3.7 }]
         : Array.from({ length: 4 }, (_, i) => {
             const d = new Date(maintenant);
             return {
@@ -39,8 +39,8 @@ function releves(maintenant) {
     if (h >= 3 && h < 4) continue;
     const clim = h > 6 && h < 10 ? 380 : h > 16 ? 240 : 0;
     const pc = h > 12 && h < 14 ? 90 : 4;
-    const plugs = { 'tplink-clim': clim, 'tplink-pc': pc, 'tplink-verres': 0, 'matter-prise-tv': 62 };
-    samples.push([t, clim + pc + 62, plugs]);
+    const plugs = { 'tplink-clim': clim, 'matter-prise-pc': pc, 'matter-prise-pc-accessoires': 25, 'tplink-verres': 0, 'matter-prise-tv': 62 };
+    samples.push([t, clim + pc + 87, plugs]);
   }
   return samples;
 }
@@ -93,7 +93,6 @@ export async function brancherFauxServeur(page) {
     kasa: [
       { id: 'tplink-verres', on: true, watts: 42 },
       { id: 'tplink-clim', on: true, watts: 69 },
-      { id: 'tplink-pc', on: true, watts: 85 },
     ],
   };
   // Coupée à l'interrupteur mural : le pont garde « allumée » comme dernier état.
@@ -165,6 +164,8 @@ export async function brancherFauxServeur(page) {
         ],
         'matter/devices': [
           { id: 'matter-prise-tv', on: true, watts: 62, energyKwh: 12, hasEmeter: true, hasMeter: true },
+          { id: 'matter-prise-pc', on: true, watts: 85, energyKwh: 2, hasMeter: true },
+          { id: 'matter-prise-pc-accessoires', on: true, watts: 25, energyKwh: 1, hasMeter: true },
         ],
         'climate/schedule': etat.programme,
         schedules: { initialized: true, schedules: etat.programmations },

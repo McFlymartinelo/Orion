@@ -25,20 +25,20 @@ describe('recordEnergyFromStatuses', () => {
 
   it('enregistre le total et la puissance de chaque prise joignable', () => {
     const watts = recordEnergyFromStatuses([
-      { id: 'tplink-pc', on: true, watts: 219.04, hasEmeter: true },
+      { id: 'matter-prise-pc', on: true, watts: 219.04, hasEmeter: true },
       { id: 'tplink-verres', on: false, watts: 0, hasEmeter: true },
       { id: 'tplink-clim', error: 'hors ligne', hasEmeter: true },
     ]);
 
     expect(watts).toBeCloseTo(219.04, 2);
     expect(mocks.addSample).toHaveBeenCalledWith(expect.any(Number), 219.04, {
-      'tplink-pc': 219,
+      'matter-prise-pc': 219,
       'tplink-verres': 0,
     });
   });
 
   it('ignore un relevé sans aucune prise joignable', () => {
-    expect(recordEnergyFromStatuses([{ id: 'tplink-pc', error: 'timeout' }])).toBeNull();
+    expect(recordEnergyFromStatuses([{ id: 'matter-prise-pc', error: 'timeout' }])).toBeNull();
     expect(mocks.addSample).not.toHaveBeenCalled();
   });
 });

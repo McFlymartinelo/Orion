@@ -77,7 +77,7 @@ describe('toggleDevice', () => {
 
     const state = useOrionStore.getState();
     expect(state.devices['tplink-verres'].on).toBe(false);
-    expect(state.devices['tplink-pc'].on).toBe(true);
+    expect(state.devices['matter-prise-pc'].on).toBe(true);
     expect(state.devices['alexa-salon'].on).toBe(true);
   });
 });
