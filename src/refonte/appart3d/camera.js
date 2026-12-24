@@ -69,8 +69,11 @@ function ancrer(x, y, hauteur) {
   return [0, 1, 2].map((j) => v.c[j] + m * v.r[j] + n * v.u[j] + w * v.d[j]);
 }
 
-/** Position de la clim dans le logement. */
-const CLIM = [0.19, -1.18, 0.65];
+/** Appareils étiquetés : position dans le logement (m) et décalage vers le haut (%). */
+const APPAREILS = {
+  clim: { point: [0.19, -1.18, 0.65], monte: 6 },
+  cave: { point: [5.41, -0.1, 1.27], monte: 4 },
+};
 
 /**
  * Position d'une étiquette (en %) pour la vue affichée. De face, on garde la
@@ -80,9 +83,10 @@ const CLIM = [0.19, -1.18, 0.65];
  * @returns {number[]}
  */
 export function situer({ id, x, y, centre }, vue) {
-  if (id === 'clim') {
-    const [cx, cy] = projeter(CLIM, vue.s, vue.es);
-    return [cx, cy - 6];
+  const appareil = APPAREILS[id];
+  if (appareil) {
+    const [cx, cy] = projeter(appareil.point, vue.s, vue.es);
+    return [cx, cy - appareil.monte];
   }
   if (!vue.pret || deFace(vue)) return [x, y];
   const a = ancrer(x, y, 0.5);

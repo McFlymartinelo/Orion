@@ -125,6 +125,13 @@
   font-size: 15px;
   white-space: nowrap;
 }
+.r-pastille.r-lecture > button {
+  padding: 0 16px 0 12px;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .r-voyant {
   flex: none;
   width: 44px;
@@ -562,6 +569,23 @@
   color: var(--r-doux);
 }
 
+.r-cave-3d {
+  height: 190px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 190, 110, 0.22), transparent 68%);
+  display: grid;
+  place-items: center;
+  color: var(--r-doux);
+}
+.r-panneau .r-infos > li {
+  min-height: 44px;
+}
+.r-note {
+  font-size: 15px;
+  color: var(--r-doux);
+}
+
 .r-consigne {
   display: flex;
   align-items: center;
@@ -803,6 +827,9 @@
 }
 
 @media (min-height: 721px) {
+  .r-cave-3d {
+    height: 300px;
+  }
   .r-pied {
     height: 84px;
   }

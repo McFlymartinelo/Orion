@@ -10,15 +10,17 @@ import { TRACES } from '../traces';
 import useMoment from '../useMoment';
 import useRefonteStore from '../useRefonteStore';
 import Ambiances from './Ambiances';
+import PanneauCave from './PanneauCave';
 import PanneauClim from './PanneauClim';
 import PanneauPiece from './PanneauPiece';
 import PanneauTele from './PanneauTele';
+import PastilleCave from './PastilleCave';
 import PastilleClim from './PastilleClim';
 import { ajusterConsigne, degres, etatClim, mesureDe } from './clim';
 import useSousTitre from './useSousTitre';
 import { PIECES, basculerPiece, etatLampe, lampesDe, lumieres, pieceAllumee, sansLampesMuettes, titreMaison } from './lampes';
 
-const ETIQUETTES = [...PIECES, { id: 'clim', nom: 'Clim 20,5°' }];
+const ETIQUETTES = [...PIECES, { id: 'clim', nom: 'Clim 20,5°' }, { id: 'cave', nom: 'Cave' }];
 const auDixieme = (v) => degres(Math.round(v * 10) / 10);
 
 function PastillePiece({ piece, pilote }) {
@@ -115,7 +117,8 @@ export default function PageMaison() {
     return () => pilote.demonter();
   }, [pilote]);
 
-  useEffect(() => pilote.ouvrir(idPiece), [pilote, idPiece]);
+  const vise = panneau === 'cave' ? 'cave' : idPiece;
+  useEffect(() => pilote.ouvrir(vise), [pilote, vise]);
 
   // La 3D ne se redessine que si une lumière change vraiment.
   const cleLampes = JSON.stringify(lumieres(devices));
@@ -161,6 +164,7 @@ export default function PageMaison() {
             <PastillePiece key={p.id} piece={p} pilote={pilote} />
           ))}
           <PastilleClim pilote={pilote} />
+          <PastilleCave pilote={pilote} />
         </div>
 
         {!piece && (
@@ -197,6 +201,7 @@ export default function PageMaison() {
         )}
         {piece && !panneau && <PanneauPiece key={piece.id} piece={piece} />}
         {panneau === 'clim' && <PanneauClim temperature={temperature} />}
+        {panneau === 'cave' && <PanneauCave />}
         {panneau === 'tele' && <PanneauTele />}
       </main>
       <footer className="r-pied" aria-label="Ambiances" data-sur-image={Boolean(piece)}>

@@ -4,13 +4,11 @@ import useOrionStore from '../../store/useOrionStore';
 import useScheduleStore from '../../store/useScheduleStore';
 import useClimateProgramStore from '../../store/useClimateProgramStore';
 import useAirData from '../../hooks/useAirData';
-import { deviceProfile } from '../../data/deviceProfiles';
-import { fetchVinoraSummary } from '../../services/vinoraApi';
 import { triggeredAirAlerts } from '../../utils/airAdvice';
-import { vinoraErrorLabel } from '../../utils/vinoraError';
 import ReglagesAlertes from '../ReglagesAlertes';
 import { Icone } from '../elements';
-import { euros, kwhTexte, minuit, nombre, watts } from '../format';
+import { minuit } from '../format';
+import InfosCave from '../maison/InfosCave';
 import { degres } from '../maison/clim';
 import { ReglagesTelephone } from '../PageReglages';
 import { TRACES } from '../traces';
@@ -47,38 +45,13 @@ function Info({ nom, children }) {
 
 function Cave() {
   const cave = useOrionStore((s) => s.devices['cave-a-vin']);
-  const { fixedKwhPerDay } = deviceProfile(cave);
-  const [vinora, setVinora] = useState(null);
-  const [erreur, setErreur] = useState(null);
-
-  useEffect(() => {
-    let parti = false;
-    fetchVinoraSummary()
-      .then((v) => !parti && setVinora(v))
-      .catch((err) => !parti && setErreur(vinoraErrorLabel(err.message)));
-    return () => {
-      parti = true;
-    };
-  }, []);
 
   return (
     <>
       <p className="r-grand-chiffre">
         <strong>{degres(cave.tempC)}</strong> réglés sur la cave
       </p>
-      <ul className="r-liste r-infos">
-        <Info nom="Bouteilles">
-          {vinora
-            ? `${nombre(vinora.bottlesCount)}${vinora.stale ? ', dernière valeur connue' : ''}`
-            : (erreur ?? 'Lecture…')}
-        </Info>
-        {vinora?.referenceCount != null && (
-          <Info nom="Vins différents">{nombre(vinora.referenceCount)}</Info>
-        )}
-        <Info nom="Consommation">≈ {watts(cave.watts)} en continu</Info>
-        <Info nom="Par jour">≈ {kwhTexte(fixedKwhPerDay)}</Info>
-        <Info nom="Par an">≈ {euros(fixedKwhPerDay * 365)}</Info>
-      </ul>
+      <InfosCave cave={cave} />
       <p>
         Orion ne mesure ni ne pilote la cave. Pour changer la température, utilisez ses propres
         boutons.

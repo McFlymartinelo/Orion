@@ -100,6 +100,37 @@ test.describe('Maison, nouvelle interface', () => {
     await expect(page.getByRole('button', { name: 'Tourner vers la gauche' })).toBeVisible();
   });
 
+  test('cave : pastille, vue 3D et infos', async ({ page }, testInfo) => {
+    const { commandes, erreurs } = await ouvrir(page);
+    await page.screenshot({ path: testInfo.outputPath('accueil.png') });
+    await page.getByRole('button', { name: 'Voir la cave à vin' }).click();
+    const panneau = page.getByRole('region', { name: 'Cave à vin' });
+    await expect(panneau).toContainText('Réglée sur 12,5°');
+    await expect(panneau).toContainText('8,2 W en continu');
+    await expect(panneau.locator('canvas')).toBeVisible();
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: testInfo.outputPath('cave.png') });
+    // La pastille reste entière à côté du panneau, ici comme au séjour.
+    const libre = async (region) => {
+      const pastille = await page.locator('.r-pastille.r-lecture').boundingBox();
+      const cadre = await page.getByRole('region', { name: region, exact: true }).boundingBox();
+      return cadre.x - (pastille.x + pastille.width);
+    };
+    await expect.poll(() => libre('Cave à vin')).toBeGreaterThan(0);
+    await panneau.getByRole('button', { name: 'Fermer' }).click();
+    await expect(page.getByRole('button', { name: 'Tourner vers la gauche' })).toBeVisible();
+    // Passer de la clim à la cave puis fermer ramène à la vue générale, d'où l'on est parti.
+    await page.getByRole('button', { name: 'Régler la clim' }).click();
+    await page.getByRole('button', { name: 'Voir la cave à vin' }).click();
+    await panneau.getByRole('button', { name: 'Fermer' }).click();
+    await expect(page.getByRole('button', { name: 'Tourner vers la gauche' })).toBeVisible();
+    await page.getByRole('button', { name: 'Séjour', exact: true }).first().click();
+    await expect.poll(() => libre('Séjour')).toBeGreaterThan(0);
+    await page.screenshot({ path: testInfo.outputPath('sejour.png') });
+    expect(commandes).toEqual([]);
+    expect(erreurs).toEqual([]);
+  });
+
   test('télécommande et départ', async ({ page }) => {
     const { commandes } = await ouvrir(page);
     await page.getByRole('button', { name: 'Séjour', exact: true }).first().click();

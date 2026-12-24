@@ -4,7 +4,7 @@ import { create } from 'zustand';
  * État d'affichage de la nouvelle interface (non conservé).
  * `detail` : vue ouverte dans une page, 'programme' (Confort) ou 'historique' (Énergie).
  * `feuille` : feuille du bas du téléphone, `{ type, cle? }`.
- * `panneau` : `null` = fiche de la pièce ouverte, sinon 'clim' ou 'tele'.
+ * `panneau` : `null` = fiche de la pièce ouverte, sinon 'clim', 'cave' ou 'tele'.
  */
 const useRefonteStore = create((set) => ({
   /** `null` : suit l'heure ; 'jour' ou 'soir' : choisi à la main. */
@@ -16,9 +16,14 @@ const useRefonteStore = create((set) => ({
   feuille: null,
   setMoment: (moment) => set({ moment }),
   ouvrirPiece: (piece) => set({ piece, panneau: null }),
-  /** Clim et télécommande sont au séjour : fermer y ramène, sauf depuis la vue générale. */
+  /** Clim, cave et télécommande sont au séjour : fermer y ramène, sauf depuis la vue générale. */
   ouvrirPanneau: (panneau) =>
-    set((s) => ({ panneau, piece: 'sejour', retour: s.piece === 'sejour' ? 'sejour' : null })),
+    set((s) => ({
+      panneau,
+      piece: 'sejour',
+      // D'un panneau à l'autre, on garde le point de départ.
+      retour: s.panneau ? s.retour : s.piece === 'sejour' ? 'sejour' : null,
+    })),
   fermerPanneau: () => set((s) => ({ panneau: null, piece: s.retour ?? null })),
   fermer: () => set({ piece: null, panneau: null, detail: null, feuille: null }),
   setDepart: (depart) => set({ depart }),

@@ -5,6 +5,8 @@ import { PLONGEE, cadrer, deFace, nouvelleVue, situer, tour36 } from './camera';
 const ZOOM = 1.45;
 const CENTRE_X = 36;
 const CENTRE_Y = 50;
+/** Largeur prise à droite par un panneau ouvert, avec une marge, en pixels. */
+const PANNEAU = 436;
 /** Pixels de glissement pour dix degrés de rotation. */
 const PIXELS_PAR_PAS = 34;
 const PLONGEE_MIN = 20;
@@ -416,9 +418,14 @@ export default class Pilote {
     liste.forEach((p) => {
       const el = this.elements[p.id];
       if (!el) return;
-      const x = mire ? CENTRE_X + ZOOM * (p.x - mire.x) : p.x;
+      let x = mire ? CENTRE_X + ZOOM * (p.x - mire.x) : p.x;
       const y = mire ? CENTRE_Y + ZOOM * (p.y - mire.y) : p.y;
       const visible = !mire || (x < 63 && x > 3 && y > 5 && y < 96);
+      // Au bord du séjour, la pastille de la cave passerait sous le panneau.
+      const largeur = this.noeuds.scene?.offsetWidth;
+      if (mire && p.id === 'cave' && largeur) {
+        x = Math.min(x, 100 - ((PANNEAU + el.offsetWidth / 2) / largeur) * 100);
+      }
       el.style.left = `${x}%`;
       el.style.top = `${y}%`;
       el.style.opacity = visible ? 1 : 0;
@@ -433,7 +440,7 @@ export default class Pilote {
     return this.reste;
   }
 
-  /** Approche une pièce (`null` : tout l'appartement). */
+  /** Approche une pièce ou un appareil étiqueté (`null` : tout l'appartement). */
   ouvrir(piece) {
     this.piece = piece;
     this.placer(0);
