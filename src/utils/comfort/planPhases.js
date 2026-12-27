@@ -3,7 +3,7 @@ import { baselineEnergy, maintenanceEnergy, optimizeStart } from './simulation';
 import {
   forecastAt,
   maintenanceElectricW,
-  passiveTemp,
+  passiveTempForecast,
 } from './thermal';
 import { buildTimeline } from './timeline';
 
@@ -51,19 +51,21 @@ export function computePlanPhases({
     now < eveningReadyTs && now >= eveningLeaveTs ? indoor : morningTarget;
 
   const morningIndoorAtStart = (startTs) =>
-    passiveTemp({
+    passiveTempForecast({
       fromTs: morningDecayStartTs,
       toTs: startTs,
       fromTemp: morningDecayStartTemp,
-      outdoor: forecastAt(hourly, startTs, outdoor),
+      hourly,
+      fallbackOutdoor: outdoor,
       thermal,
     });
   const eveningIndoorAtStart = (startTs) =>
-    passiveTemp({
+    passiveTempForecast({
       fromTs: eveningDecayStartTs,
       toTs: startTs,
       fromTemp: eveningDecayStartTemp,
-      outdoor: forecastAt(hourly, startTs, outdoor),
+      hourly,
+      fallbackOutdoor: outdoor,
       thermal,
     });
 

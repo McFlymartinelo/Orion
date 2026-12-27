@@ -112,7 +112,7 @@ async function requestForecast(position) {
     daily:
       'temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset',
     timezone: 'auto',
-    forecast_days: '2',
+    forecast_days: '4',
   });
 
   const controller = new AbortController();
@@ -157,6 +157,12 @@ function normalize(json, position) {
     if (hourly.length === 12) break;
   }
 
+  // Températures seules, de ce matin à dans 3 jours : le programme de chauffage
+  // compare les départs du lendemain, ou de lundi depuis vendredi soir.
+  const hourlyTemps = hourlyTimes
+    .map((at, i) => ({ at, temp: round(json.hourly?.temperature_2m?.[i]) }))
+    .filter((point) => point.temp != null);
+
   const dailyCode = Number(json.daily?.weather_code?.[0]);
   const dailyCondition = conditionFor(dailyCode);
 
@@ -176,6 +182,7 @@ function normalize(json, position) {
       isDay: current.is_day !== 0,
     },
     hourly,
+    hourlyTemps,
     daily: {
       min: round(json.daily?.temperature_2m_min?.[0]),
       max: round(json.daily?.temperature_2m_max?.[0]),

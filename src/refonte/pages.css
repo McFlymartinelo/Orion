@@ -31,7 +31,7 @@
 }
 .r-tuiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 0 -16px;
 }
@@ -54,8 +54,9 @@
 }
 .r-tuiles strong {
   font-family: var(--r-titre);
-  font-size: 30px;
-  line-height: 1.15;
+  font-size: 28px;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 .r-tuiles small {
   font-size: 14px;
@@ -211,6 +212,104 @@
 }
 .r-reperes span:first-child {
   transform: none;
+}
+
+/* Rendement : Wh économisés selon l'heure de départ. */
+.r-rendement {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.r-rendement-tete {
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.r-rendement-tete > div {
+  flex: 1;
+  line-height: 1.3;
+}
+.r-rendement p {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--r-doux);
+  text-wrap: pretty;
+}
+.r-rendement .r-courbes-tete > span {
+  font-size: 14px;
+  color: var(--r-doux);
+}
+.r-rendement .r-courbes-tete .r-segments {
+  flex-basis: 260px;
+}
+.r-departs {
+  position: relative;
+  flex: 1;
+  min-height: 110px;
+  margin: 0 0 26px 48px;
+}
+.r-departs .r-grille[data-zero='true'] {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.r-departs > div:last-child {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.r-departs button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--r-doux);
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.r-departs button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--r-texte);
+}
+.r-departs i {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  border-radius: 4px 4px 0 0;
+  background: rgba(255, 220, 168, 0.42);
+}
+.r-departs i[data-perte='true'] {
+  border-radius: 0 0 4px 4px;
+  background: #8f88a6;
+}
+.r-departs [aria-pressed='true'] i {
+  background: var(--r-accent);
+}
+.r-departs [aria-pressed='true'] i[data-perte='true'] {
+  background: var(--r-texte);
+}
+.r-departs button > :is(span, b) {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  font-weight: 600;
+  color: var(--r-texte);
+  text-shadow:
+    0 0 4px #190b1c,
+    0 0 4px #190b1c;
+}
+.r-departs button > small {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  padding-top: 8px;
+  transform: translateX(-50%);
+  font-size: 14px;
 }
 
 .r-confort aside {

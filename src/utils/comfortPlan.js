@@ -19,6 +19,7 @@ export {
   maintenanceThermalW,
   maintenanceElectricW,
   passiveTemp,
+  passiveTempForecast,
   forecastAt,
 } from './comfort/thermal';
 export {

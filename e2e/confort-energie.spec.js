@@ -139,3 +139,56 @@ test.describe('Confort et Énergie, nouvelle interface', () => {
     await expect(page.locator('.r-courbes')).toBeVisible();
   });
 });
+
+// Tablette et téléphone, chacun à sa taille.
+for (const taille of [{ width: 1097, height: 640 }, { width: 390, height: 844 }]) {
+  test.describe(`Rendement de la clim, ${taille.width} px`, () => {
+    test.use({ viewport: taille });
+
+    test('compare les départs et déplace celui du soir', async ({ page }, testInfo) => {
+      test.skip((testInfo.project.name === 'telephone') !== taille.width < 768, 'autre appareil');
+      await page.clock.setSystemTime(new Date(2026, 11, 23, 20, 42));
+      const { commandes } = await brancherFauxServeur(page);
+      const froid = [5, 4, 3, 2, 1, 0, 0, -1, -1, 0, 1, 3, 4, 5, 5, 5, 4, 2, 1, 1, 0, 0, 0, 0];
+      const minuit = new Date(2026, 11, 23).getTime();
+      const hourlyTemps = Array.from({ length: 96 }, (_, i) => ({
+        at: new Date(minuit + i * 3_600_000).toISOString(),
+        temp: froid[i % 24],
+      }));
+      await page.route('**/api/weather**', (route) =>
+        route.fulfill({ json: { available: true, current: { temp: 8 }, hourly: [], hourlyTemps } })
+      );
+      await page.addInitScript(() => {
+        localStorage.setItem(
+          'orion-layout-v1',
+          JSON.stringify({ state: { newInterface: true }, version: 5 })
+        );
+      });
+      await page.goto('/');
+      const passer = page.getByRole('button', { name: 'Continuer sans plein écran' });
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      if (await passer.isVisible().catch(() => false)) await passer.click();
+      await page.getByRole('button', { name: /^Confort/ }).first().click();
+
+      await page.getByRole('button', { name: /^Rendement COP 3,4/ }).click();
+      await expect(page.getByRole('button', { name: 'Demain matin' })).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Demain soir' }).click();
+      await expect(page.getByRole('heading', { name: /économise environ \d+\sWh$/ })).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('rendement.png') });
+
+      await page.getByRole('button', { name: /^16\sh\s30 : trop tard/ }).click();
+      await expect(page.getByRole('heading', { name: /c’est trop tard$/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Partir à/ })).toHaveCount(0);
+
+      await page.getByRole('button', { name: /^14\sh : / }).click();
+      await page.getByRole('button', { name: /^Partir à 14\sh$/ }).click();
+      await expect(page.getByRole('button', { name: /^14\sh : .*départ prévu$/ })).toBeVisible();
+      const envois = () => commandes.filter((c) => c.chemin === 'climate/schedule');
+      await expect.poll(() => envois().length).toBe(1);
+      expect(envois()[0].corps.events.find((e) => e.id === 's-comfort-evening').at).toBe('14:00');
+      // Rien ne part vers la clim elle-même.
+      expect(commandes.filter((c) => c.chemin === 'midea/control')).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    });
+  });
+}

@@ -124,6 +124,12 @@ export function ajusterEtape(id, ecart) {
   enregistrer({ ...program, events });
 }
 
+/** Change l'heure d'une étape. @param {string} id @param {string} at « HH:MM » */
+export function deplacerEtape(id, at) {
+  const { program } = useClimateProgramStore.getState();
+  enregistrer({ ...program, events: program.events.map((e) => (e.id === id ? { ...e, at } : e)) });
+}
+
 /** Ajoute ou retire un jour ; il en reste toujours un. @param {number} jour */
 export function basculerJour(jour) {
   const { program } = useClimateProgramStore.getState();

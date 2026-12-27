@@ -53,6 +53,12 @@ describe('modèle thermique', () => {
     expect(temp).toBeGreaterThan(4);
   });
 
+  it('compte les apports internes pendant la coupure comme pendant le maintien', () => {
+    // À l'équilibre (100 W d'apports pour 31 W/K), la pièce ne bouge pas.
+    const temp = passiveTemp({ fromTs: 0, toTs: 8 * 3_600_000, fromTemp: 10 + 100 / 31, outdoor: 10 });
+    expect(temp).toBeCloseTo(10 + 100 / 31);
+  });
+
   it('respecte les jours autorisés', () => {
     const fridayEvening = new Date(2026, 0, 16, 20, 0, 0).getTime();
     const next = new Date(nextDailyTime('08:00', fridayEvening, [1, 2, 3, 4, 5]));

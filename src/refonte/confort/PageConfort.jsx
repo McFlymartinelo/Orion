@@ -14,6 +14,8 @@ import useHistorique from '../energie/useHistorique';
 import useRefonteStore from '../useRefonteStore';
 import Courbes from './Courbes';
 import Programme from './Programme';
+import Rendement from './Rendement';
+import { copActuel } from './departs';
 import { paliers, prochaineEtape } from './etapes';
 import useCourbes from './useCourbes';
 
@@ -34,6 +36,7 @@ const TRACE = {
   temp: { nom: 'Température', unite: '°', decimales: 1, ecartMin: 3 },
   co2: { nom: 'CO₂', unite: ' ppm', decimales: 0, ecartMin: 300 },
   hum: { nom: 'Humidité', unite: ' %', decimales: 0, ecartMin: 15 },
+  cop: { nom: 'Rendement' },
 };
 const PERIODES = [
   { valeur: '24h', nom: 'Aujourd’hui' },
@@ -55,7 +58,7 @@ export default function PageConfort() {
   const fetchProgram = useClimateProgramStore((s) => s.fetchProgram);
   const reglage = useRefonteStore((s) => s.detail === 'programme');
   const setDetail = useRefonteStore((s) => s.setDetail);
-  const { pret, pieces } = useCourbes(mesure, periode);
+  const { pret, pieces } = useCourbes(mesure === 'cop' ? 'temp' : mesure, periode);
   const historique = useHistorique();
 
   useEffect(() => {
@@ -71,6 +74,7 @@ export default function PageConfort() {
   const dehors = netatmo.connected ? (netatmo.outdoorTemp ?? meteo) : meteo;
   const c = etatClim(devices['clim-mobile'], sejour?.temperature);
   const jour = new Date(maintenant);
+  const cop = copActuel(programme, dehors);
   const kwhClim = historique.jours.clim?.[cleJour(jour)] ?? null;
 
   let titre = sejour ? `${auDixieme(sejour.temperature)} au séjour` : 'Pas de mesure au séjour';
@@ -93,6 +97,11 @@ export default function PageConfort() {
       id: 'hum',
       valeur: hum != null ? `${nombre(hum)} %` : '–',
       note: HUMIDITE[humidityLevel(hum)?.id] ?? 'Pas de mesure',
+    },
+    {
+      id: 'cop',
+      valeur: cop ? `COP ${nombre(cop, 1)}` : '–',
+      note: cop ? `Avec ${degres(Math.round(dehors))} dehors` : 'Pas de mesure dehors',
     },
   ];
   // Le téléphone range le programme avec les autres programmations, dans Plus.
@@ -160,25 +169,31 @@ export default function PageConfort() {
               </button>
             ))}
           </div>
-          <div className="r-courbes-tete">
-            {lignes.length > 0 ? (
-              <span className="r-legende-programme">Programme du chauffage</span>
-            ) : (
-              <span />
-            )}
-            <Segments nom="Période" choix={PERIODES} valeur={periode} onChoix={setPeriode} />
-          </div>
-          {pret ? (
-            <Courbes
-              key={`${mesure}${periode}`}
-              {...TRACE[mesure]}
-              series={PIECES.filter((p) => pieces[p.id]).map((p) => ({ ...p, points: pieces[p.id] }))}
-              paliers={lignes}
-              semaine={periode === '7d'}
-              maintenant={maintenant}
-            />
+          {mesure === 'cop' ? (
+            <Rendement dedans={sejour?.temperature ?? null} maintenant={maintenant} />
           ) : (
-            <p className="r-courbes-vide">Lecture des relevés…</p>
+            <>
+              <div className="r-courbes-tete">
+                {lignes.length > 0 ? (
+                  <span className="r-legende-programme">Programme du chauffage</span>
+                ) : (
+                  <span />
+                )}
+                <Segments nom="Période" choix={PERIODES} valeur={periode} onChoix={setPeriode} />
+              </div>
+              {pret ? (
+                <Courbes
+                  key={`${mesure}${periode}`}
+                  {...TRACE[mesure]}
+                  series={PIECES.filter((p) => pieces[p.id]).map((p) => ({ ...p, points: pieces[p.id] }))}
+                  paliers={lignes}
+                  semaine={periode === '7d'}
+                  maintenant={maintenant}
+                />
+              ) : (
+                <p className="r-courbes-vide">Lecture des relevés…</p>
+              )}
+            </>
           )}
         </section>
       )}

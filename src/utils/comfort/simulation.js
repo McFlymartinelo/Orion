@@ -9,7 +9,8 @@ import {
   maxHeatThermalW,
 } from './thermal';
 
-const HEAT_STEP_MS = 5 * 60 * 1000;
+// Une minute : un pas de 5 min dépasse la consigne et fausse les écarts de ~50 Wh.
+const HEAT_STEP_MS = 60 * 1000;
 const MAINT_STEP_MS = 15 * 60 * 1000;
 
 /**

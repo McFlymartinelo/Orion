@@ -27,7 +27,7 @@ export function buildComfortPlan({
 }) {
   const indoor = num(netatmo?.indoorTemp) ?? num(clim?.currentTemp);
   const outdoor = num(netatmo?.outdoorTemp) ?? num(weather?.current?.temp);
-  const hourly = weather?.hourly;
+  const hourly = weather?.hourlyTemps ?? weather?.hourly;
   const simulated = netatmo?.connected === false;
 
   const direction =
