@@ -124,6 +124,28 @@ docker compose up -d --build
 L’UI et l’API sont alors sur `http://<hôte>:4000` (variable `ORION_PORT` pour
 changer le port publié). Santé : `GET /api/health`.
 
+### Alexa sous Docker
+
+Le login Amazon se fait sur un **PC**, pas dans le conteneur (la page de login
+n'y est pas accessible). Depuis le dossier du projet **sur le PC** :
+
+```bash
+npm run alexa:auth
+scp server/.alexa-cookie.json <utilisateur>@<hôte>:/tmp/alexa-cookie.json
+```
+
+Puis sur l'hôte Docker :
+
+```bash
+docker cp /tmp/alexa-cookie.json orion:/app/data/.alexa-cookie.json
+rm /tmp/alexa-cookie.json
+docker restart orion
+```
+
+Si Amazon est injoignable, Orion réessaie seul (30 s, puis jusqu'à 5 min entre
+deux essais). Diagnostic : `GET /api/alexa/status` (`error`, `nextRetryAt`) et
+`docker logs orion`. Ne refaire le login que si l'échec persiste.
+
 Pour un serveur **Oracle Cloud / VPS distant**, avec Tailscale pour joindre les
 appareils LAN et Caddy/Tailscale Serve pour l’accès sécurisé, voir
 [`deploy/oracle/README.md`](deploy/oracle/README.md).

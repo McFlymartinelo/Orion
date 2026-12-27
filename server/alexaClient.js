@@ -40,6 +40,18 @@ let initPromise = null;
 let lastError = null;
 let authUrl = null;
 
+// Tentatives de connexion : une seule est « courante », les précédentes sont ignorées.
+let attemptId = 0;
+let failures = 0;
+let retryTimer = null;
+let nextRetryAt = null;
+
+const RETRY_BASE_MS = 30_000;
+const RETRY_MAX_MS = 5 * 60_000;
+const INIT_TIMEOUT_MS = 60_000;
+// Inférieur au délai du frontend (12 s), pour qu'il reçoive la vraie erreur.
+const CLIENT_WAIT_MS = 8_000;
+
 function cb(fn, ...args) {
   return new Promise((resolve, reject) => {
     fn(...args, (err, body) => {
@@ -88,12 +100,13 @@ export function getAlexaStatus() {
     hasCookie: Boolean(readCookieData()),
     mapped: [...getDeviceMap().keys()],
     error: lastError,
+    nextRetryAt: nextRetryAt ? new Date(nextRetryAt).toISOString() : null,
     amazonPage: process.env.ALEXA_AMAZON_PAGE || 'amazon.fr',
   };
 }
 
-function buildInitOptions({ forceProxy = false } = {}) {
-  const cookieData = forceProxy ? null : readCookieData();
+function buildInitOptions() {
+  const cookieData = readCookieData();
   const proxyOwnIp = process.env.ALEXA_PROXY_OWN_IP || '127.0.0.1';
   const proxyPort = Number(process.env.ALEXA_PROXY_PORT || 3001);
   const amazonPage = process.env.ALEXA_AMAZON_PAGE || 'amazon.fr';
@@ -146,81 +159,138 @@ function attachCookiePersistence(instance) {
 }
 
 /**
- * Initialise la session Alexa (cookie existant ou proxy de login).
- *
- * Important : alexa-cookie2 appelle d'abord le callback avec
- * « Please open http://… » (proxy prêt) — ce n'est PAS un échec.
- * Le vrai succès arrive après le login navigateur.
+ * Avec un cookie enregistré, un échec de renouvellement doit remonter comme une
+ * erreur : alexa-remote2 ouvrirait sinon sa page de login et attendrait sans fin
+ * (page injoignable depuis un conteneur Docker), en masquant la cause.
  */
-export function ensureAlexa({ forceProxy = false } = {}) {
-  if (initPromise && !forceProxy) return initPromise;
+function preventLoginFallback(instance, isCurrent) {
+  let refreshError = null;
+  const refreshCookie = instance.refreshCookie.bind(instance);
 
+  instance.refreshCookie = (callback) => {
+    if (!isCurrent()) return callback(new Error('Tentative abandonnée'));
+    refreshCookie((err, res) => {
+      refreshError = err?.message || (res ? null : 'réponse vide');
+      callback(err, res);
+    });
+  };
+  instance.generateCookie = (_email, _password, callback) => {
+    callback(
+      new Error(`Renouvellement du cookie Amazon échoué (${refreshError || 'cookie refusé'})`)
+    );
+  };
+}
+
+function scheduleRetry() {
+  const delay = Math.min(RETRY_BASE_MS * 2 ** failures, RETRY_MAX_MS);
+  failures += 1;
+  nextRetryAt = Date.now() + delay;
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(startAttempt, delay);
+  retryTimer.unref?.();
+  console.warn(`[alexa] Nouvelle tentative dans ${Math.round(delay / 1000)} s`);
+}
+
+function startAttempt() {
+  const id = ++attemptId;
+  const isCurrent = () => id === attemptId;
+  const hasCookie = Boolean(readCookieData());
+
+  clearTimeout(retryTimer);
+  nextRetryAt = null;
   lastError = null;
   ready = false;
-  alexa = new AlexaRemote();
-  attachCookiePersistence(alexa);
+  alexa?.stop();
 
-  const options = buildInitOptions({ forceProxy });
-  if (!readCookieData() || forceProxy) {
+  const instance = new AlexaRemote();
+  alexa = instance;
+  attachCookiePersistence(instance);
+  if (hasCookie) preventLoginFallback(instance, isCurrent);
+
+  const options = buildInitOptions();
+  if (!hasCookie) {
     console.warn(
       `[alexa] Auth requise — ouvre ${authUrl} (PC sans app Alexa), connecte-toi à Amazon`
     );
   }
 
   initPromise = new Promise((resolve, reject) => {
-    let settled = false;
-    alexa.init(options, (err) => {
-      if (err) {
-        if (isWaitingForBrowserLogin(err)) {
-          lastError = `En attente du login Amazon — ${authUrl}`;
-          console.warn(`[alexa] ${lastError}`);
-          console.warn('[alexa] Laisse ce terminal ouvert et connecte-toi dans le navigateur…');
-          return; // le callback sera rappelé après login
-        }
-        if (settled) return;
-        settled = true;
-        ready = false;
-        lastError = err.message || String(err);
-        console.error('[alexa] Init échouée:', lastError);
-        reject(new AlexaUnavailableError(lastError));
+    let timeout = null;
+
+    const fail = (message) => {
+      clearTimeout(timeout);
+      attemptId += 1; // ignore les réponses tardives de cette tentative
+      ready = false;
+      lastError = message;
+      instance.stop();
+      console.error('[alexa] Connexion échouée:', message);
+      const error = new AlexaUnavailableError(message);
+      reject(error);
+      // Session déjà ouverte puis perdue : la promesse d'origine est résolue.
+      initPromise = Promise.reject(error);
+      initPromise.catch(() => {});
+      scheduleRetry();
+    };
+
+    if (hasCookie) {
+      timeout = setTimeout(
+        () => fail("Amazon n'a pas répondu à temps"),
+        INIT_TIMEOUT_MS
+      );
+      timeout.unref?.();
+    }
+
+    // Rappelé aussi après chaque renouvellement périodique du cookie (4 jours).
+    instance.init(options, (err) => {
+      if (!isCurrent()) return;
+      if (err && isWaitingForBrowserLogin(err)) {
+        // Aucun cookie : proxy de login prêt, le callback revient après login.
+        lastError = `En attente du login Amazon — ${authUrl}`;
+        console.warn(`[alexa] ${lastError}`);
+        console.warn('[alexa] Laisse ce terminal ouvert et connecte-toi dans le navigateur…');
         return;
       }
-      if (settled) return;
-      settled = true;
+      if (err) {
+        fail(err.message || String(err));
+        return;
+      }
+      clearTimeout(timeout);
       ready = true;
+      failures = 0;
       lastError = null;
       console.log('[alexa] Session prête');
-      resolve(alexa);
+      resolve(instance);
     });
   });
 
   // Évite un unhandled rejection si personne n'attend encore
   initPromise.catch(() => {});
-  return initPromise;
 }
 
-/** Réinitialise la session (ex. après échec auth). */
-export function resetAlexaSession() {
-  initPromise = null;
-  ready = false;
-  alexa = null;
+/**
+ * Ouvre la session Alexa (cookie existant, ou proxy de login s'il n'y en a pas).
+ * En cas d'échec, de nouvelles tentatives sont programmées automatiquement.
+ * @returns {Promise<Object>} Client alexa-remote2 prêt à l'emploi.
+ */
+export function ensureAlexa() {
+  if (!initPromise) startAttempt();
+  return initPromise;
 }
 
 async function getClient() {
   if (ready && alexa) return alexa;
+  let timer;
+  const tooLong = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new AlexaUnavailableError(lastError || 'Connexion à Amazon en cours')),
+      CLIENT_WAIT_MS
+    );
+  });
   try {
-    await ensureAlexa();
-  } catch (err) {
-    throw new AlexaUnavailableError(
-      err.message + (authUrl ? ` — Auth: ${authUrl}` : '')
-    );
+    return await Promise.race([ensureAlexa(), tooLong]);
+  } finally {
+    clearTimeout(timer);
   }
-  if (!ready || !alexa) {
-    throw new AlexaUnavailableError(
-      `Session Alexa non prête. Ouvre ${authUrl} pour te connecter (ou npm run alexa:auth).`
-    );
-  }
-  return alexa;
 }
 
 function resolveSerial(orionId) {
