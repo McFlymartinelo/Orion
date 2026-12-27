@@ -4,7 +4,14 @@ import { getCachedIndoorOutdoorTemperatures, getClimateHistory } from '../netatm
 import { getWeatherForecast } from '../weatherClient.js';
 import { getVinoraSummary, VinoraUnavailableError } from '../vinoraClient.js';
 import { changerReglagesAlertes, getAlertes, getReglagesAlertes } from '../alertes.js';
-import { getNotificationChannelInfo, sendTestNotification } from '../notificationDispatcher.js';
+import {
+  checkAndDispatchNotifications,
+  getEtatNotifications,
+  getNotificationChannelInfo,
+  reporterNotification,
+  sendTestNotification,
+} from '../notificationDispatcher.js';
+import { seuilConso } from '../notificationsService.js';
 
 const historyCache = new Map();
 const HISTORY_CACHE_TTL_MS = 5 * 60_000;
@@ -70,6 +77,23 @@ export function registerSensorsRoutes(app) {
     }
   });
 
+  /** GET /api/notifications/journal — alertes du jour, telles que les écrans les montrent. */
+  app.get('/api/notifications/journal', (_req, res) => {
+    res.json(getEtatNotifications());
+  });
+
+  /** POST /api/notifications/rappel — Body : { id, minutes? } ; 30 min par défaut. */
+  app.post('/api/notifications/rappel', (req, res) => {
+    const { id, minutes = 30 } = req.body ?? {};
+    if (typeof id !== 'string' || !(minutes >= 1 && minutes <= 1440)) {
+      return res.status(400).json({ error: 'Rappel invalide.' });
+    }
+    if (!reporterNotification(id, minutes)) {
+      return res.status(404).json({ error: 'Cette alerte est déjà terminée.' });
+    }
+    return res.json({ ok: true });
+  });
+
   app.get('/api/notifications', async (_req, res) => {
     try {
       const payload = await getAlertes();
@@ -82,32 +106,32 @@ export function registerSensorsRoutes(app) {
 
   /** GET /api/notifications/reglages — alertes voulues et canaux d'envoi (sans leurs adresses). */
   app.get('/api/notifications/reglages', (_req, res) => {
-    res.json({ reglages: getReglagesAlertes(), canaux: getNotificationChannelInfo() });
+    res.json({
+      reglages: getReglagesAlertes(),
+      canaux: getNotificationChannelInfo(),
+      seuilConso: seuilConso(),
+    });
   });
 
-  /** PUT /api/notifications/reglages — Body : { air?, panne?, clim? }. */
+  /** PUT /api/notifications/reglages — Body : { air?, panne?, clim?, conso?, nuit?, nuitDebut?, nuitFin? }. */
   app.put('/api/notifications/reglages', (req, res) => {
     try {
       const reglages = changerReglagesAlertes(req.body);
       res.json({ reglages, canaux: getNotificationChannelInfo() });
+      // Les alertes d'une famille coupée quittent les écrans sans attendre une minute.
+      checkAndDispatchNotifications().catch((err) => console.warn('[notify]', err.message));
     } catch (err) {
       console.error('[notifications/reglages]', err.message);
       res.status(500).json({ error: 'Réglages non enregistrés.' });
     }
   });
 
-  /** POST /api/notifications/test — envoie une alerte de test sur les canaux configurés. */
+  /** POST /api/notifications/test — alerte de test sur les écrans et les canaux configurés. */
   app.post('/api/notifications/test', async (_req, res) => {
     try {
-      const channels = getNotificationChannelInfo();
-      if (!channels.length) {
-        return res.status(400).json({
-          error: 'Aucun canal configuré (NOTIFY_NTFY_URL ou NOTIFY_WEBHOOK_URL).',
-          channels: [],
-        });
-      }
+      const sansCanal = !getNotificationChannelInfo().length;
       const result = await sendTestNotification();
-      res.json({ ok: result.ok, channels: result.channels });
+      res.json({ ok: sansCanal || result.ok, channels: result.channels });
     } catch (err) {
       console.error('[notifications/test]', err.message);
       res.status(502).json({ ok: false, error: err.message });

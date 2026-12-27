@@ -46,9 +46,10 @@ function lire() {
 /** Alertes que l'on veut recevoir. */
 export const getReglagesAlertes = () => reglages;
 
-/** @param {{air?: boolean, panne?: boolean, clim?: boolean}} patch */
+/** @param {{air?: boolean, panne?: boolean, clim?: boolean, conso?: boolean, nuit?: boolean,
+ *   nuitDebut?: string, nuitFin?: string}} patch Une valeur invalide est ignorée. */
 export function changerReglagesAlertes(patch) {
-  const suivants = nettoyerReglages({ ...reglages, ...patch });
+  const suivants = nettoyerReglages(patch, reglages);
   mkdirSync(dataDir, { recursive: true });
   const tmp = `${FICHIER}.tmp`;
   writeFileSync(tmp, JSON.stringify(suivants), 'utf-8');
@@ -104,10 +105,11 @@ export async function getAlertes({ releve = false } = {}) {
     dernierReleve = now;
     await relever(now);
   }
-  const { available, items } = await getOrionNotifications();
+  const { available, items, partiel = false } = await getOrionNotifications();
   const chauffage = priseClimCoupee ? [] : alertesChauffage(getClimateProgram(), now);
   return {
     available,
+    partiel,
     items: filtrerAlertes([...items, ...alertesPannes(pannes, now), ...chauffage], reglages),
   };
 }

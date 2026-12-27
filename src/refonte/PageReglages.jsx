@@ -332,7 +332,7 @@ export default function PageReglages() {
           </div>
         </div>
         <div>
-          <ReglagesAlertes titre="Alertes sur le téléphone" />
+          <ReglagesAlertes titre="Me prévenir pour" />
           <Ecran />
         </div>
         <div>

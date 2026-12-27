@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import useOrionStore from '../store/useOrionStore';
 import useRealtimeStore from '../store/useRealtimeStore';
 import useClimateProgramStore from '../store/useClimateProgramStore';
+import useNotificationsStore from '../store/useNotificationsStore';
 import useWeatherStore from '../store/useWeatherStore';
 import { refreshSchedulesFromServer } from '../services/scheduleSync';
 
@@ -40,6 +41,7 @@ const RESOURCE_HANDLERS = {
   zigbee: () => store().syncZigbeeStatus(),
   climate: () => useClimateProgramStore.getState().fetchProgram({ force: true }),
   weather: () => useWeatherStore.getState().syncWeather({ force: true }),
+  notifications: () => useNotificationsStore.getState().sync(),
 };
 
 function refreshAll() {
@@ -98,9 +100,17 @@ export default function useRealtime() {
         useRealtimeStore.getState().noteEvent();
         scheduleCall('schedules', refreshSchedulesFromServer);
       });
-      source.addEventListener('notifications', () => {
-        useRealtimeStore.getState().noteEvent();
-      });
+      const surNotification = (nom, appliquer) =>
+        source.addEventListener(nom, (event) => {
+          useRealtimeStore.getState().noteEvent();
+          try {
+            appliquer(JSON.parse(event.data));
+          } catch {
+            /* trame invalide ignorée */
+          }
+        });
+      surNotification('notifications', useNotificationsStore.getState().appliquer);
+      surNotification('notification-test', useNotificationsStore.getState().montrerTest);
     };
 
     connect();

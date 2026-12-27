@@ -3,14 +3,20 @@ import useLayoutStore from '../../store/useLayoutStore';
 import useRefonteStore from '../useRefonteStore';
 
 /** Combien d'écrans sont ouverts au-dessus de l'accueil. */
-const profondeur = ({ page }, { piece, detail, feuille, depart }) =>
-  (page === 'home' ? 0 : 1) + (piece || detail ? 1 : 0) + (feuille || depart ? 1 : 0);
+const NOTIFS = { liste: 1, reglages: 2 };
+const profondeur = ({ page }, { piece, detail, feuille, depart, notifs }) =>
+  (page === 'home' ? 0 : 1) +
+  (piece || detail ? 1 : 0) +
+  (feuille || depart ? 1 : 0) +
+  (NOTIFS[notifs] ?? 0);
 
 /** Referme l'écran le plus haut. */
 function reculer() {
   const s = useRefonteStore.getState();
   if (s.depart) s.setDepart(false);
   else if (s.feuille) s.fermerFeuille();
+  else if (s.notifs === 'reglages') s.ouvrirNotifs('liste');
+  else if (s.notifs) s.fermerNotifs();
   else if (s.piece || s.detail) s.fermer();
   else useLayoutStore.getState().setPage('home');
 }

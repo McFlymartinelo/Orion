@@ -129,7 +129,8 @@ export async function brancherFauxServeur(page) {
     { id: 's-depart', at: '09:00', label: 'Départ', scene: 'depart', enabled: false, days: [1, 2, 3, 4, 5] },
     { id: 's-lights-off', at: '23:00', label: 'Lumières off', scene: 'lights-off', enabled: true },
   ];
-  etat.alertes = { reglages: { air: true, panne: true, clim: false }, canaux: ['ntfy'] };
+  etat.alertes = { reglages: { air: true, panne: true, clim: false, conso: true, nuit: true, nuitDebut: '23:00', nuitFin: '07:00' }, canaux: ['ntfy'] };
+  etat.notifications = { journal: [], calme: false, channels: ['ntfy'] };
   etat.alexa = ['salon', 'cuisine', 'bureau', 'chambre', 'sdb'].map((id, i) => ({
     id: `alexa-${id}`,
     on: true,
@@ -172,6 +173,7 @@ export async function brancherFauxServeur(page) {
         schedules: { initialized: true, schedules: etat.programmations },
         'alexa/devices': etat.alexa,
         'notifications/reglages': etat.alertes,
+        'notifications/journal': etat.notifications,
         config: { available: false, config: null, updatedAt: 0 },
         'vinora/summary': { bottlesCount: 34, referenceCount: 21, stale: false },
         'energy/samples': { samples: releves(maintenant) },
@@ -236,6 +238,11 @@ export async function brancherFauxServeur(page) {
     }
     if (chemin === 'climate/schedule/enabled') {
       return repondre(Object.assign(etat.programme, corps));
+    }
+    if (chemin === 'notifications/rappel') {
+      const alerte = etat.notifications.journal.find((a) => a.id === corps.id);
+      alerte.rappelA = maintenant + corps.minutes * 60_000;
+      return repondre({ ok: true });
     }
     if (chemin === 'notifications/reglages') {
       Object.assign(etat.alertes.reglages, corps);

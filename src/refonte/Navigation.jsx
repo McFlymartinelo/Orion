@@ -3,6 +3,7 @@ import { House, Menu, SlidersHorizontal, Thermometer, Tv, Zap } from 'lucide-rea
 import useLayoutStore from '../store/useLayoutStore';
 import useAirData from '../hooks/useAirData';
 import { triggeredAirAlerts } from '../utils/airAdvice';
+import Cloche from './notifications/Cloche';
 import useMoment from './useMoment';
 import useRefonteStore from './useRefonteStore';
 
@@ -89,6 +90,7 @@ export function EnTete({ onSleep }) {
         <button type="button" className="r-bouton" onClick={onSleep}>
           Veille
         </button>
+        <Cloche />
         <button
           type="button"
           className="r-bouton r-rond"

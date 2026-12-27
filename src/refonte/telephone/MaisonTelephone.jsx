@@ -29,6 +29,7 @@ import {
 } from '../maison/lampes';
 import { AMBIANCES, enPlace, jouer } from '../maison/scenes';
 import useSousTitre from '../maison/useSousTitre';
+import Cloche from '../notifications/Cloche';
 import { TRACES } from '../traces';
 import useMoment from '../useMoment';
 import useRefonteStore from '../useRefonteStore';
@@ -370,6 +371,7 @@ export default function MaisonTelephone() {
           <h1 className="r-titre">{piece ? piece.nom : titreMaison(devices, absent)}</h1>
           <p>{detail}</p>
         </div>
+        <Cloche />
         <div role="group" aria-label="Tourner l’appartement" className="r-rotation">
           {vue.cote && (
             <button type="button" className="r-bouton" onClick={() => pilote.revenirDeFace()}>

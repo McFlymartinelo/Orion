@@ -182,10 +182,16 @@ persistées dans `ORION_DATA_DIR/.schedules.json` (volume Docker `orion-data`).
   programmation `clim-mobile` est ignorée tant qu'il est actif.
 - `exit` propre : le fichier est réécrit à l'arrêt (SIGINT/SIGTERM).
 
-### Notifications hors écran (ntfy / webhook)
+### Notifications (écrans, ntfy / webhook)
 
-Le serveur vérifie les alertes (`/api/notifications`) toutes les minutes et les
-pousse sur les canaux configurés même si personne n'est devant la tablette :
+Le serveur vérifie les alertes toutes les minutes, avec ou sans canal externe. Il
+tient un journal (`.notifications-journal.json`, 7 jours) que la nouvelle interface
+montre : cloche, bandeau et liste. Un bandeau s'efface après 10 s ; une urgence
+(CO₂ critique) reste jusqu'à sa fermeture, s'affiche aussi en veille et peut être
+reportée de 30 min (`POST /api/notifications/rappel`). Le journal du jour se lit sur
+`GET /api/notifications/journal`.
+
+Pour recevoir aussi les alertes hors d'Orion :
 
 ```dotenv
 # ntfy (https://ntfy.sh) — topic privé conseillé
@@ -200,15 +206,16 @@ Alertes couvertes : CO₂ élevé/critique, température intérieure élevée, s
 Netatmo indisponible ou inactive, et surconsommation (dernier relevé de
 puissance ≥ `NOTIFY_POWER_WARN_W`, 2500 W par défaut), appareil muet depuis
 10 minutes (pont Hue, Yeelight, Kasa, Matter, clim Midea), démarrage, coupure ou
-échec du programme de chauffage. Les familles « air », « appareil injoignable » et
-« chauffage » se choisissent dans **Réglages** (`GET/PUT /api/notifications/reglages`,
+échec du programme de chauffage. Les familles « air », « appareil injoignable »,
+« chauffage » et « surconsommation », et le calme de nuit (seulement les urgences, de
+23 h à 7 h par défaut), se choisissent dans **Réglages** (`GET/PUT /api/notifications/reglages`,
 persisté dans `.notifications-settings.json`).
 
 Anti-spam : une alerte n'est renvoyée qu'après un délai de refroidissement
 (15 min pour `critical`, 60 min pour `warning`, 4 h pour `info`) et l'état des
 derniers envois est persisté dans `.notifications-state.json`. Test manuel :
 `POST /api/notifications/test` (renvoie `{ ok, channels }`) ; sans canal
-configuré, la route répond `400`.
+configuré, le test s'affiche seulement sur les écrans.
 
 ### Sauvegarde de configuration et mode absent
 
@@ -870,6 +877,7 @@ server/
   schedules.js / scheduleCore.js Programmations générales côté serveur + fonctions pures
   deviceActions.js / hueState.js Exécution des scènes et équipements côté serveur
   notificationDispatcher.js / notificationCore.js  Alertes hors écran (ntfy / webhook)
+  journalAlertes.js / journalAlertesCore.js        Journal des alertes, rappel, calme de nuit
   configStore.js                 Sauvegarde serveur de configuration (/api/config)
   energyHistory.js               Relevés de puissance (30 s) persistés sur disque pour la page Énergie
   netatmoClient.js                OAuth2 (refresh token) + appel getstationsdata

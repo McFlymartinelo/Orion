@@ -1,0 +1,262 @@
+/* Cloche, bandeau et liste des alertes. */
+.r-cloche > span {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--r-alerte);
+  color: var(--r-encre);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+.r-tel-haut .r-cloche {
+  position: absolute;
+  z-index: 3;
+  top: var(--r-marge-haute);
+  right: 20px;
+  background: rgba(38, 33, 58, 0.88);
+}
+.r-tel-haut:has(.r-cloche) .r-tel-titre {
+  right: 84px;
+}
+
+.r-alerte-icone {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--r-voile);
+}
+
+/* Tablette : en bas à gauche, le seul coin sans bouton. */
+.r-bandeau {
+  position: absolute;
+  z-index: 60;
+  left: 32px;
+  bottom: 24px;
+  width: min(408px, calc(33vw - 44px));
+  min-width: 290px;
+  padding: 14px 14px 16px 16px;
+  border-radius: 24px;
+  background: #26213a;
+  color: var(--r-texte);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+  line-height: 1.3;
+  animation: r-bandeau 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Sur Maison, au-dessus des ambiances. */
+[data-page='maison'] > .r-bandeau {
+  bottom: 78px;
+}
+[data-appareil='telephone'] > .r-bandeau {
+  top: max(12px, var(--safe-top, 0px));
+  bottom: auto;
+  left: 12px;
+  right: 12px;
+  width: auto;
+}
+.r-bandeau p {
+  margin: 0;
+}
+.r-bandeau p > * {
+  display: block;
+  font-size: 15px;
+}
+.r-bandeau strong {
+  font-weight: 600;
+  font-size: 17px;
+}
+.r-bandeau-fermer {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+}
+.r-bandeau > div {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.r-bandeau .r-bouton {
+  height: 44px;
+}
+.r-bandeau[data-gravite='warning'] .r-alerte-icone {
+  background: var(--r-alerte);
+  color: var(--r-encre);
+}
+.r-bandeau[data-gravite='critical'] {
+  background: var(--r-alerte);
+  color: var(--r-encre);
+}
+.r-bandeau[data-gravite='critical'] .r-alerte-icone {
+  background: var(--r-encre);
+  color: var(--r-alerte);
+}
+.r-bandeau[data-gravite='critical'] .r-bouton {
+  background: rgba(27, 24, 48, 0.14);
+  color: inherit;
+}
+.r-bandeau[data-gravite='critical'] .r-bandeau-voir {
+  background: var(--r-encre);
+  color: #fff;
+}
+.refonte .r-bandeau[data-gravite='critical'] button:focus-visible {
+  outline-color: var(--r-encre);
+}
+/* En veille : en bas, sous l'heure, lisible même sur fond noir. */
+.r-veille .r-bandeau {
+  left: 48px;
+  bottom: 40px;
+  width: min(480px, calc(100% - 96px));
+}
+
+.r-notifs-voile {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  background: rgba(5, 6, 16, 0.5);
+}
+.r-notifs {
+  position: absolute;
+  inset: 16px 16px 16px auto;
+  width: min(440px, calc(100% - 32px));
+  border-radius: 28px;
+  background: var(--r-encre);
+  display: flex;
+  flex-direction: column;
+  animation: r-bandeau 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.r-notifs > header {
+  flex: none;
+  padding: 20px 20px 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.refonte .r-notifs h1.r-titre {
+  font-size: 30px;
+}
+.r-notifs-corps {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.r-notifs-corps > * {
+  flex: none;
+}
+.r-notifs-regler {
+  margin-left: auto;
+}
+
+.r-alertes-cours,
+.r-alertes-passees {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:is(.r-alertes-cours, .r-alertes-passees) li {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0;
+  line-height: 1.3;
+}
+:is(.r-alertes-cours, .r-alertes-passees) li > div {
+  flex: 1;
+  min-width: 0;
+}
+:is(.r-alertes-cours, .r-alertes-passees) p {
+  margin: 0;
+  color: var(--r-doux);
+  font-size: 15px;
+}
+:is(.r-alertes-cours, .r-alertes-passees) p:first-child {
+  margin-bottom: 2px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+:is(.r-alertes-cours, .r-alertes-passees) strong {
+  color: var(--r-texte);
+  font-size: 16px;
+  font-weight: 600;
+}
+.r-alertes-passees li {
+  border-bottom: 1px solid var(--r-trait);
+}
+.r-alertes-cours li {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: rgba(255, 179, 92, 0.14);
+}
+.r-alertes-cours p {
+  color: #ddd7ea;
+}
+.r-alertes-cours .r-alerte-icone {
+  background: var(--r-alerte);
+  color: var(--r-encre);
+}
+
+@media (min-width: 768px) and (max-width: 1200px) {
+  .refonte:not(.r-veille) > .r-bandeau {
+    padding: 12px;
+    grid-template-columns: 36px minmax(0, 1fr) 44px;
+    gap: 10px;
+  }
+  .refonte:not(.r-veille) > .r-bandeau .r-alerte-icone {
+    width: 36px;
+    height: 36px;
+  }
+  .refonte:not(.r-veille) > .r-bandeau strong {
+    font-size: 16px;
+  }
+  .refonte:not(.r-veille) > .r-bandeau > div {
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+  }
+  .refonte:not(.r-veille) > .r-bandeau .r-bouton {
+    padding: 0 14px;
+    white-space: nowrap;
+  }
+}
+@keyframes r-bandeau {
+  from {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+}
+@media (max-width: 767px) {
+  .r-veille .r-bandeau {
+    left: 16px;
+    bottom: calc(24px + var(--safe-bottom, 0px));
+    width: calc(100% - 32px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .r-bandeau,
+  .r-notifs {
+    animation: none;
+  }
+}

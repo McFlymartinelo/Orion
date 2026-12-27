@@ -192,6 +192,9 @@
 .r-note:not(:empty) {
   margin: 10px 0;
 }
+.refonte h2.r-titre.r-quand {
+  margin-top: 24px;
+}
 .r-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,11 +1,19 @@
-// Envoi des alertes Orion vers l'extérieur (ntfy, webhook Discord/Slack/générique)
-// même quand personne n'est devant la tablette. Vérifie les alertes toutes les
-// minutes avec anti-spam et persiste les derniers envois.
+// Vérifie les alertes toutes les minutes, tient le journal montré par les écrans
+// et envoie les alertes vers l'extérieur (ntfy, webhook Discord/Slack/générique)
+// avec anti-spam. Les écrans sont prévenus même sans canal extérieur.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getAlertes } from './alertes.js';
+import { getAlertes, getReglagesAlertes } from './alertes.js';
+import { getJournal, getJournalDuJour, reporterAlerte, setJournal } from './journalAlertes.js';
+import {
+  aEnvoyer,
+  echoirRappels,
+  estLaNuit,
+  oublierEnvois,
+  suivreJournal,
+} from './journalAlertesCore.js';
 import {
   buildChannelRequest,
   configuredChannels,
@@ -87,6 +95,33 @@ export function getNotificationChannelInfo() {
   return configuredChannels();
 }
 
+const estCalme = (now) => getReglagesAlertes().nuit && estLaNuit(now, getReglagesAlertes());
+
+/** Ce que les écrans affichent : journal du jour et calme de nuit. */
+export function getEtatNotifications() {
+  return {
+    journal: getJournalDuJour(),
+    calme: estCalme(Date.now()),
+    channels: configuredChannels(),
+  };
+}
+
+/** Prévient les écrans si ce qu'ils montrent a changé. */
+function diffuser() {
+  const etat = getEtatNotifications();
+  const signature = JSON.stringify(etat);
+  if (signature === lastSignature) return;
+  lastSignature = signature;
+  broadcast('notifications', etat);
+}
+
+/** Met une alerte en sourdine et l'indique aux autres écrans. */
+export function reporterNotification(id, minutes) {
+  const ok = reporterAlerte(id, minutes);
+  if (ok) diffuser();
+  return ok;
+}
+
 /**
  * Vérifie les alertes courantes et envoie celles qui sont nouvelles ou dont le
  * délai de refroidissement est écoulé.
@@ -97,13 +132,19 @@ export async function checkAndDispatchNotifications() {
   try {
     const payload = await getAlertes({ releve: true });
     const items = Array.isArray(payload?.items) ? payload.items : [];
-    const signature = JSON.stringify(items.map((item) => [notificationKey(item), item.message]));
-    if (signature !== lastSignature) {
-      lastSignature = signature;
-      broadcast('notifications', { ...payload, channels: configuredChannels() });
-    }
+    const now = Date.now();
+    const suivi = suivreJournal(getJournal(), items, {
+      now,
+      reglages: getReglagesAlertes(),
+      partiel: payload?.partiel,
+    });
+    const { journal, rappelees } = echoirRappels(suivi, now);
+    setJournal(journal);
+    diffuser();
+    if (!configuredChannels().length) return { dispatched: [] };
 
-    const due = selectNotificationsToSend(items, state.sent, Date.now());
+    if (rappelees.size) state.sent = oublierEnvois(state.sent, items, rappelees);
+    const due = selectNotificationsToSend(aEnvoyer(items, journal, estCalme(now)), state.sent, now);
     const dispatched = [];
     for (const item of due) {
       const result = await dispatchNotification(item);
@@ -125,30 +166,28 @@ export async function checkAndDispatchNotifications() {
   }
 }
 
-/** Envoie une alerte de test sur les canaux configurés. */
+/** Montre une alerte de test sur les écrans et l'envoie sur les canaux configurés. */
 export async function sendTestNotification() {
   const item = {
     id: `test-${Date.now()}`,
     type: 'system',
     severity: 'info',
     title: 'Test Orion',
-    message: 'Les notifications hors écran fonctionnent.',
+    message: 'Les notifications fonctionnent.',
     at: new Date().toISOString(),
   };
+  broadcast('notification-test', item);
   return dispatchNotification(item);
 }
 
-/** Démarre la surveillance périodique (uniquement si un canal est configuré). */
+/** Démarre la surveillance périodique. */
 export function startNotificationWatcher() {
   if (timer) return;
-  if (!configuredChannels().length) {
-    console.log('[notify] Aucun canal configuré (NOTIFY_NTFY_URL / NOTIFY_WEBHOOK_URL)');
-    return;
-  }
   checkAndDispatchNotifications().catch((err) => console.warn('[notify]', err.message));
   timer = setInterval(() => {
     checkAndDispatchNotifications().catch((err) => console.warn('[notify]', err.message));
   }, CHECK_INTERVAL_MS);
   timer.unref?.();
-  console.log(`[notify] Surveillance des alertes démarrée (${configuredChannels().join(', ')})`);
+  const canaux = configuredChannels().join(', ') || 'écrans seulement';
+  console.log(`[notify] Surveillance des alertes démarrée (${canaux})`);
 }

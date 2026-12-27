@@ -12,6 +12,8 @@ import PageConfort from './confort/PageConfort';
 import PageEnergie from './energie/PageEnergie';
 import DialogueDepart from './maison/DialogueDepart';
 import PageMaison from './maison/PageMaison';
+import Bandeau from './notifications/Bandeau';
+import { PanneauNotifications } from './notifications/Notifications';
 import { FeuilleDeProgrammation } from './telephone/Programmations';
 import Telephone from './telephone/Telephone';
 import useMoment from './useMoment';
@@ -19,14 +21,15 @@ import useRefonteStore from './useRefonteStore';
 
 /**
  * Nouvelle interface : une application pour la tablette, une autre pour le téléphone.
- * @param {{ onSleep: () => void }} props
+ * @param {{ onSleep: () => void, veille?: boolean }} props
  */
-export default function RefonteApp({ onSleep }) {
+export default function RefonteApp({ onSleep, veille = false }) {
   const page = useLayoutStore((s) => s.page);
   const telephone = useIsPhone();
   const { moment } = useMoment();
   const depart = useRefonteStore((s) => s.depart);
   const feuille = useRefonteStore((s) => s.feuille);
+  const notifs = useRefonteStore((s) => s.notifs);
   const { fermerFeuille } = useRefonteStore.getState();
   // La page TV n'existe que sur le téléphone.
   const accueil = page === 'home' || page === 'tv';
@@ -58,6 +61,8 @@ export default function RefonteApp({ onSleep }) {
       {!telephone && feuille?.type === 'programmation' && (
         <FeuilleDeProgrammation cle={feuille.cle} onFermer={fermerFeuille} />
       )}
+      {!telephone && notifs && <PanneauNotifications />}
+      {!veille && <Bandeau />}
       {depart && <DialogueDepart />}
     </div>
   );

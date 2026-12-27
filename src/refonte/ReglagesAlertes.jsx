@@ -8,10 +8,28 @@ import {
 import { Interrupteur } from './elements';
 
 const ALERTES = [
-  { id: 'air', nom: 'Air de la maison', detail: 'CO₂ à partir de 1 000 ppm, ou plus de 28°' },
+  { id: 'air', nom: 'Air de la maison', detail: 'CO₂ dès 1 000 ppm, humidité au-dessus de 65 %, moins de 17° ou plus de 28°' },
   { id: 'panne', nom: 'Appareil injoignable', detail: 'Après 10 minutes sans réponse' },
   { id: 'clim', nom: 'Chauffage', detail: 'Démarrage, coupure ou échec du programme' },
+  { id: 'conso', nom: 'Surconsommation' },
 ];
+const HEURES = [
+  { id: 'nuitDebut', nom: 'Début du calme' },
+  { id: 'nuitFin', nom: 'Fin du calme' },
+];
+const WATTS = new Intl.NumberFormat('fr-FR');
+
+function Ligne({ nom, detail, on, disabled, onClick }) {
+  return (
+    <li>
+      <span className="r-texte">
+        <strong>{nom}</strong>
+        <small>{detail}</small>
+      </span>
+      <Interrupteur nom={nom} on={on} disabled={disabled} onClick={onClick} />
+    </li>
+  );
+}
 
 /** Alertes envoyées par le serveur, communes à tous les appareils. @param {{titre: string}} props */
 export default function ReglagesAlertes({ titre }) {
@@ -34,17 +52,17 @@ export default function ReglagesAlertes({ titre }) {
     };
   }, []);
 
-  const basculer = async (id) => {
-    const on = !lu.reglages[id];
-    const avec = (valeur) => (r) => ({ ...r, reglages: { ...r.reglages, [id]: valeur } });
-    setLu(avec(on));
+  const changer = async (id, valeur) => {
+    const avant = lu.reglages[id];
+    const avec = (v) => (r) => ({ ...r, reglages: { ...r.reglages, [id]: v } });
+    setLu(avec(valeur));
     setMessage('');
     try {
-      await changerReglagesAlertes({ [id]: on });
+      await changerReglagesAlertes({ [id]: valeur });
       // La pastille d'alerte de cet appareil suit le même choix.
-      if (id === 'air') setPastille(on);
+      if (id === 'air') setPastille(valeur);
     } catch {
-      setLu(avec(!on));
+      setLu(avec(avant));
       setMessage('Réglage non enregistré : le serveur ne répond pas.');
     }
   };
@@ -53,7 +71,8 @@ export default function ReglagesAlertes({ titre }) {
     setEnvoi(true);
     setMessage('');
     const ok = await testerAlertes().then((r) => r.ok, () => false);
-    setMessage(ok ? 'Alerte de test envoyée.' : 'L’alerte de test n’est pas partie.');
+    const reussi = lu.canaux.length ? 'Notification de test envoyée.' : 'Test affiché sur les écrans.';
+    setMessage(ok ? reussi : 'La notification de test n’est pas partie.');
     setEnvoi(false);
   };
 
@@ -62,29 +81,54 @@ export default function ReglagesAlertes({ titre }) {
       <h2 className="r-titre">{titre}</h2>
       <ul className="r-liste">
         {ALERTES.map((a) => (
-          <li key={a.id}>
-            <span className="r-texte">
-              <strong>{a.nom}</strong>
-              <small>{a.detail}</small>
-            </span>
-            <Interrupteur
-              nom={a.nom}
-              on={Boolean(lu?.reglages[a.id])}
-              disabled={!lu}
-              onClick={() => basculer(a.id)}
-            />
-          </li>
+          <Ligne
+            key={a.id}
+            nom={a.nom}
+            detail={a.detail ?? `À partir de ${WATTS.format(lu?.seuilConso ?? 2500)} W`}
+            on={Boolean(lu?.reglages[a.id])}
+            disabled={!lu}
+            onClick={() => changer(a.id, !lu.reglages[a.id])}
+          />
         ))}
       </ul>
+      <h2 className="r-titre r-quand">Quand</h2>
+      <ul className="r-liste">
+        <Ligne
+          nom="Calme la nuit"
+          detail="Seulement les urgences"
+          on={Boolean(lu?.reglages.nuit)}
+          disabled={!lu}
+          onClick={() => changer('nuit', !lu.reglages.nuit)}
+        />
+      </ul>
+      {lu?.reglages.nuit &&
+        HEURES.map(({ id, nom }) => (
+          <label key={id} className="r-ligne r-courte">
+            <strong>{nom}</strong>
+            <input
+              type="time"
+              required
+              value={lu.reglages[id]}
+              onChange={(e) => e.target.value && changer(id, e.target.value)}
+            />
+          </label>
+        ))}
+      {lu?.reglages.nuit && lu.reglages.nuitDebut === lu.reglages.nuitFin && (
+        <p className="r-note">Les deux heures sont identiques : le calme ne s’applique pas.</p>
+      )}
+      {lu?.reglages.air && (
+        <p className="r-note">Un CO₂ critique prévient toujours, à toute heure.</p>
+      )}
       {lu && !lu.canaux.length && (
         <p className="r-note">
-          Rien n’est envoyé pour l’instant : aucun service de notification n’est relié à Orion.
+          Les alertes s’affichent dans Orion. Pour les recevoir téléphone verrouillé, reliez ntfy au
+          serveur.
         </p>
       )}
       <p className="r-note" role="status">
         {message}
       </p>
-      {lu?.canaux.length > 0 && (
+      {lu && (
         <button type="button" className="r-bouton" disabled={envoi} onClick={tester}>
           {envoi ? 'Envoi…' : 'Envoyer un test'}
         </button>

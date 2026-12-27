@@ -64,7 +64,8 @@ describe('buildChannelRequest', () => {
     expect(req.url).toBe('https://ntfy.sh/orion-test');
     expect(req.headers.Authorization).toBe('Bearer secret');
     expect(req.headers.Priority).toBe('5');
-    expect(req.body).toContain('[Orion] CO₂ critique');
+    expect(req.headers.Title).toBe(`=?UTF-8?B?${Buffer.from('CO₂ critique').toString('base64')}?=`);
+    expect(req.body).toBe('1500 ppm');
   });
 
   it('adapte le webhook à Discord, Slack ou générique', () => {

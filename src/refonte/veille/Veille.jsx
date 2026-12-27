@@ -14,6 +14,7 @@ import Pilote from '../appart3d/pilote';
 import { heure } from '../format';
 import { degres, mesureDe } from '../maison/clim';
 import { lumieres, titreMaison } from '../maison/lampes';
+import Bandeau from '../notifications/Bandeau';
 import useMoment from '../useMoment';
 
 const HEURE = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -102,6 +103,8 @@ export default function Veille({ active, onWake, nightStart = 22, nightEnd = 7 }
         onClick={handleWake}
         onPointerDown={handleWake}
       />
+      {/* Reste pendant le fondu : l’appui réveille déjà l’écran, avant la fin du clic. */}
+      <Bandeau urgences onVoir={handleWake} />
     </div>
   );
 }

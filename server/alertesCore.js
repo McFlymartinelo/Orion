@@ -1,7 +1,16 @@
 // Logique pure des alertes « appareil injoignable » et « chauffage », et choix
 // des alertes que l'on veut recevoir.
 
-export const REGLAGES_PAR_DEFAUT = { air: true, panne: true, clim: false };
+export const REGLAGES_PAR_DEFAUT = {
+  air: true,
+  panne: true,
+  clim: false,
+  conso: true,
+  nuit: true,
+  nuitDebut: '23:00',
+  nuitFin: '07:00',
+};
+const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Durée sans réponse avant de prévenir. */
 export const PANNE_MS = 10 * 60 * 1000;
@@ -15,27 +24,78 @@ const RECENT_MS = 10 * 60 * 1000;
 const ESSAIS_FINIS_MS = 60 * 1000;
 
 /**
- * Garde les réglages connus, complétés par ceux par défaut.
+ * Garde les réglages valables, complétés par `base`.
  * @param {Object} raw
- * @returns {{air: boolean, panne: boolean, clim: boolean}}
+ * @param {Object} [base]
+ * @returns {{air: boolean, panne: boolean, clim: boolean, conso: boolean, nuit: boolean,
+ *   nuitDebut: string, nuitFin: string}}
  */
-export function nettoyerReglages(raw) {
+export function nettoyerReglages(raw, base = REGLAGES_PAR_DEFAUT) {
+  const valable = (cle) =>
+    typeof REGLAGES_PAR_DEFAUT[cle] === 'boolean'
+      ? typeof raw?.[cle] === 'boolean'
+      : typeof raw?.[cle] === 'string' && HEURE.test(raw[cle]);
   return Object.fromEntries(
-    Object.entries(REGLAGES_PAR_DEFAUT).map(([cle, defaut]) => [
-      cle,
-      typeof raw?.[cle] === 'boolean' ? raw[cle] : defaut,
-    ])
+    Object.keys(REGLAGES_PAR_DEFAUT).map((cle) => [cle, valable(cle) ? raw[cle] : base[cle]])
   );
+}
+
+/** Une même mesure n'est renvoyée au téléphone qu'après ce délai. */
+const RAPPEL_AIR_MS = 6 * 60 * 60 * 1000;
+const NOMBRE = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+/** Seuils de l'air, avec une marge : l'alerte ne clignote pas autour du seuil. */
+const AIR = [
+  {
+    id: 'humidite',
+    mesure: 'indoorHumidity',
+    depasse: (v, enCours) => v > (enCours ? 62 : 65),
+    title: 'Humidité élevée',
+    message: (v) => `${Math.round(v)} % d’humidité à la maison.`,
+    conseil: 'Aérez 10 minutes.',
+  },
+  {
+    id: 'froid',
+    mesure: 'indoorTemp',
+    depasse: (v, enCours) => v < (enCours ? 17.5 : 17),
+    title: 'Intérieur frais',
+    message: (v) => `${NOMBRE.format(v)}° à l’intérieur.`,
+    conseil: 'Pensez au chauffage.',
+  },
+];
+
+/**
+ * Alertes d'humidité et de froid.
+ * @param {{indoorHumidity?: number|null, indoorTemp?: number|null}} climat
+ * @param {Set<string>} enCours Identifiants des alertes du relevé précédent.
+ * @param {number} now
+ * @returns {Array<Object>}
+ */
+export function alertesAir(climat, enCours, now) {
+  return AIR.filter(
+    ({ id, mesure, depasse }) =>
+      Number.isFinite(climat[mesure]) && depasse(climat[mesure], enCours.has(id))
+  ).map(({ id, mesure, title, message, conseil }) => ({
+    id,
+    cle: id,
+    delaiMs: RAPPEL_AIR_MS,
+    type: 'climate',
+    severity: 'warning',
+    title,
+    message: message(climat[mesure]),
+    conseil,
+    at: new Date(now).toISOString(),
+  }));
 }
 
 /**
  * Réglage dont dépend une alerte ; `null` : toujours envoyée.
  * @param {Object} item
- * @returns {'air'|'panne'|'clim'|null}
+ * @returns {'air'|'panne'|'clim'|'conso'|null}
  */
 export function reglageDe(item) {
   if (item?.reglage) return item.reglage;
   if (String(item?.id).startsWith('netatmo-')) return 'panne';
+  if (item?.type === 'energy') return 'conso';
   return item?.type === 'climate' ? 'air' : null;
 }
 

@@ -13,6 +13,7 @@ import useOrionStore from './store/useOrionStore';
 import useLayoutStore, { uiScaleFactor } from './store/useLayoutStore';
 import useEnergyStore from './store/useEnergyStore';
 import useClimateProgramStore from './store/useClimateProgramStore';
+import useNotificationsStore from './store/useNotificationsStore';
 import useRealtimeStore from './store/useRealtimeStore';
 import useRealtime from './hooks/useRealtime';
 import useServerSchedules from './hooks/useServerSchedules';
@@ -82,6 +83,8 @@ const sampleMeasuredWatts = () => {
 
 const fetchServerSamples = () => useEnergyStore.getState().fetchSamples();
 const syncClimateProgram = () => useClimateProgramStore.getState().fetchProgram({ force: true });
+
+const syncNotifications = () => useNotificationsStore.getState().sync();
 
 export default function App() {
   const theme = useLayoutStore((s) => s.theme);
@@ -162,6 +165,7 @@ export default function App() {
   // trou quand ce navigateur est fermé ni après un rebuild Docker).
   usePolling(fetchServerSamples, ENERGY_SAMPLE_INTERVAL_MS, pollOptions);
   usePolling(syncClimateProgram, withLiveFallback(60 * 1000), pollOptions);
+  usePolling(syncNotifications, withLiveFallback(60 * 1000), pollOptions);
 
   // Historique de puissance : relevé de secours tant que l'appli tourne, utilisé
   // si l'API /api/energy/samples n'est pas joignable (dev sans serveur). Le
@@ -227,7 +231,7 @@ export default function App() {
       >
         {newInterface ? (
           <Suspense fallback={null}>
-            <RefonteApp onSleep={sleep} />
+            <RefonteApp onSleep={sleep} veille={idle} />
           </Suspense>
         ) : (
           <>

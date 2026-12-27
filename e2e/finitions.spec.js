@@ -72,20 +72,22 @@ test.describe('Finitions, nouvelle interface', () => {
     const telephone = info.project.name === 'telephone';
     const { commandes, erreurs } = await ouvrir(page);
     if (telephone) await bouton(page, 'Plus').click();
-    await page.getByRole('button', { name: telephone ? /^Alertes/ : /^Réglages/ }).click();
+    await page.getByRole('button', { name: telephone ? /^Notifications/ : /^Réglages/ }).click();
+    if (telephone) await bouton(page, 'Régler les notifications').click();
     const chauffage = page.getByRole('switch', { name: 'Chauffage', exact: true });
     await expect(chauffage).toHaveAttribute('aria-checked', 'false');
     await chauffage.click();
     await expect(chauffage).toHaveAttribute('aria-checked', 'true');
     await bouton(page, 'Envoyer un test').click();
-    await expect(page.getByText('Alerte de test envoyée.')).toBeVisible();
+    await expect(page.getByText('Notification de test envoyée.')).toBeVisible();
     expect(commandes).toEqual([
       { chemin: 'notifications/reglages', corps: { clim: true } },
       { chemin: 'notifications/test', corps: {} },
     ]);
 
     if (telephone) {
-      await bouton(page, 'Revenir à Plus').click();
+      await page.goBack();
+      await page.goBack();
       await page.getByRole('button', { name: /^Réglages/ }).click();
     }
     await page.getByLabel('Mise en veille').selectOption({ label: 'Après 10 min' });

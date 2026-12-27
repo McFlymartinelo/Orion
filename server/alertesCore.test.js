@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  alertesAir,
   alertesChauffage,
   alertesPannes,
   filtrerAlertes,
@@ -67,16 +68,53 @@ describe('chauffage', () => {
   });
 });
 
+describe('humidité et froid', () => {
+  const ids = (climat, avant = []) => alertesAir(climat, new Set(avant), T).map((a) => a.id);
+
+  it('prévient au-delà des seuils, avec un message lisible', () => {
+    expect(ids({ indoorHumidity: 65, indoorTemp: 17 })).toEqual([]);
+    const [h, f] = alertesAir({ indoorHumidity: 71, indoorTemp: 15.8 }, new Set(), T);
+    expect(h).toMatchObject({ title: 'Humidité élevée', message: '71 % d’humidité à la maison.' });
+    expect(f).toMatchObject({ title: 'Intérieur frais', message: '15,8° à l’intérieur.' });
+  });
+
+  it('ne s’arrête qu’une fois la mesure nettement revenue', () => {
+    expect(ids({ indoorHumidity: 64, indoorTemp: 17.2 })).toEqual([]);
+    expect(ids({ indoorHumidity: 64, indoorTemp: 17.2 }, ['humidite', 'froid'])).toEqual(['humidite', 'froid']);
+    expect(ids({ indoorHumidity: 62, indoorTemp: 17.5 }, ['humidite', 'froid'])).toEqual([]);
+  });
+
+  it('se tait sans mesure et suit le réglage de l’air', () => {
+    expect(ids({ indoorHumidity: null, indoorTemp: null })).toEqual([]);
+    expect(ids({})).toEqual([]);
+    const items = alertesAir({ indoorHumidity: 80 }, new Set(), T);
+    expect(filtrerAlertes(items, { air: false })).toEqual([]);
+  });
+});
+
 describe('réglages', () => {
   it('ignore les valeurs inconnues et garde les défauts', () => {
     expect(nettoyerReglages({ air: false, panne: 'oui', autre: true })).toEqual({
       air: false,
       panne: true,
       clim: false,
+      conso: true,
+      nuit: true,
+      nuitDebut: '23:00',
+      nuitFin: '07:00',
     });
   });
 
-  it('filtre par famille et laisse toujours passer la surconsommation', () => {
+  it('garde l’heure précédente si la nouvelle est invalide', () => {
+    const avant = nettoyerReglages({ nuitDebut: '22:15', air: false });
+    const lire = (patch) => nettoyerReglages(patch, avant);
+    expect(lire({ nuitFin: '06:30' })).toEqual({ ...avant, nuitFin: '06:30' });
+    for (const nuitDebut of ['24:00', '9:00', '', null, 7, true]) {
+      expect(lire({ nuitDebut })).toEqual(avant);
+    }
+  });
+
+  it('filtre par famille', () => {
     const items = [
       { id: 'co2-warning-1200', type: 'climate' },
       { id: 'netatmo-stale', type: 'climate' },
@@ -84,6 +122,6 @@ describe('réglages', () => {
     ];
     const ids = (r) => filtrerAlertes(items, r).map((i) => i.id);
     expect(ids({ air: false, panne: true, clim: false })).toEqual(['netatmo-stale', 'overconsumption-2600']);
-    expect(ids({ air: true, panne: false, clim: false })).toEqual(['co2-warning-1200', 'overconsumption-2600']);
+    expect(ids({ air: true, panne: false, clim: false, conso: false })).toEqual(['co2-warning-1200']);
   });
 });

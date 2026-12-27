@@ -60,6 +60,13 @@ export function pruneSentState(sent, now = Date.now(), maxAgeMs = 7 * 24 * 60 * 
   return Object.fromEntries(entries);
 }
 
+/** Message suivi du conseil éventuel. */
+export const texteAlerte = (item) => [item?.message, item?.conseil].filter(Boolean).join(' ');
+
+/** Les en-têtes HTTP n'acceptent pas les accents : codage RFC 2047, lu par ntfy. */
+const enTete = (texte) =>
+  /^[\x20-\x7e]*$/.test(texte) ? texte : `=?UTF-8?B?${Buffer.from(texte, 'utf-8').toString('base64')}?=`;
+
 /**
  * Construit le message texte envoyé sur les canaux externes.
  * @param {Object} item
@@ -67,8 +74,8 @@ export function pruneSentState(sent, now = Date.now(), maxAgeMs = 7 * 24 * 60 * 
  */
 export function formatNotificationText(item) {
   const title = item?.title ?? 'Orion';
-  const message = item?.message ? ` — ${item.message}` : '';
-  return `[Orion] ${title}${message}`;
+  const message = texteAlerte(item);
+  return `[Orion] ${title}${message ? ` — ${message}` : ''}`;
 }
 
 /**
@@ -86,10 +93,11 @@ export function buildChannelRequest(channel, item, env = process.env) {
     if (!url) return null;
     const headers = { 'Content-Type': 'text/plain; charset=utf-8' };
     if (env.NOTIFY_NTFY_TOKEN?.trim()) headers.Authorization = `Bearer ${env.NOTIFY_NTFY_TOKEN.trim()}`;
-    headers.Title = encodeURIComponent(item?.title ?? 'Orion').replace(/%20/g, ' ');
+    headers.Title = enTete(item?.title ?? 'Orion');
     headers.Priority = item?.severity === 'critical' ? '5' : item?.severity === 'warning' ? '3' : '2';
     headers.Tags = item?.severity === 'critical' ? 'rotating_light' : 'warning';
-    return { url, headers, body: text };
+    // Le titre est déjà affiché par ntfy : le corps ne le répète pas.
+    return { url, headers, body: texteAlerte(item) || text };
   }
   if (channel === 'webhook') {
     const url = env.NOTIFY_WEBHOOK_URL?.trim();
@@ -112,7 +120,7 @@ export function buildChannelRequest(channel, item, env = process.env) {
         type: item?.type ?? 'system',
         severity: item?.severity ?? 'info',
         title: item?.title ?? 'Orion',
-        message: item?.message ?? '',
+        message: texteAlerte(item),
         at: item?.at ?? new Date().toISOString(),
         text,
       };

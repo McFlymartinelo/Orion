@@ -231,11 +231,13 @@ test.describe('Téléphone, nouvelle interface', () => {
     await page.locator('.r-lignes button', { hasText: 'Mercredi 16' }).click();
     await expect(page.locator('.r-lignes dl')).toContainText('Pas mesuré');
     await verifier('Historique');
-    for (const nom of ['Programmations', 'Enceintes', 'Cave', 'Alertes', 'Services', 'Réglages']) {
+    for (const nom of ['Programmations', 'Enceintes', 'Cave', 'Commandes', 'Services', 'Réglages', 'Notifications']) {
       await bouton(page, 'Plus').click();
       await page.getByRole('button', { name: new RegExp(`^${nom}`) }).click();
       await verifier(nom);
     }
+    await bouton(page, 'Régler les notifications').click();
+    await verifier('Réglages des notifications');
     expect(commandes).toEqual([]);
     expect(erreurs).toEqual([]);
   });

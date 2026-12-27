@@ -7,6 +7,7 @@ import PanneauClim from '../maison/PanneauClim';
 import PanneauTele from '../maison/PanneauTele';
 import { mesureDe } from '../maison/clim';
 import { PIECES } from '../maison/lampes';
+import { PageNotifications } from '../notifications/Notifications';
 import useRefonteStore from '../useRefonteStore';
 import { FeuilleAnnonce } from './Enceintes';
 import Feuille from './Feuille';
@@ -43,6 +44,7 @@ function Feuilles() {
 export default function Telephone() {
   const page = useLayoutStore((s) => s.page);
   const setPage = useLayoutStore((s) => s.setPage);
+  const notifs = useRefonteStore((s) => s.notifs);
   useRetour(page !== 'rooms');
 
   // Un lien « ?piece=sejour » ouvre la pièce sur l'accueil.
@@ -56,7 +58,9 @@ export default function Telephone() {
 
   return (
     <>
-      {page === 'tv' ? (
+      {notifs ? (
+        <PageNotifications />
+      ) : page === 'tv' ? (
         <main className="r-tel-page">
           <PanneauTele page />
         </main>
