@@ -5,12 +5,16 @@
 import 'dotenv/config';
 import os from 'node:os';
 import tplink from 'tplink-smarthome-api';
+import { initialDevices } from '../src/data/mockData.js';
 
 const { Client } = tplink;
 
 const TIMEOUT_MS = 4000;
 
 export class KasaUnavailableError extends Error {}
+
+/** Extinction refusée : la prise alimente le serveur d'Orion (`alwaysOn`). */
+export class KasaProtectedError extends Error {}
 
 /** Parse "id:host,id2:host2" → Map<id, host> */
 export function parseKasaDevices(raw = process.env.KASA_DEVICES) {
@@ -271,8 +275,11 @@ export async function getAllPlugStatuses() {
   });
 }
 
-/** Allume / éteint une prise. */
+/** Allume / éteint une prise. Une prise `alwaysOn` ne s'éteint jamais d'ici. */
 export async function setPlugPower(deviceId, on) {
+  if (!on && initialDevices[deviceId]?.alwaysOn) {
+    throw new KasaProtectedError(`« ${initialDevices[deviceId].name} » alimente Orion : extinction refusée`);
+  }
   const plug = await getPlug(deviceId);
   try {
     await plug.setPowerState(Boolean(on));

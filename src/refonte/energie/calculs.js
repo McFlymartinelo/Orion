@@ -5,6 +5,7 @@ export const SOURCES = [
   { id: 'pc', nom: 'PC', couleur: '#d55181', prise: 'matter-prise-pc' },
   { id: 'tv', nom: 'Meuble TV', couleur: '#3987e5', prise: 'matter-prise-tv' },
   { id: 'clim', nom: 'Clim', couleur: '#c98500', prise: 'tplink-clim' },
+  { id: 'serveur', nom: 'Serveur', couleur: '#22b8cf', prise: 'tplink-serveur' },
   { id: 'accessoires', nom: 'PC Accessoires', couleur: '#9b5de5', prise: 'matter-prise-pc-accessoires' },
   { id: 'verres', nom: 'Verres', couleur: '#199e70', prise: 'tplink-verres' },
   { id: 'reste', nom: 'Reste', couleur: '#8f8a9f' },

@@ -504,6 +504,10 @@ device dans `mockData.js` (ex. `tplink-verres`), avec `kasaId: true`.
 > Orion la croira hors ligne. En cas de doute, `GET /api/kasa/probe?host=<ip>`
 > teste une IP précise, et `GET /api/kasa/discover` rescane le LAN.
 
+> `tplink-serveur` mesure le serveur qui fait tourner Orion. Elle est marquée
+> `alwaysOn: true` : aucune vue, scène ou programmation ne peut la couper, et
+> l'API répond 403 à une demande d'extinction.
+
 ### 3. Vérifier
 
 ```bash

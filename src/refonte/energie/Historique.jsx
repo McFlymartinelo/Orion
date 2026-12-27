@@ -226,7 +226,7 @@ export default function Historique({ historique, mois, onMois, resteW, now, onRe
         )}
         <p>
           {telephone ? 'Coût calculé' : `Détail en ${enEuros ? 'euros' : 'kWh'},`} à {nombre(ELECTRICITY_PRICE_PER_KWH, 4)} € le kWh. Le
-          reste est estimé (serveur, box, frigo, veilles, cave), sans les lumières.
+          reste est estimé (box, frigo, veilles, cave), sans les lumières.
         </p>
       </div>
     </main>

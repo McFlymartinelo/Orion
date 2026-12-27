@@ -6,7 +6,7 @@ const HEURE = 3_600_000;
 function compteurs(maintenant, annee, mois) {
   const fin = Math.min(maintenant, new Date(annee, mois, 1) - 1);
   const debut = new Date(annee, mois - 2, 1);
-  const moyen = { 'tplink-verres': 0.11, 'tplink-clim': 1.6, 'matter-prise-tv': 1.7, 'matter-prise-pc': 0.6, 'matter-prise-pc-accessoires': 0.3 };
+  const moyen = { 'tplink-verres': 0.11, 'tplink-clim': 1.6, 'tplink-serveur': 1.2, 'matter-prise-tv': 1.7, 'matter-prise-pc': 0.6, 'matter-prise-pc-accessoires': 0.3 };
   const series = Object.entries(moyen).map(([id, kwh]) => {
     const days = [];
     for (let d = new Date(debut); d <= fin; d.setDate(d.getDate() + 1)) {
@@ -39,8 +39,8 @@ function releves(maintenant) {
     if (h >= 3 && h < 4) continue;
     const clim = h > 6 && h < 10 ? 380 : h > 16 ? 240 : 0;
     const pc = h > 12 && h < 14 ? 90 : 4;
-    const plugs = { 'tplink-clim': clim, 'matter-prise-pc': pc, 'matter-prise-pc-accessoires': 25, 'tplink-verres': 0, 'matter-prise-tv': 62 };
-    samples.push([t, clim + pc + 87, plugs]);
+    const plugs = { 'tplink-clim': clim, 'tplink-serveur': 50, 'matter-prise-pc': pc, 'matter-prise-pc-accessoires': 25, 'tplink-verres': 0, 'matter-prise-tv': 62 };
+    samples.push([t, clim + pc + 137, plugs]);
   }
   return samples;
 }
@@ -93,6 +93,7 @@ export async function brancherFauxServeur(page) {
     kasa: [
       { id: 'tplink-verres', on: true, watts: 42 },
       { id: 'tplink-clim', on: true, watts: 69 },
+      { id: 'tplink-serveur', on: true, watts: 50 },
     ],
   };
   // Coupée à l'interrupteur mural : le pont garde « allumée » comme dernier état.

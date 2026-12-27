@@ -10,6 +10,7 @@ import {
   probeHost,
   isKasaConfigured,
   KasaUnavailableError,
+  KasaProtectedError,
 } from '../kasaClient.js';
 import { isMatterConfigured, parseMatterDevices } from '../matterClient.js';
 import { getMatterHistory, mergeMatterHistories } from '../matterHistory.js';
@@ -89,6 +90,7 @@ export function registerKasaRoutes(app) {
       const result = await setPlugPower(req.params.id, req.body.on);
       res.json(result);
     } catch (err) {
+      if (err instanceof KasaProtectedError) return res.status(403).json({ error: err.message });
       const code = err instanceof KasaUnavailableError ? 503 : 502;
       console.error('[kasa]', err.message);
       res.status(code).json({ error: err.message });

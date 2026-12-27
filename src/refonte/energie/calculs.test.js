@@ -115,6 +115,7 @@ describe('où part le courant', () => {
       ...devices,
       'tplink-clim': { ...devices['tplink-clim'], pending: false, offline: false, on: true, watts: 70 },
       'matter-prise-pc': { ...devices['matter-prise-pc'], pending: false, offline: true },
+      'tplink-serveur': { ...devices['tplink-serveur'], pending: false, offline: true },
       'tplink-verres': { ...devices['tplink-verres'], pending: false, offline: false, on: true, watts: 40 },
       'matter-prise-tv': { ...devices['matter-prise-tv'], pending: false, offline: false, on: true, watts: 65 },
       'matter-prise-pc-accessoires': {
@@ -135,5 +136,12 @@ describe('où part le courant', () => {
     expect(p.serveur.estime).toBe(true);
     expect(mesureW).toBeCloseTo(200);
     expect(postes.reduce((t, x) => t + (x.w ?? 0), 0)).toBeCloseTo(totalW);
+
+    const serveur = { ...devices['tplink-serveur'], pending: false, offline: false, on: true, watts: 50 };
+    const avec = lirePostes({ ...connus, 'tplink-serveur': serveur }, tv, { moyennes: {}, climJour: null });
+    const poste = avec.postes.find((x) => x.id === 'serveur');
+    expect(poste).toMatchObject({ w: 50, estime: false });
+    expect(poste.inter).toBeUndefined();
+    expect(avec.postes.reduce((t, x) => t + (x.w ?? 0), 0)).toBeCloseTo(avec.totalW);
   });
 });

@@ -32,15 +32,15 @@ function lirePrise(d) {
 export function lirePostes(devices, tv, { moyennes, climJour }) {
   const e = estimateConsumption(sansLampesMuettes(devices));
   const groupe = (id) => e.powerGroups.find((g) => g.id === id);
-  const serveur = groupe(MULTIPRISE_1);
+  const multiprise1 = groupe(MULTIPRISE_1);
   const meuble = groupe(MULTIPRISE_TV);
-  const resteW = e.baseW + e.fixedW + e.alexaW + serveur.totalW;
+  const resteW = e.baseW + e.fixedW + e.alexaW + multiprise1.totalW;
   const parMois = (w) => `Environ ${euros(w * 0.73)} par mois, branché jour et nuit.`;
   const enMoyenne = (id) =>
     moyennes[id] == null
       ? 'Mesuré par sa prise.'
       : `Mesuré par sa prise : ${kwhTexte(moyennes[id])} par jour en moyenne.`;
-  const w = (id) => serveur.devices.find((d) => d.id === id).watts;
+  const w = (id) => multiprise1.devices.find((d) => d.id === id)?.watts ?? 0;
 
   const clim = etatClim(devices['clim-mobile']);
   const verres = devices['tplink-verres'];
@@ -49,6 +49,7 @@ export function lirePostes(devices, tv, { moyennes, climJour }) {
   const wPc = lirePrise(devices['matter-prise-pc']);
   const accessoires = devices['matter-prise-pc-accessoires'];
   const wAccessoires = lirePrise(accessoires);
+  const wServeur = lirePrise(devices['tplink-serveur']);
 
   const postes = [
     {
@@ -126,8 +127,19 @@ export function lirePostes(devices, tv, { moyennes, climJour }) {
         onClick: () => useOrionStore.getState().toggleDevice('matter-prise-pc-accessoires'),
       },
     },
+    {
+      id: 'serveur',
+      nom: 'Serveur Debian',
+      w: wServeur ?? w('serveur-debian'),
+      estime: wServeur == null,
+      groupe: 'tv',
+      couleur: couleur('serveur'),
+      detail:
+        wServeur == null
+          ? `Prise injoignable. ${parMois(w('serveur-debian'))}`
+          : `${enMoyenne('serveur')} Pas d’interrupteur ici : le couper arrêterait Orion.`,
+    },
     ...[
-      ['serveur', 'Serveur Debian', w('serveur-debian'), 'tv'],
       ['frigo', 'Frigo, chargeurs et divers', e.baseW, 'frigo'],
       ['box', 'Freebox et décodeur', w('freebox-ultra') + w('decodeur-free'), 'tv'],
       ['alexa', 'Enceintes Alexa', e.alexaW, 'alexa bureau chambre'],
@@ -156,7 +168,7 @@ export function lirePostes(devices, tv, { moyennes, climJour }) {
     { id: 'frigo', nom: 'Frigo', w: e.baseW, x: 54.4, y: 42, cote: 'bas' },
     { id: 'cave', nom: 'Cave', w: e.fixedW, x: 87, y: 43, cote: 'bas' },
     { id: 'clim', nom: 'Clim', w: wClim ?? 0, x: 64.5, y: 22, cote: 'gauche' },
-    { id: 'tv', nom: 'Coin TV', w: meuble.totalW + serveur.totalW, x: 74, y: 34, cote: 'droite' },
+    { id: 'tv', nom: 'Coin TV', w: meuble.totalW + multiprise1.totalW + (wServeur ?? 0), x: 74, y: 34, cote: 'droite' },
   ]
     .filter((b) => b.w > 0)
     .sort((a, b) => b.w - a.w);

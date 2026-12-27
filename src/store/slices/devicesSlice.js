@@ -41,7 +41,7 @@ export function createDevicesSlice(set, get, sync) {
      */
     toggleDevice: (id) => {
       const device = get().devices[id];
-      if (!device) return;
+      if (!device || (device.alwaysOn && device.on)) return;
       const on = !device.on;
       logActivity(deviceActionLabel(device, on));
       set((state) => ({

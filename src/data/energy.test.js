@@ -64,6 +64,17 @@ describe('estimateConsumption', () => {
     expect(estimate.groupEstimatedW).toBeCloseTo(100 + 50.15, 1);
   });
 
+  it('remplace l’estimation du serveur par sa prise, sans le compter deux fois', () => {
+    const prise = { ...initialDevices['tplink-serveur'], on: true, watts: 50 };
+    const avec = (patch) =>
+      estimateConsumption({ ...initialDevices, 'tplink-serveur': { ...prise, ...patch } });
+    const mesure = avec({ pending: false, offline: false });
+    const muette = avec({ pending: false, offline: true });
+    expect(mesure.powerGroups[0].totalW).toBeCloseTo(20);
+    expect(muette.powerGroups[0].totalW).toBeCloseTo(100);
+    expect(mesure.totalW - muette.totalW).toBeCloseTo(50 - 80);
+  });
+
   it('allume la Xbox en streaming et l’ampli avec la TV', () => {
     const devices = { ...initialDevices, tv: { ...initialDevices.tv, on: true } };
     const estimate = estimateConsumption(devices);

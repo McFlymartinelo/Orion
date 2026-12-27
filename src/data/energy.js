@@ -31,6 +31,8 @@ export const BASE_LOAD_W = 40;
  * estimée à partir des profils ci-dessous. Les appareils déjà pilotés par
  * Orion sont référencés par `deviceId` : leur puissance estimée est alors
  * retirée des totaux « Lumières / Alexa » de la pièce pour éviter un doublon.
+ * Un appareil qui a sa propre prise (`plugId` du profil) sort du groupe dès
+ * qu'elle répond : elle le compte déjà.
  */
 export const POWER_GROUPS = [
   {
@@ -40,7 +42,8 @@ export const POWER_GROUPS = [
     room: 'sejour',
     plugId: null,
     devices: [
-      { id: 'serveur-debian', name: 'Serveur Debian', watts: 80 },
+      // Sa propre prise le mesure ; 80 W ne sert que si elle ne répond pas.
+      { id: 'serveur-debian', name: 'Serveur Debian', watts: 80, plugId: 'tplink-serveur' },
       { id: 'freebox-ultra', name: 'FreeBox Ultra', watts: 12 },
       { id: 'decodeur-free', name: 'Décodeur TV Free', watts: 8 },
     ],
@@ -299,12 +302,14 @@ export function estimateConsumption(devices) {
         plug.hasEmeter !== false &&
         plug.hasMeter !== false
     );
-    const deviceShares = group.devices.map((profile) => ({
-      id: profile.id,
-      name: profile.name,
-      watts: profileWatts(profile, devices),
-      estimated: true,
-    }));
+    const deviceShares = group.devices
+      .filter(({ plugId }) => !(devices[plugId] && isMeasuredPlug(devices[plugId])))
+      .map((profile) => ({
+        id: profile.id,
+        name: profile.name,
+        watts: profileWatts(profile, devices),
+        estimated: true,
+      }));
     const estimatedTotal = deviceShares.reduce((sum, device) => sum + device.watts, 0);
     const totalW = measured ? (plug.on ? plug.watts || 0 : 0) : estimatedTotal;
     const result = {

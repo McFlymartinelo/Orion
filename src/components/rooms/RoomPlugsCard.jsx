@@ -81,12 +81,14 @@ export default function RoomPlugsCard({ devices, span = false }) {
                 {watts}
               </span>
               <span className="orion-plug-switch">
-                <Switch44
-                  on={Boolean(device.on)}
-                  disabled={!known}
-                  label={`${device.on ? 'Éteindre' : 'Allumer'} ${device.name}`}
-                  onClick={() => toggleDevice(device.id)}
-                />
+                {!device.alwaysOn && (
+                  <Switch44
+                    on={Boolean(device.on)}
+                    disabled={!known}
+                    label={`${device.on ? 'Éteindre' : 'Allumer'} ${device.name}`}
+                    onClick={() => toggleDevice(device.id)}
+                  />
+                )}
               </span>
             </div>
           );

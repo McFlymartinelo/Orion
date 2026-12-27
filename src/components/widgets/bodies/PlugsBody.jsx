@@ -49,7 +49,7 @@ export default function PlugsBody({ bh, mobile }) {
                     ? `${Math.round(d.watts || 0)} W`
                     : '0 W'}
               </span>
-              {isKnown && <Switch on={d.on} onClick={() => toggleDevice(d.id)} label={d.name} />}
+              {isKnown && !d.alwaysOn && <Switch on={d.on} onClick={() => toggleDevice(d.id)} label={d.name} />}
             </Row>
           );
         })}

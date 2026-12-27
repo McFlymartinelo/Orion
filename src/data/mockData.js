@@ -185,6 +185,18 @@ export const initialDevices = {
     offline: true,
   },
 
+  // ---- Serveur Debian (TP-Link Kasa HS110) — mesure seule ----
+  // alwaysOn: true = Orion ne la coupe jamais : ce serveur fait tourner Orion,
+  // qui ne pourrait donc plus la rallumer. Refusé aussi par server/kasaClient.js.
+  'tplink-serveur': {
+    id: 'tplink-serveur', name: 'Prise Serveur', type: DEVICE_TYPES.TPLINK, room: 'sejour',
+    on: true, watts: 0, voltage: null, energyKwh: null, hasEmeter: true, color: '#22b8cf',
+    kasaId: true,
+    alwaysOn: true,
+    hiddenOnMap: true,
+    offline: true,
+  },
+
   // ---- Cave à vin — charge fixe, non pilotable ----
   // Aucune prise dédiée depuis que la Kasa a été réaffectée au PC. Orion suit
   // sa consommation comme une constante (voir FIXED_LOADS dans data/energy.js)
@@ -415,7 +427,8 @@ export const scenes = [
     description: 'Lumières, TV, prises et clim',
     // Tout éteint (lumières + TV + prises + clim + prise clim) — plus large que « Lumières off ».
     // Les prises du bureau sont volontairement exclues : couper leur alimentation
-    // éteindrait le PC et ses accessoires brutalement.
+    // éteindrait le PC et ses accessoires brutalement. Celle du serveur aussi :
+    // elle couperait Orion.
     deviceStates: {
       ...ALL_LIGHTS_OFF,
       'tplink-verres': { on: false },

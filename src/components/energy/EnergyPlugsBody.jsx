@@ -38,12 +38,14 @@ export default function EnergyPlugsBody({ energy }) {
                   {d.name}
                 </button>
                 <b className="tabular-nums text-white">{value}</b>
-                <Switch
-                  on={known && Boolean(d.on)}
-                  disabled={!known}
-                  onClick={() => toggleDevice(d.id)}
-                  label={d.name}
-                />
+                {!d.alwaysOn && (
+                  <Switch
+                    on={known && Boolean(d.on)}
+                    disabled={!known}
+                    onClick={() => toggleDevice(d.id)}
+                    label={d.name}
+                  />
+                )}
               </div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
                 <div
