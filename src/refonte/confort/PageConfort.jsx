@@ -126,7 +126,7 @@ export default function PageConfort() {
           className="r-bouton r-rond"
           disabled={!c.reglable}
           aria-label="Baisser la consigne"
-          onClick={() => ajusterConsigne(-0.5)}
+          onClick={() => ajusterConsigne(-1)}
         >
           −
         </button>
@@ -139,7 +139,7 @@ export default function PageConfort() {
           className="r-bouton r-rond"
           disabled={!c.reglable}
           aria-label="Monter la consigne"
-          onClick={() => ajusterConsigne(0.5)}
+          onClick={() => ajusterConsigne(1)}
         >
           +
         </button>

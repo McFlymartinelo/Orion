@@ -107,11 +107,20 @@ export function etatClim(d, temperature = null) {
 /** Allume ou éteint la clim. */
 export const basculerClim = () => useOrionStore.getState().toggleDevice(CLIM);
 
-/** Change la consigne (en degrés) et met la clim en marche au besoin. */
-export function ajusterConsigne(ecart) {
+/**
+ * Degré entier suivant : la clim ne connaît que des pas de 1°.
+ * Une demie héritée du programme rejoint l'entier voisin (20,5 donne 21 ou 20).
+ * @param {number} consigne
+ * @param {1|-1} sens
+ */
+export const degreSuivant = (consigne, sens) =>
+  sens > 0 ? Math.floor(consigne) + 1 : Math.ceil(consigne) - 1;
+
+/** Monte ou baisse la consigne de 1° et met la clim en marche au besoin. @param {1|-1} sens */
+export function ajusterConsigne(sens) {
   const { devices, setClimateState } = useOrionStore.getState();
   const d = devices[CLIM];
-  const patch = { targetTemp: (d.targetTemp ?? 21) + ecart };
+  const patch = { targetTemp: degreSuivant(d.targetTemp ?? 21, sens) };
   if (!d.on) patch.on = true;
   setClimateState(CLIM, patch);
 }

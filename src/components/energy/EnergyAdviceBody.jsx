@@ -186,7 +186,7 @@ export default function EnergyAdviceBody({ bh = 240, w = 400, mobile = false }) 
     setClimateState(clim.id, {
       on: true,
       mode: context.direction,
-      targetTemp: Math.round(phase.target * 2) / 2,
+      targetTemp: phase.target,
     });
   };
 

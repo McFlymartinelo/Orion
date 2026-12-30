@@ -21,6 +21,7 @@ import {
   Security,
   SmartHomeCloud,
 } from 'midea-local';
+import { arrondirConsigne } from './climateScheduleCore.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.ORION_DATA_DIR || __dirname;
@@ -291,7 +292,7 @@ function buildPatch(device, patch) {
   if ('targetTemp' in patch && patch.targetTemp != null) {
     const min = Number(device.minTargetTemperature ?? 16);
     const max = Number(device.maxTargetTemperature ?? 30);
-    out.targetTemp = clamp(Math.round(Number(patch.targetTemp) * 2) / 2, min, max);
+    out.targetTemp = clamp(arrondirConsigne(patch.targetTemp), min, max);
   }
 
   if ('mode' in patch && patch.mode != null) {

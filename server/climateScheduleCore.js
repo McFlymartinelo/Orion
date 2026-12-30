@@ -4,10 +4,19 @@
 export const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 export const CLIMATE_MODES = new Set(['cool', 'heat', 'fan', 'dry', 'auto']);
 
+/**
+ * Consigne de la clim au degré entier : elle ne connaît pas les demi-degrés.
+ * Une demie descend (20,5 donne 20). Même règle dans `src/utils/consigne.js`.
+ */
+export const arrondirConsigne = (value) => Math.ceil(Number(value) - 0.5);
+
+/** Accorde un libellé enregistré avant l'arrondi : « Confort soir · 20,5° » → « 20° ». */
+export const libelleEntier = (label) => label.replace(/(\d+)[.,]5(?=\s?°)/g, '$1');
+
 const clampTemp = (value) => {
   const n = Number(value);
   if (!Number.isFinite(n)) return null;
-  return Math.min(30, Math.max(16, Math.round(n * 2) / 2));
+  return Math.min(30, Math.max(16, arrondirConsigne(n)));
 };
 
 const clampClock = (value, fallback) => (TIME_RE.test(value) ? value : fallback);
@@ -47,7 +56,10 @@ export function sanitizeEvent(raw) {
   };
   if (typeof raw.mode === 'string' && CLIMATE_MODES.has(raw.mode)) event.mode = raw.mode;
   const targetTemp = clampTemp(raw.targetTemp);
-  if (targetTemp != null) event.targetTemp = targetTemp;
+  if (targetTemp != null) {
+    event.targetTemp = targetTemp;
+    event.label = libelleEntier(event.label);
+  }
   return event;
 }
 

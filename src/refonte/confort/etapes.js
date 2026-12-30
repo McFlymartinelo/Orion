@@ -4,7 +4,7 @@ import useOrionStore from '../../store/useOrionStore';
 import useScheduleStore from '../../store/useScheduleStore';
 import useWeatherStore from '../../store/useWeatherStore';
 import { buildClimateProgram, buildComfortPlan } from '../../utils/comfortPlan';
-import { degres } from '../maison/clim';
+import { degreSuivant, degres } from '../maison/clim';
 import { heure } from '../format';
 
 /** Réglage du profil de confort lié à chaque étape : les deux restent d'accord. */
@@ -111,11 +111,11 @@ function enregistrer(programme) {
   }, ATTENTE_MS);
 }
 
-/** Change la consigne d'une étape. @param {string} id @param {number} ecart */
-export function ajusterEtape(id, ecart) {
+/** Monte ou baisse de 1° la consigne d'une étape. @param {string} id @param {1|-1} sens */
+export function ajusterEtape(id, sens) {
   const { program } = useClimateProgramStore.getState();
   const events = program.events.map((e) =>
-    e.id === id ? { ...e, targetTemp: Math.min(24, Math.max(16, e.targetTemp + ecart)) } : e
+    e.id === id ? { ...e, targetTemp: Math.min(24, Math.max(16, degreSuivant(e.targetTemp, sens))) } : e
   );
   if (PROFIL[id]) {
     const { targetTemp } = events.find((e) => e.id === id);

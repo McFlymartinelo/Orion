@@ -39,6 +39,17 @@ describe('sanitizeServerSchedule', () => {
     expect(clean.days).toEqual([1, 2]);
   });
 
+  it('ramène une consigne enregistrée en demi-degré au degré entier', () => {
+    const clean = sanitizeServerSchedule({
+      id: 's-3',
+      at: '18:30',
+      label: 'Confort soir · 20,5°',
+      device: 'clim-mobile',
+      targetTemp: 20.5,
+    });
+    expect(clean).toMatchObject({ targetTemp: 20, label: 'Confort soir · 20°' });
+  });
+
   it('refuse une heure invalide ou une scène supprimée', () => {
     expect(sanitizeServerSchedule({ id: 'a', at: '25:00' })).toBeNull();
     expect(sanitizeServerSchedule({ id: 'b', at: '08:00', scene: 'reveil' })).toBeNull();

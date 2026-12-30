@@ -16,7 +16,7 @@ const EVENTS = [
 ];
 
 describe('sanitizeProgram', () => {
-  it('trie les événements, garde les demi-degrés et déduplique les ids', () => {
+  it('trie les événements, arrondit les demi-degrés et déduplique les ids', () => {
     const program = sanitizeProgram({
       enabled: true,
       days: [1, 2, 3, 4, 5],
@@ -30,7 +30,7 @@ describe('sanitizeProgram', () => {
 
     expect(program.enabled).toBe(true);
     expect(program.events.map((event) => event.id)).toEqual(['morning', 'mid']);
-    expect(program.events[1].targetTemp).toBe(20.5);
+    expect(program.events[1].targetTemp).toBe(20);
   });
 });
 

@@ -59,7 +59,7 @@ export default function PanneauClim({ temperature, onFermer }) {
           type="button"
           className="r-bouton r-rond"
           disabled={!c.reglable}
-          onClick={() => ajusterConsigne(-0.5)}
+          onClick={() => ajusterConsigne(-1)}
           aria-label="Baisser la consigne"
         >
           −
@@ -72,7 +72,7 @@ export default function PanneauClim({ temperature, onFermer }) {
           type="button"
           className="r-bouton r-rond"
           disabled={!c.reglable}
-          onClick={() => ajusterConsigne(0.5)}
+          onClick={() => ajusterConsigne(1)}
           aria-label="Monter la consigne"
         >
           +

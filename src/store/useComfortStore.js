@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { arrondirConsigne } from '../utils/consigne';
 
 /**
  * Profil de confort du logement : heures de présence et consignes souhaitées.
@@ -13,7 +14,7 @@ export const DEFAULT_COMFORT_PROFILE = {
   returnAt: '17:00',
   eveningTarget: 21,
   eveningMidAt: '18:30',
-  eveningMidTarget: 20.5,
+  eveningMidTarget: 20,
   eveningLowAt: '21:00',
   eveningLowTarget: 20,
   nightOffAt: '00:00',
@@ -26,7 +27,7 @@ const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const clampTarget = (value, fallback) => {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
-  return Math.min(24, Math.max(16, Math.round(n * 2) / 2));
+  return Math.min(24, Math.max(16, arrondirConsigne(n)));
 };
 
 const sanitizeProfile = (raw) => {

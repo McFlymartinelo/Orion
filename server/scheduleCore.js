@@ -1,16 +1,17 @@
 // Fonctions pures du programmateur général côté serveur : validation des
 // programmations, jours autorisés et détection des entrées dues.
 
-import { TIME_RE, CLIMATE_MODES, clockMinutes, dayKey } from './climateScheduleCore.js';
+import {
+  TIME_RE,
+  CLIMATE_MODES,
+  clampTemp,
+  clockMinutes,
+  dayKey,
+  libelleEntier,
+} from './climateScheduleCore.js';
 
 const MAX_SCHEDULES = 100;
 const REMOVED_SCENE_IDS = new Set(['reveil', 'lecture', 'diner']);
-
-const clampTemp = (value) => {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return null;
-  return Math.min(30, Math.max(16, Math.round(n * 2) / 2));
-};
 
 /**
  * Valide une programmation venue du client (même forme que
@@ -36,7 +37,10 @@ export function sanitizeServerSchedule(raw) {
   if (typeof raw.on === 'boolean') schedule.on = raw.on;
   if (typeof raw.mode === 'string' && CLIMATE_MODES.has(raw.mode)) schedule.mode = raw.mode;
   const targetTemp = clampTemp(raw.targetTemp);
-  if (targetTemp != null) schedule.targetTemp = targetTemp;
+  if (targetTemp != null) {
+    schedule.targetTemp = targetTemp;
+    schedule.label = libelleEntier(schedule.label);
+  }
   if (Array.isArray(raw.days)) {
     const days = [
       ...new Set(

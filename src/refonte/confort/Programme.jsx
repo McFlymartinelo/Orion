@@ -90,7 +90,7 @@ export default function Programme() {
                   type="button"
                   className="r-bouton r-rond"
                   aria-label={`Baisser : ${nomEtape(e)}`}
-                  onClick={() => ajusterEtape(e.id, -0.5)}
+                  onClick={() => ajusterEtape(e.id, -1)}
                 >
                   −
                 </button>
@@ -99,7 +99,7 @@ export default function Programme() {
                   type="button"
                   className="r-bouton r-rond"
                   aria-label={`Monter : ${nomEtape(e)}`}
-                  onClick={() => ajusterEtape(e.id, 0.5)}
+                  onClick={() => ajusterEtape(e.id, 1)}
                 >
                   +
                 </button>

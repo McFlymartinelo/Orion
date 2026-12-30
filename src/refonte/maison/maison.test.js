@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import useOrionStore from '../../store/useOrionStore';
 import { PLONGEE, deFace, nouvelleVue, projeter, situer, tour36 } from '../appart3d/camera';
-import { etatClim, mesureDe } from './clim';
+import { degreSuivant, etatClim, mesureDe } from './clim';
 import { applyHueLightsToDevices } from '../../store/slices/helpers';
 import { enPlace } from './scenes';
 import { scenesDe } from './listeScenesHue';
@@ -132,6 +132,11 @@ describe('clim et mesures', () => {
     const connecte = { ...state, netatmo: { ...state.netatmo, connected: true, indoorTemp: 20.7 } };
     expect(mesureDe(connecte, 'sejour').temperature).toBe(20.7);
     expect(mesureDe(connecte, 'cuisine')).toBeNull();
+  });
+
+  it('règle la consigne au degré entier', () => {
+    expect([degreSuivant(20, 1), degreSuivant(20, -1)]).toEqual([21, 19]);
+    expect([degreSuivant(20.5, 1), degreSuivant(20.5, -1)]).toEqual([21, 20]);
   });
 
   it('décrit la clim, y compris en panne', () => {

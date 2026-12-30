@@ -1,4 +1,5 @@
 import { fetchMideaStatus } from '../../services/mideaApi';
+import { arrondirConsigne } from '../../utils/consigne';
 import { clamp, logActivity } from './helpers';
 
 /**
@@ -85,7 +86,13 @@ export function createClimateSlice(set, get, sync) {
       if (!device) return;
       const next = {};
       if ('on' in patch) next.on = Boolean(patch.on);
-      if ('targetTemp' in patch) next.targetTemp = clamp(Math.round(patch.targetTemp * 2) / 2, 16, 30);
+      if ('targetTemp' in patch) {
+        // Les têtes Zigbee acceptent le demi-degré, pas la clim.
+        const consigne = device.zigbeeId
+          ? Math.round(patch.targetTemp * 2) / 2
+          : arrondirConsigne(patch.targetTemp);
+        next.targetTemp = clamp(consigne, 16, 30);
+      }
       if ('mode' in patch) next.mode = patch.mode;
       if ('fanSpeed' in patch) next.fanSpeed = clamp(Math.round(patch.fanSpeed), 1, 3);
       set((state) => ({

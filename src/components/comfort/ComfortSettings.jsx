@@ -3,7 +3,7 @@ import useClimateProgramStore from '../../store/useClimateProgramStore';
 import useComfortStore from '../../store/useComfortStore';
 import useScheduleStore from '../../store/useScheduleStore';
 
-const TARGETS = [18, 19, 19.5, 20, 20.5, 21, 21.5, 22];
+const TARGETS = [16, 17, 18, 19, 20, 21, 22, 23, 24];
 
 function TimeRow({ label, value, onChange }) {
   return (

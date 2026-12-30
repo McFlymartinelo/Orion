@@ -43,17 +43,17 @@ describe('programme de chauffage', () => {
       return { ok: true, json: async () => JSON.parse(body) };
     });
     useClimateProgramStore.setState({ program, status: 'ready' });
-    ajusterEtape('s-comfort-morning', 0.5);
-    ajusterEtape('s-comfort-morning', 0.5);
+    ajusterEtape('s-comfort-morning', 1);
+    ajusterEtape('s-comfort-morning', 1);
     basculerJour(6);
     expect(envois).toHaveLength(0);
     await vi.runAllTimersAsync();
     expect(envois).toHaveLength(1);
-    expect(envois[0].events[1].targetTemp).toBe(21);
+    expect(envois[0].events[1].targetTemp).toBe(22);
     expect(envois[0].days).toContain(6);
-    expect(useComfortStore.getState().profile).toMatchObject({ morningTarget: 21 });
+    expect(useComfortStore.getState().profile).toMatchObject({ morningTarget: 22 });
     const local = useScheduleStore.getState().schedules.find((s) => s.id === 's-comfort-morning');
-    expect(local).toMatchObject({ targetTemp: 21, enabled: true });
+    expect(local).toMatchObject({ targetTemp: 22, enabled: true });
   });
 
   it('revient au programme du serveur si l’envoi échoue', async () => {

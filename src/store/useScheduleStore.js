@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { arrondirConsigne, libelleEntier } from '../utils/consigne';
 
 /** Programmations proposées par défaut, désactivées tant que l'utilisateur ne les active pas. */
 export const DEFAULT_SCHEDULES = [
@@ -10,7 +11,7 @@ export const DEFAULT_SCHEDULES = [
   { id: 's-comfort-morning', at: '07:00', label: 'Préchauffage matin', device: 'clim-mobile', on: true, mode: 'heat', targetTemp: 20, enabled: false, days: [1, 2, 3, 4, 5] },
   { id: 's-comfort-leave', at: '09:00', label: 'Clim off · départ', device: 'clim-mobile', on: false, enabled: false, days: [1, 2, 3, 4, 5] },
   { id: 's-comfort-evening', at: '16:00', label: 'Préchauffage soir', device: 'clim-mobile', on: true, mode: 'heat', targetTemp: 21, enabled: false, days: [1, 2, 3, 4, 5] },
-  { id: 's-comfort-evening-mid', at: '18:30', label: 'Confort soir · 20,5°', device: 'clim-mobile', on: true, mode: 'heat', targetTemp: 20.5, enabled: false, days: [1, 2, 3, 4, 5] },
+  { id: 's-comfort-evening-mid', at: '18:30', label: 'Confort soir · 20°', device: 'clim-mobile', on: true, mode: 'heat', targetTemp: 20, enabled: false, days: [1, 2, 3, 4, 5] },
   { id: 's-comfort-evening-low', at: '21:00', label: 'Confort soir · 20°', device: 'clim-mobile', on: true, mode: 'heat', targetTemp: 20, enabled: false, days: [1, 2, 3, 4, 5] },
   { id: 's-depart', at: '09:00', label: 'Départ', scene: 'depart', enabled: false, days: [1, 2, 3, 4, 5] },
   { id: 's-lights-off', at: '23:00', label: 'Lumières off', scene: 'lights-off', enabled: false },
@@ -19,7 +20,7 @@ export const DEFAULT_SCHEDULES = [
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const CLIMATE_MODES = new Set(['cool', 'heat', 'fan', 'dry', 'auto']);
 const REMOVED_SCENE_IDS = new Set(['reveil', 'lecture', 'diner']);
-const clampTemp = (value) => Math.min(30, Math.max(16, Math.round(Number(value) * 2) / 2));
+const clampTemp = (value) => Math.min(30, Math.max(16, arrondirConsigne(value)));
 
 let idCounter = 0;
 const makeScheduleId = () =>
@@ -31,10 +32,11 @@ export const sanitizeSchedule = (raw) => {
   const hasTarget =
     raw.targetTemp != null && raw.targetTemp !== '' && Number.isFinite(Number(raw.targetTemp));
   const targetTemp = hasTarget ? clampTemp(raw.targetTemp) : null;
+  const label = typeof raw.label === 'string' && raw.label.trim() ? raw.label : 'Programmation';
   return {
     id: raw.id,
     at: raw.at,
-    label: typeof raw.label === 'string' && raw.label.trim() ? raw.label : 'Programmation',
+    label: hasTarget ? libelleEntier(label) : label,
     ...(typeof raw.scene === 'string' ? { scene: raw.scene } : {}),
     ...(typeof raw.device === 'string' ? { device: raw.device } : {}),
     ...(typeof raw.on === 'boolean' ? { on: raw.on } : {}),

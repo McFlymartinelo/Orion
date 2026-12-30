@@ -55,7 +55,7 @@ test.describe('Confort et Énergie, nouvelle interface', () => {
     const envois = () => commandes.filter((c) => c.chemin === 'climate/schedule');
     await expect.poll(() => envois().length).toBe(1);
     expect(envois()[0].corps.days).not.toContain(0);
-    expect(envois()[0].corps.events.find((e) => e.at === '18:30').targetTemp).toBe(21.5);
+    expect(envois()[0].corps.events.find((e) => e.at === '18:30').targetTemp).toBe(22);
     expect(erreurs).toEqual([]);
   });
 
