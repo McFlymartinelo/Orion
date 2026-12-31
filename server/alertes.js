@@ -1,15 +1,17 @@
-// Alertes d'Orion : air et consommation (notificationsService), appareils muets
-// et programme de chauffage. Les réglages sont communs à tous les appareils.
+// Alertes d'Orion : air et consommation (notificationsService), appareils muets,
+// thermomètres Zigbee et programme de chauffage. Les réglages sont communs à tous les appareils.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initialDevices } from '../src/data/mockData.js';
 import {
+  alertesCapteurs,
   alertesChauffage,
   alertesPannes,
   filtrerAlertes,
   nettoyerReglages,
+  suivreCapteurs,
   suivrePannes,
 } from './alertesCore.js';
 import { getClimateProgram } from './climateSchedule.js';
@@ -19,6 +21,7 @@ import { getAllMatterStatuses, isMatterConfigured } from './matterClient.js';
 import { getStatus as getMideaStatus, isMideaConfigured } from './mideaClient.js';
 import { getOrionNotifications } from './notificationsService.js';
 import { getAllStripStatuses, isYeelightConfigured } from './yeelightClient.js';
+import { getAllZigbeeSensorStatuses, parseZigbeeSensors } from './zigbeeClient.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.ORION_DATA_DIR || __dirname;
@@ -30,6 +33,7 @@ const nomDe = (id) => initialDevices[id]?.name ?? id;
 
 let reglages = lire();
 let pannes = {};
+let capteurs = {};
 let dernierReleve = 0;
 let priseClimCoupee = false;
 
@@ -46,7 +50,7 @@ function lire() {
 /** Alertes que l'on veut recevoir. */
 export const getReglagesAlertes = () => reglages;
 
-/** @param {{air?: boolean, panne?: boolean, clim?: boolean, conso?: boolean, nuit?: boolean,
+/** @param {{air?: boolean, panne?: boolean, pile?: boolean, clim?: boolean, conso?: boolean, nuit?: boolean,
  *   nuitDebut?: string, nuitFin?: string}} patch Une valeur invalide est ignorée. */
 export function changerReglagesAlertes(patch) {
   const suivants = nettoyerReglages(patch, reglages);
@@ -92,7 +96,16 @@ async function relever(now) {
     // Prise coupée (départ) : la clim se tait, ce n'est pas une panne.
     isMideaConfigured() && !priseClimCoupee ? lireUn(getMideaStatus, 'midea', 'Clim Midea') : [],
   ]);
-  pannes = suivrePannes(pannes, [...prises, ...listes.flat()], now);
+  // Broker injoignable : un seul message, et le suivi des thermomètres reste en l'état.
+  let zigbee = [];
+  if (parseZigbeeSensors().size) {
+    try {
+      capteurs = suivreCapteurs(capteurs, await getAllZigbeeSensorStatuses(), now);
+    } catch {
+      zigbee = [{ id: 'zigbee', nom: 'Thermomètres Zigbee', ok: false }];
+    }
+  }
+  pannes = suivrePannes(pannes, [...prises, ...listes.flat(), ...zigbee], now);
 }
 
 /**
@@ -101,7 +114,7 @@ async function relever(now) {
  */
 export async function getAlertes({ releve = false } = {}) {
   const now = Date.now();
-  if (releve && (reglages.panne || reglages.clim) && now - dernierReleve >= RELEVE_MS) {
+  if (releve && (reglages.panne || reglages.pile || reglages.clim) && now - dernierReleve >= RELEVE_MS) {
     dernierReleve = now;
     await relever(now);
   }
@@ -110,6 +123,9 @@ export async function getAlertes({ releve = false } = {}) {
   return {
     available,
     partiel,
-    items: filtrerAlertes([...items, ...alertesPannes(pannes, now), ...chauffage], reglages),
+    items: filtrerAlertes(
+      [...items, ...alertesPannes(pannes, now), ...alertesCapteurs(capteurs, now), ...chauffage],
+      reglages
+    ),
   };
 }

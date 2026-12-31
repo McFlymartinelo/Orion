@@ -10,6 +10,7 @@ import { Interrupteur } from './elements';
 const ALERTES = [
   { id: 'air', nom: 'Air de la maison', detail: 'CO₂ dès 1 000 ppm, humidité au-dessus de 65 %, moins de 17° ou plus de 28°' },
   { id: 'panne', nom: 'Appareil injoignable', detail: 'Après 10 minutes sans réponse' },
+  { id: 'pile', nom: 'Pile des thermomètres', detail: 'À 20 % ou moins' },
   { id: 'clim', nom: 'Chauffage', detail: 'Démarrage, coupure ou échec du programme' },
   { id: 'conso', nom: 'Surconsommation' },
 ];

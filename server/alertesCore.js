@@ -1,9 +1,14 @@
-// Logique pure des alertes « appareil injoignable » et « chauffage », et choix
-// des alertes que l'on veut recevoir.
+// Logique pure des alertes « appareil injoignable », « thermomètres » et
+// « chauffage », et choix des alertes que l'on veut recevoir.
+
+import { rooms } from '../src/data/mockData.js';
+
+const NOMS_PIECES = Object.fromEntries(rooms.map((r) => [r.id, r.name]));
 
 export const REGLAGES_PAR_DEFAUT = {
   air: true,
   panne: true,
+  pile: true,
   clim: false,
   conso: true,
   nuit: true,
@@ -27,7 +32,7 @@ const ESSAIS_FINIS_MS = 60 * 1000;
  * Garde les réglages valables, complétés par `base`.
  * @param {Object} raw
  * @param {Object} [base]
- * @returns {{air: boolean, panne: boolean, clim: boolean, conso: boolean, nuit: boolean,
+ * @returns {{air: boolean, panne: boolean, pile: boolean, clim: boolean, conso: boolean, nuit: boolean,
  *   nuitDebut: string, nuitFin: string}}
  */
 export function nettoyerReglages(raw, base = REGLAGES_PAR_DEFAUT) {
@@ -90,7 +95,7 @@ export function alertesAir(climat, enCours, now) {
 /**
  * Réglage dont dépend une alerte ; `null` : toujours envoyée.
  * @param {Object} item
- * @returns {'air'|'panne'|'clim'|'conso'|null}
+ * @returns {'air'|'panne'|'pile'|'clim'|'conso'|null}
  */
 export function reglageDe(item) {
   if (item?.reglage) return item.reglage;
@@ -147,6 +152,62 @@ export function alertesPannes(pannes, now) {
       message: `${longues.map(([, p]) => p.nom).join(', ')}. Vérifiez la box ou le réseau.`,
     },
   ];
+}
+
+/** Pile à changer à partir de ce pourcentage… */
+const PILE_FAIBLE = 20;
+/** … et jusqu'à repasser au-dessus : le pourcentage annoncé oscille. */
+const PILE_REMISE = 25;
+/** Les thermomètres dorment et publient au moins toutes les quelques heures. */
+export const CAPTEUR_MUET_MS = 6 * 60 * 60 * 1000;
+const RAPPEL_PILE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Met à jour le suivi des thermomètres d'après le dernier relevé.
+ * @param {Record<string, {vuA: number, pile: number|null, faible: boolean}>} suivi
+ * @param {Array<{room: string, battery?: number|null, lastSeen?: string|null}>} releves
+ * @param {number} now
+ */
+export function suivreCapteurs(suivi, releves, now) {
+  return Object.fromEntries(
+    releves.map(({ room, battery, lastSeen }) => {
+      const avant = suivi[room];
+      const pile = battery ?? avant?.pile ?? null;
+      const seuil = avant?.faible ? PILE_REMISE : PILE_FAIBLE;
+      // Rien reçu depuis le démarrage : le silence se compte depuis le premier relevé.
+      const vuA = lastSeen ? Date.parse(lastSeen) : (avant?.vuA ?? now);
+      return [room, { vuA, pile, faible: pile != null && pile <= seuil }];
+    })
+  );
+}
+
+/**
+ * Piles faibles et thermomètres sans nouvelles.
+ * @param {ReturnType<typeof suivreCapteurs>} suivi
+ * @param {number} now
+ * @param {(room: string) => string} [nomDe] Nom affiché d'une pièce.
+ * @returns {Array<Object>}
+ */
+export function alertesCapteurs(suivi, now, nomDe = (room) => NOMS_PIECES[room] ?? room) {
+  const alerte = (cle, reglage, delaiMs, title, message) => ({
+    id: cle.replace(':', '-'),
+    cle,
+    delaiMs,
+    reglage,
+    type: 'system',
+    severity: 'warning',
+    title,
+    message,
+    at: new Date(now).toISOString(),
+  });
+  return Object.entries(suivi).flatMap(([room, { vuA, pile, faible }]) => [
+    ...(faible
+      ? [alerte(`pile:${room}`, 'pile', RAPPEL_PILE_MS, `Pile faible : ${nomDe(room)}`, `Il reste ${Math.round(pile)} % au thermomètre.`)]
+      : []),
+    ...(now - vuA >= CAPTEUR_MUET_MS
+      ? [alerte(`capteur-muet:${room}`, 'panne', RAPPEL_MS, `Thermomètre muet : ${nomDe(room)}`, `Sans nouvelles depuis ${Math.floor((now - vuA) / 3_600_000)} h. Vérifiez la pile.`)]
+      : []),
+  ]);
 }
 
 /**

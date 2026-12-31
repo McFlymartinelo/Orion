@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   alertesAir,
+  alertesCapteurs,
   alertesChauffage,
   alertesPannes,
   filtrerAlertes,
   nettoyerReglages,
+  suivreCapteurs,
   suivrePannes,
 } from './alertesCore.js';
 import { selectNotificationsToSend } from './notificationCore.js';
@@ -92,11 +94,63 @@ describe('humidité et froid', () => {
   });
 });
 
+describe('thermomètres Zigbee', () => {
+  const HEURE = 60 * MIN;
+  const releve = (battery, lastSeen = T) => [
+    { room: 'sejour', name: 'capteur_sejour', battery, lastSeen: new Date(lastSeen).toISOString() },
+  ];
+  const titres = (suivi, now = T) => alertesCapteurs(suivi, now).map((a) => a.title);
+
+  it('prévient à 20 % de pile ou moins, sous le réglage des piles', () => {
+    expect(titres(suivreCapteurs({}, releve(21), T))).toEqual([]);
+    const items = alertesCapteurs(suivreCapteurs({}, releve(20), T), T);
+    expect(items[0]).toMatchObject({
+      title: 'Pile faible : Séjour',
+      message: 'Il reste 20 % au thermomètre.',
+      severity: 'warning',
+    });
+    expect(filtrerAlertes(items, { pile: false })).toEqual([]);
+  });
+
+  it('ne s’arrête qu’au-dessus de 25 %', () => {
+    let suivi = suivreCapteurs({}, releve(19), T);
+    suivi = suivreCapteurs(suivi, releve(23), T);
+    expect(titres(suivi)).toEqual(['Pile faible : Séjour']);
+    expect(titres(suivreCapteurs(suivi, releve(26), T))).toEqual([]);
+  });
+
+  it('signale un capteur sans nouvelles depuis six heures', () => {
+    const suivi = suivreCapteurs({}, releve(80), T);
+    expect(titres(suivi, T + 6 * HEURE - MIN)).toEqual([]);
+    expect(titres(suivi, T + 6 * HEURE)).toEqual(['Thermomètre muet : Séjour']);
+  });
+
+  it('compte le silence depuis le premier relevé quand rien n’a été reçu', () => {
+    const erreur = [{ room: 'sejour', name: 'capteur_sejour', error: 'Aucun état' }];
+    let suivi = suivreCapteurs({}, erreur, T);
+    suivi = suivreCapteurs(suivi, erreur, T + 7 * HEURE);
+    expect(titres(suivi, T + 7 * HEURE)).toEqual(['Thermomètre muet : Séjour']);
+  });
+
+  it('garde la dernière pile connue d’un capteur devenu muet', () => {
+    let suivi = suivreCapteurs({}, releve(10), T);
+    suivi = suivreCapteurs(suivi, [{ room: 'sejour', error: 'Aucun état' }], T + HEURE);
+    expect(titres(suivi, T + HEURE)).toEqual(['Pile faible : Séjour']);
+  });
+
+  it('ne renvoie la même alerte qu’après une semaine', () => {
+    const [a] = alertesCapteurs(suivreCapteurs({}, releve(15), T), T);
+    const envoyees = { [a.cle]: { at: T } };
+    expect(selectNotificationsToSend([a], envoyees, T + 6 * 24 * HEURE)).toEqual([]);
+  });
+});
+
 describe('réglages', () => {
   it('ignore les valeurs inconnues et garde les défauts', () => {
     expect(nettoyerReglages({ air: false, panne: 'oui', autre: true })).toEqual({
       air: false,
       panne: true,
+      pile: true,
       clim: false,
       conso: true,
       nuit: true,

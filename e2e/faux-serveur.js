@@ -129,7 +129,7 @@ export async function brancherFauxServeur(page) {
     { id: 's-depart', at: '09:00', label: 'Départ', scene: 'depart', enabled: false, days: [1, 2, 3, 4, 5] },
     { id: 's-lights-off', at: '23:00', label: 'Lumières off', scene: 'lights-off', enabled: true },
   ];
-  etat.alertes = { reglages: { air: true, panne: true, clim: false, conso: true, nuit: true, nuitDebut: '23:00', nuitFin: '07:00' }, canaux: ['ntfy'] };
+  etat.alertes = { reglages: { air: true, panne: true, pile: true, clim: false, conso: true, nuit: true, nuitDebut: '23:00', nuitFin: '07:00' }, canaux: ['ntfy'] };
   etat.notifications = { journal: [], calme: false, channels: ['ntfy'] };
   etat.alexa = ['salon', 'cuisine', 'bureau', 'chambre', 'sdb'].map((id, i) => ({
     id: `alexa-${id}`,

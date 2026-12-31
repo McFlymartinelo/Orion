@@ -206,7 +206,9 @@ Alertes couvertes : CO₂ élevé/critique, température intérieure élevée, s
 Netatmo indisponible ou inactive, et surconsommation (dernier relevé de
 puissance ≥ `NOTIFY_POWER_WARN_W`, 2500 W par défaut), appareil muet depuis
 10 minutes (pont Hue, Yeelight, Kasa, Matter, clim Midea), démarrage, coupure ou
-échec du programme de chauffage. Les familles « air », « appareil injoignable »,
+échec du programme de chauffage, pile d'un thermomètre Zigbee à 20 % ou moins
+(rappel par semaine) et thermomètre sans nouvelles depuis 6 h. Les familles
+« air », « appareil injoignable », « pile des thermomètres »,
 « chauffage » et « surconsommation », et le calme de nuit (seulement les urgences, de
 23 h à 7 h par défaut), se choisissent dans **Réglages** (`GET/PUT /api/notifications/reglages`,
 persisté dans `.notifications-settings.json`).
